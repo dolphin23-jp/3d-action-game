@@ -1,0 +1,202 @@
+/**
+ * AI。プレイヤーと 同じ 形の 入力（移動の 向き＋ボタン）を 出すだけで、計算の 中身には 触らない。
+ * ずるを しない 決まり（DESIGN §4.18）：プレイヤーの ボタンは 見ない。
+ * 相手の 攻撃への 反応は、攻撃が 始まってから 一定の フレームが 過ぎてから。
+ *
+ * 強さの 段階：0 でたらめ ／ 1 間合いと 相性で 技を 選ぶ ／ 2 予兆を 見て 避ける・交代で 受ける ／ 3 反応が 速く、すきが 少ない
+ */
+import type { ActionMove } from './defs';
+import { dcos, dsin, dist, len, rngCreate, rngInt, rngNext, PI } from './math';
+import { BTN, MOVE_BTNS, type Actor, type AiMem, type InputFrame, type Threat } from './state';
+import { TUNE } from './tuning';
+import { effectiveness } from './types';
+import type { World } from './world';
+
+export function aiCreate(seed: number, level: number): AiMem {
+  return {
+    rng: rngCreate(seed), level, wait: 30 + (seed % 60), strafe: seed % 2 ? 1 : -1, strafeT: 90,
+    seenThreat: -1, homeX: 0, homeZ: 0, wanderX: 0, wanderZ: 0, wanderT: seed % 200,
+  };
+}
+
+/** AI が その 技を 出す 間合い（近いほう・遠いほう） */
+function aiRange(mv: ActionMove, a: Actor, tr: number): [number, number] {
+  const sh = mv.shape, pad = a.radius + tr;
+  switch (sh.kind) {
+    case 'arc': return [0, sh.range + pad + (mv.stepIn ?? 0) * 0.8];
+    case 'dash': return [1.5, sh.dist * 0.85 + pad];
+    case 'shot': return [3, sh.range * 0.75];
+    case 'beam': return [2, sh.length * 0.85];
+    case 'ring': return [0, sh.radius * 0.8 + tr];
+    case 'spot': return [2.5, sh.range];
+    default: return [0, 999];
+  }
+}
+
+function waitFrames(w: World, a: Actor, m: AiMem): number {
+  const herd = w.sides[a.side].mode === 'herd';
+  if (a.boss) return rngInt(m.rng, 45, 100);
+  if (herd) return rngInt(m.rng, 90, 200);
+  if (m.level >= 3) return rngInt(m.rng, 10, 34);
+  if (m.level >= 2) return rngInt(m.rng, 28, 70);
+  return rngInt(m.rng, 55, 120);
+}
+
+export function aiThink(w: World, a: Actor, out: InputFrame): void {
+  const m = a.ai!;
+  out.mx = 0; out.mz = 0; out.buttons = 0;
+  const tg = w.nearestFoe(a, 70);
+  if (!tg) { out.target = -1; return; }
+  out.target = tg.id;
+  const dx = tg.x - a.x, dz = tg.z - a.z;
+  const d = len(dx, dz) || 0.001;
+  const ux = dx / d, uz = dz / d;
+  const side = w.sides[a.side];
+  const lvl = m.level;
+
+  if (lvl <= 0) {
+    // でたらめ
+    if (m.wait-- <= 0) { m.wait = rngInt(m.rng, 20, 60); m.strafe = rngInt(m.rng, 0, 7); }
+    const ang = (m.strafe * PI) / 4;
+    out.mx = dcos(ang); out.mz = dsin(ang);
+    if (rngNext(m.rng) < 0.03) out.buttons |= [BTN.ATTACK, BTN.M1, BTN.M2, BTN.M3, BTN.M4, BTN.DODGE][rngInt(m.rng, 0, 5)];
+    return;
+  }
+
+  // ── 反応（段階 2 から）：見えている 予兆に 対して、交代で 受けるか、避ける ──
+  if (lvl >= 2) {
+    const react = lvl >= 3 ? 10 : 18;
+    let th: Threat | null = null;
+    for (const t of w.threatsAgainst(a, 28)) if (t.age >= react && (!th || t.frames < th.frames)) th = t;
+    if (th) {
+      let swapPlan = false;
+      const canSwap = a.state !== 'stagger' && a.state !== 'break' && a.state !== 'enter';
+      if (side.mode === 'tag' && side.swapCd <= 0 && canSwap && effectiveness(th.type, a.types) > 0.5) {
+        const targets = w.swapTargets(side);
+        for (let i = 0; i < targets.length && i < 2; i++) {
+          const mate = w.actors[side.party[side.tag[targets[i]]]];
+          if (mate.fainted || effectiveness(th.type, mate.types) > 0.5) continue;
+          swapPlan = true;
+          if (th.frames <= TUNE.justSwapWindow - 2) out.buttons |= i === 0 ? BTN.SWAP1 : BTN.SWAP2;
+          break;
+        }
+      }
+      if (!swapPlan) {
+        if (th.id !== m.seenThreat) {
+          m.seenThreat = th.id;
+          // この 攻撃を 避けるか どうかを 1 度だけ 決める
+          m.strafeT = rngNext(m.rng) < (lvl >= 3 ? 0.85 : 0.55) ? -1 : m.strafeT;
+        }
+        if (m.strafeT === -1 && th.frames <= 8 && a.dodges > 0) {
+          out.buttons |= BTN.DODGE;
+          out.mx = -uz * m.strafe; out.mz = ux * m.strafe;
+          m.strafeT = 60;
+          return;
+        }
+      }
+    }
+  }
+
+  if (a.state !== 'idle') {
+    // 通常攻撃の 連続は、近ければ 続ける
+    if (a.state === 'attack' && a.attack?.slot === -1 && d < 3.4 + a.radius + tg.radius) out.buttons |= BTN.ATTACK;
+    return;
+  }
+
+  // ── 交代（押されている とき） ──
+  if (side.mode === 'tag' && side.swapCd <= 0 && w.frame % 45 === a.id % 45) {
+    const targets = w.swapTargets(side);
+    const myHp = a.hp / a.maxHp;
+    for (let i = 0; i < targets.length && i < 2; i++) {
+      const mate = w.actors[side.party[side.tag[targets[i]]]];
+      if (mate.fainted) continue;
+      const mateHp = mate.hp / mate.maxHp;
+      // 相手の タイプ一致の 技に 弱く、仲間が 受けられる
+      let weak = 1, mateWeak = 1;
+      for (const t of tg.types) { weak = Math.max(weak, effectiveness(t, a.types)); mateWeak = Math.max(mateWeak, effectiveness(t, mate.types)); }
+      const lowHp = myHp < 0.3 && mateHp > 0.5;
+      const bad = lvl >= 2 && weak >= 2 && mateWeak <= 1 && mateHp > 0.4;
+      if ((lowHp || bad) && rngNext(m.rng) < 0.6) { out.buttons |= i === 0 ? BTN.SWAP1 : BTN.SWAP2; return; }
+    }
+  }
+
+  const melee = a.species.attackStyle === 'melee';
+  let want = melee ? 2.2 + a.radius + tg.radius : 9;
+
+  if (m.wait > 0) m.wait--;
+  if (m.wait <= 0) {
+    // 群れは 同時に 攻めすぎない
+    let busy = 0;
+    if (side.mode === 'herd') for (const o of w.actors) if (o !== a && o.side === a.side && o.onField && o.state === 'attack') busy++;
+    if (busy >= 2) m.wait = 25;
+    else {
+      let best = -1, bs = 0, approach = -1, as = 0;
+      for (let i = 0; i < a.moves.length; i++) {
+        const mv = a.moves[i];
+        if (a.cd[i] > 0) continue;
+        let sc = 0;
+        if (mv.shape.kind === 'self') {
+          for (const ef of mv.effects ?? []) {
+            if (ef.kind === 'heal' && a.hp / a.maxHp < 0.45) sc = 200;
+            if (ef.kind === 'boost' && a.boosts[ef.stat] <= 0 && d > 5) sc = 45;
+          }
+          if (sc > bs) { bs = sc; best = i; }
+          continue;
+        }
+        const eff = effectiveness(mv.type, tg.types);
+        sc = mv.power * eff * (a.types.includes(mv.type) ? 1.5 : 1) * (0.8 + 0.4 * rngNext(m.rng));
+        const [lo, hi] = aiRange(mv, a, tg.radius);
+        if (d >= lo && d <= hi) { if (sc > bs) { bs = sc; best = i; } }
+        else if (sc > as) { as = sc; approach = i; }
+      }
+      if (best >= 0) {
+        out.buttons |= MOVE_BTNS[best];
+        m.wait = waitFrames(w, a, m);
+        return;
+      }
+      if (approach >= 0) {
+        const [lo, hi] = aiRange(a.moves[approach], a, tg.radius);
+        want = (lo + hi) / 2;
+      }
+      // 技が 出せない ときは 通常攻撃
+      const basicReach = melee ? 2.0 + a.radius + tg.radius : 13;
+      if (d <= basicReach && rngNext(m.rng) < (lvl >= 2 ? 0.5 : 0.25)) {
+        out.buttons |= BTN.ATTACK;
+        m.wait = rngInt(m.rng, 14, 40);
+        return;
+      }
+    }
+  }
+
+  // ── 間合い ──
+  if (m.strafeT-- <= 0) { m.strafeT = rngInt(m.rng, 60, 180); m.strafe = -m.strafe; }
+  if (d > want + 1.2) { out.mx = ux; out.mz = uz; }
+  else if (d < want - 1.5 && !melee) { out.mx = -ux * 0.9; out.mz = -uz * 0.9; }
+  else {
+    const k = melee ? 0.45 : 0.6;
+    out.mx = -uz * m.strafe * k; out.mz = ux * m.strafe * k;
+  }
+}
+
+/** 戦っていない 野生：なわばりを うろつく。帰る とちゅうなら まっすぐ 帰る */
+export function aiWander(w: World, a: Actor, out: InputFrame): void {
+  const m = a.ai!;
+  out.buttons = 0; out.target = -1; out.mx = 0; out.mz = 0;
+  if (a.returning) {
+    const d = dist(a.x, a.z, m.homeX, m.homeZ);
+    if (d < 2) { a.returning = false; return; }
+    out.mx = (m.homeX - a.x) / d; out.mz = (m.homeZ - a.z) / d;
+    if (w.frame % 30 === 0) { a.hp = Math.min(a.maxHp, a.hp + a.maxHp * 0.08); a.poise = a.maxPoise; }
+    return;
+  }
+  if (m.wanderT-- <= 0) {
+    m.wanderT = rngInt(m.rng, 120, 380);
+    if (rngNext(m.rng) < 0.45) { m.wanderX = a.x; m.wanderZ = a.z; }
+    else {
+      const ang = rngNext(m.rng) * PI * 2, r = 2 + rngNext(m.rng) * (a.boss ? 4 : 7);
+      m.wanderX = m.homeX + dcos(ang) * r; m.wanderZ = m.homeZ + dsin(ang) * r;
+    }
+  }
+  const d = dist(a.x, a.z, m.wanderX, m.wanderZ);
+  if (d > 0.6) { out.mx = ((m.wanderX - a.x) / d) * 0.32; out.mz = ((m.wanderZ - a.z) / d) * 0.32; }
+}
