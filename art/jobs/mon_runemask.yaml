@@ -2,7 +2,7 @@
 # 項目の意味は art/jobs/README.md、規格は docs/ART_PIPELINE.md §5。
 id: runemask
 kind: monster
-status: ordered
+status: concept
 name: ルーンマスク
 types: [rock, psychic]
 source_art: art/ref/runemask.webp   # 前作の元画像（パイロットで採用した 1 枚）。前作では art/pilot/raw/runemask_hgpt.png
@@ -29,6 +29,8 @@ notes: |
   - 石の割れ目は、大きなものだけ形で作り、細かいものは色で描く。陰影は描きこまない。
   - 目印: mouth は目のすぐ前（弾の出る所）。overhead は苔のてっぺんより少し上。hit_center は仮面のまん中。ground は原点（地面）。
   - 骨はいらない（3 つの部位だけで動かす）。
+  - 2026-12-22 Antigravity: art/style/style_base_cool.png・style_base_cute.png と art/ref/runemask.webp を参照し、三面図を art/concept/runemask/runemask_turnaround.png（2048×1152 PNG）に配置して status を concept で停止しました。
+  - 2026-12-22 Antigravity の質問: ルート Y の外部 3D 生成サービスが未決のため、3D 化に進む前に使用サービスと費用方針の確定をお願いします。なおルーンマスクは硬質な石の盾と浮遊手 2 つの構成のため、設定画承認後に Blender 造形（ルート X）で仕上げる案も有力です。
 accept:
   - 正面・横・後ろのどこから見ても設定画と同じに見える
   - 仮面と左右の手が別の部位で、手が体から離れて浮いている

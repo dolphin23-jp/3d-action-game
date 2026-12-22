@@ -2,7 +2,7 @@
 # 項目の意味は art/jobs/README.md、規格は docs/ART_PIPELINE.md §5。
 id: watabo
 kind: monster
-status: ordered
+status: concept
 name: ワタボウシ
 types: [grass]
 source_art: art/ref/watabo_line.webp   # 前作の元画像（系統で 1 枚）。前作では art/monsters/raw/mon_watabo_watagumo_watahime.webp
@@ -34,6 +34,8 @@ notes: |
     横は左向き（右向きはゲーム側で反転する）。絵柄は art/style/ の基準に合わせ、陰影は描きこまない。
     これを選んだ理由: 丸くてどこから見ても形が近く、綿毛のふちは絵のほうが出しやすいので、3 種のうちでいちばん 2D 向き。
   - 二足としては足が短く腕もないので、骨（自動リグ）を試すなら無理に入れなくてよい。入れたら notes に結果を書く。
+  - 2026-12-22 Antigravity: 三面図を art/concept/watabo/watabo_turnaround.png（style_base_cute.png と同版・2048×1152 PNG）に配置し、status を concept にして停止しました。
+  - 2026-12-22 Antigravity の質問: 設定画の確認後、3D 化に進むためのルート Y 外部 3D 生成サービス（使用するサービス・API 接続・費用の上限）が未決です。なお本クラウド VM では Blender 4.0.2 は動作しますが GPU は非搭載です。使用サービスと方針が決まり次第、3D モデルとルート Z 透過画像 3 枚の制作に進みます。
 accept:
   - 正面・横・後ろのどこから見ても設定画と同じに見える
   - 葉と芽が別の部位になっていて、付け根で回せる
