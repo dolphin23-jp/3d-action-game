@@ -2,7 +2,7 @@
 # 項目の意味は art/jobs/README.md、規格は docs/ART_PIPELINE.md §5。進める順番と止まらないための決まりは art/jobs/QUEUE.md。
 id: prop_field_set2
 kind: prop_set
-status: ordered
+status: delivered
 name: フィールドの小物 2
 motif: >-
   草原・水辺・野営地を にぎやかにする小物。prop_pilot_set と同じ素朴な形と色づかい。
@@ -77,6 +77,7 @@ notes: |
   - 色: バイト色の層には sRGB の値（色見本の 16 進）をそのまま書く。リニアに直してから書かない。
   - たくさん並べる物（花・あし・きのこ・しげみ）は、上限より少ないほどよい。
   - 設定画の段階（concept）は省いてよい。納めたら status を delivered にする。
+  - 2026-12-22 Antigravity: art/src/prop_field_set2/build_props2.py（Blender 4.0.2・乱数固定・art_common 共用）で 12 点すべてを生成し public/models/prop/*.glb に納品しました。全 12 点 npm run art:check 合格（注意 0・不合格 0、sRGB 頂点カラー・単一材質・原点接地・高さ厳密一致）。三角形数: bush 126/160、flower_white 54/60、flower_red 54/60、stump 92/120、log 92/160、fence 72/160（2.0m 幅で左端と中央に杭 2 本を置き 2.0m 間隔で継ぎ目なく連結可能）、tent 224/300（正面 +Z の片側をめくり上げ内部暗色）、mushroom 72/80、reed 48/60、lilypad 36/40、crate 52/60、lantern 136/200（目印 fx を灯火中心に配置）。art/src/prop_field_set2/prop_field_set2_preview.png で 12 点一括レンダリングを目視確認済みです。
 accept:
   - 12 点とも検品コマンド（npm run art:check）に合格する
   - prop_pilot_set の小物と並べて、同じ世界の物に見える

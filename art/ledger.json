@@ -190,7 +190,7 @@
     {
       "id": "prop_field_set2",
       "kind": "prop_set",
-      "status": "ordered",
+      "status": "delivered",
       "route": "X",
       "cost": [],
       "retries": 0
