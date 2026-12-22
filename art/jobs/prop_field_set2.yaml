@@ -1,0 +1,82 @@
+# 発注書: フィールドの小物 2（まとめ発注 2）
+# 項目の意味は art/jobs/README.md、規格は docs/ART_PIPELINE.md §5。進める順番と止まらないための決まりは art/jobs/QUEUE.md。
+id: prop_field_set2
+kind: prop_set
+status: ordered
+name: フィールドの小物 2
+motif: >-
+  草原・水辺・野営地を にぎやかにする小物。prop_pilot_set と同じ素朴な形と色づかい。
+style: cute
+route: X
+tri_max: 300
+items:                          # 1 点ずつ public/models/prop/<id>.glb に納める
+  - id: prop_bush
+    name: しげみ
+    height_m: 0.9
+    tri_max: 160
+    about: 丸い葉のかたまりが 2〜3 個くっついた低木。prop_tree_round の葉と同じ 2 色
+  - id: prop_flower_white
+    name: 白い花の株
+    height_m: 0.35
+    tri_max: 60
+    about: 細い茎と小さな葉に、白い花が 3〜4 輪（花のまん中は黄色）。根もとから外へ開く
+  - id: prop_flower_red
+    name: 赤い花の株
+    height_m: 0.4
+    tri_max: 60
+    about: prop_flower_white と同じ作りで、花は朱色。背が少し高い
+  - id: prop_stump
+    name: 切り株
+    height_m: 0.5
+    tri_max: 120
+    about: 太い切り株。切り口はうすい木の色で、根が 3〜4 本、地面に張り出す
+  - id: prop_log
+    name: たおれた丸太
+    height_m: 0.5
+    tri_max: 160
+    about: 横だおしの太い丸太（長さ 2.2m ほど。長いほうが X）。片はしに苔、短い枝のあとが 1 つ
+  - id: prop_fence
+    name: 木の柵
+    height_m: 1.0
+    tri_max: 160
+    about: 杭 2 本に横木を 2 本わたした柵 1 区画（幅 2.0m。横の向きが X）。つなげて並べられるよう、両はしの杭は半分ずつにしないで、左はしにだけ杭を置く
+  - id: prop_tent
+    name: テント
+    height_m: 1.9
+    tri_max: 300
+    about: 三角の小さなテント。生成りの布に、ふちは朱色。入口（正面 +Z）の布を片方めくってある。中は暗い色で塗る
+  - id: prop_mushroom
+    name: きのこ
+    height_m: 0.3
+    tri_max: 80
+    about: 赤いかさに白い点のきのこが、大小 2〜3 本
+  - id: prop_reed
+    name: 水辺のあし
+    height_m: 1.4
+    tri_max: 60
+    about: 細長い葉が 6〜8 枚と、茶色の穂が 2 本。池のふちに並べる
+  - id: prop_lilypad
+    name: ハスの葉
+    height_m: 0.06
+    tri_max: 40
+    about: 水面に浮く丸い葉（直径 0.8m ほど、切れこみ 1 つ）と、小さな桃色のつぼみ 1 つ。原点は水面
+  - id: prop_crate
+    name: 木箱
+    height_m: 0.6
+    tri_max: 60
+    about: 板を打ちつけた四角い木箱。ふちの板は少し濃い色
+  - id: prop_lantern
+    name: 道しるべの灯
+    height_m: 1.6
+    tri_max: 200
+    sockets: [fx]
+    about: 木の柱の上に、屋根つきの小さな灯ろう。火の入る所は うすい黄色で塗る（光はゲーム側）。目印 fx を火の所に置く
+notes: |
+  - 作り方と決まりは prop_pilot_set と同じ（Blender のスクリプト、頂点の色、1 点 1 メッシュ、ノードの名前は id、原点は地面に接する所の中心）。
+    スクリプトは art/src/prop_field_set2/ に置く。prop_pilot_set のスクリプトの関数を読みこんで使ってよい。
+  - 色: バイト色の層には sRGB の値（色見本の 16 進）をそのまま書く。リニアに直してから書かない。
+  - たくさん並べる物（花・あし・きのこ・しげみ）は、上限より少ないほどよい。
+  - 設定画の段階（concept）は省いてよい。納めたら status を delivered にする。
+accept:
+  - 12 点とも検品コマンド（npm run art:check）に合格する
+  - prop_pilot_set の小物と並べて、同じ世界の物に見える

@@ -1,0 +1,28 @@
+# 発注書: ツムジドリ（まとめ発注 2。むずかしさ: むずかしい）
+# 項目の意味は art/jobs/README.md、規格は docs/ART_PIPELINE.md §5。進める順番と止まらないための決まりは art/jobs/QUEUE.md。
+id: tsumujidori
+kind: monster
+status: ordered
+name: ツムジドリ
+types: [normal, flying]
+source_art: art/ref/chunpi_tsumujidori_kazamidori.webp   # 前作の元画像（系統で 1 枚）。前作では art/monsters/raw/mon_chunpi_tsumujidori_kazamidori.webp
+source_crop: 3 体のうち中央の列（白いうずまきの冠羽の鳥）。上が正面（ななめ左向き）、下が背面
+motif: >-
+  身軽な中くらいの鳥。黄土色の羽に、クリーム色の胸。頭の上に、うずを巻いた白い冠羽。するどい目、橙の短いくちばし。先のとがった長い翼に、うずまきの模様。橙の細い足。
+style: cool
+palette: ["#e2b778", "#f6e5bd", "#965951", "#d5a773", "#f8f1d6"]   # 元画像から機械で拾った主な色（めやす。三面図に合わせて直してよい）
+size_class: M
+height_m: 1.25                   # ゲームで表示する高さと同じ（体のいちばん下からいちばん上まで）
+archetype: bird
+attack_style: melee
+parts: [body, head, wing_L, wing_R, leg_L, leg_R, tail_01]
+sockets: [mouth, overhead, hit_center, ground]
+route: X
+notes: |
+  - 作り方は art/jobs/QUEUE.md の「モンスターの作り方」のとおり（三面図 → 止まらずに Blender でコードから造形 → 検品 → 比較画像）。
+  - 部位: body は胴。head は頭（冠羽とくちばしもふくむ。首の付け根が原点）。wing_L・wing_R は翼（肩の付け根が原点。たたんだ形で作り、付け根で開く）。leg_L・leg_R は足、tail_01 は尾羽。地面に立った姿で作る（浮かせない）。
+  - 目印: mouth は口の先（弾の出る所。+Z 側）。overhead は頭のいちばん上より少し上。hit_center は胴のまん中。ground は原点（足もと）。
+accept:
+  - 正面・横・後ろのどこから見ても、元画像と同じ生き物に見える
+  - parts の部位がすべて別のオブジェクトで、付け根で回せる
+  - 検品コマンド（npm run art:check）に合格する

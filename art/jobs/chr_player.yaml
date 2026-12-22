@@ -1,0 +1,27 @@
+# 発注書: 主人公（まとめ発注 2。人物）
+# 項目の意味は art/jobs/README.md、規格は docs/ART_PIPELINE.md §5。進める順番と止まらないための決まりは art/jobs/QUEUE.md。
+id: chr_player
+kind: character
+status: ordered
+name: 主人公
+source_art: art/ref/chr_player.webp   # 前作の歩きの絵（4 段 × 3 コマ。上から 正面・左・右・後ろ）。前作では art/chars/raw/mh_player.webp
+motif: >-
+  探検家の少年。つばの広い、うすい黄土色の探検帽（正面にまるい紋章）。くせのある濃い茶の髪。紺色の上着（左腕に白い腕章）、黄土色の半ズボン、茶色の編みあげ靴。ななめがけの茶色い革かばんから、巻いた地図がのぞく。
+style: cute
+palette: ["#d9c08e", "#2f3550", "#8a5a34", "#f2c9a0", "#4a3426"]   # めやす。元画像に合わせて直してよい
+height_m: 1.5                   # 帽子や髪のてっぺんまで
+parts: [body, head, arm_L, arm_R, leg_L, leg_R]
+sockets: [overhead, ground]
+route: X
+tri_max: 3000
+notes: |
+  - 作り方は art/jobs/QUEUE.md の「モンスターの作り方」と同じ（三面図 → 止まらずに Blender でコードから造形 → 検品 → 比較画像）。
+  - 頭身: 3 頭身ほど（頭が大きく、手足は短め。前作のドット絵より少しだけ すらりとさせる）。モンスター（高さ 0.8〜1.25m）と並んで、子どもに見える大きさ。
+  - 立ち姿: まっすぐ立ち、腕は体の横に少し開いて下ろす。正面は +Z。
+  - 部位: body は胴（腰まで）。head は頭（髪・帽子もふくむ。首の付け根が原点）。arm_L・arm_R は腕（肩が原点）、leg_L・leg_R は脚（股の付け根が原点。靴もふくむ）。
+    かばんなどの持ち物は body にふくめる。
+  - 顔は、目（黒い だ円）と まゆ・口を、表面から 2〜5mm 浮かせた薄い板で作る。鼻は作らない。
+accept:
+  - 正面・横・後ろのどこから見ても、元画像と同じ人物に見える
+  - 6 つの部位が別のオブジェクトで、付け根で回せる（歩く動きを付けられる）
+  - 検品コマンド（npm run art:check）に合格する

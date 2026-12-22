@@ -1,0 +1,29 @@
+# 発注書: モウシシ（まとめ発注 2。むずかしさ: むずかしい）
+# 項目の意味は art/jobs/README.md、規格は docs/ART_PIPELINE.md §5。進める順番と止まらないための決まりは art/jobs/QUEUE.md。
+id: moushishi
+kind: monster
+status: ordered
+name: モウシシ
+types: [normal, ground]
+source_art: art/ref/urinbo_moushishi.webp   # 前作の元画像（系統で 1 枚）。前作では art/monsters/raw/mon_urinbo_moushishi.webp
+source_crop: 右の大きいほう（大きなイノシシ）。上が正面（ななめ左向き）、下が背面。左は進化前なので使わない
+motif: >-
+  山のように大きなイノシシ。こげ茶の毛、背中に逆立つ たてがみ、わき腹に色あせたクリーム色のしま。上へ大きく曲がった、象牙色の太い牙が 2 本。傷のある桃色の鼻、燃えるような橙の目。がっしりした肩と短い脚、先がふさになった細いしっぽ。
+style: cool
+palette: ["#6a4a3a", "#472c29", "#d4bf9a", "#674a3b", "#7f5947"]   # 元画像から機械で拾った主な色（めやす。三面図に合わせて直してよい）
+size_class: XL
+height_m: 2.6                   # ゲームで表示する高さと同じ（体のいちばん下からいちばん上まで）
+archetype: quadruped
+attack_style: melee
+boss: true                      # ヌシ
+parts: [body, head, jaw, leg_FL, leg_FR, leg_BL, leg_BR, tail_01]
+sockets: [mouth, overhead, hit_center, ground]
+route: X
+notes: |
+  - 作り方は art/jobs/QUEUE.md の「モンスターの作り方」のとおり（三面図 → 止まらずに Blender でコードから造形 → 検品 → 比較画像）。
+  - 部位: body は胴（たてがみもふくむ）。head は頭（牙・鼻・耳もふくむ。首の付け根が原点）。jaw は下あご（head の子。あごの付け根が原点）。脚は 4 本とも付け根が原点。tail_01 はしっぽ。ヌシなので三角形は 15,000 まで使えるが、6,000 くらいで足りる。
+  - 目印: mouth は口の先（弾の出る所。+Z 側）。overhead は頭のいちばん上より少し上。hit_center は胴のまん中。ground は原点（足もと）。
+accept:
+  - 正面・横・後ろのどこから見ても、元画像と同じ生き物に見える
+  - parts の部位がすべて別のオブジェクトで、付け根で回せる
+  - 検品コマンド（npm run art:check）に合格する

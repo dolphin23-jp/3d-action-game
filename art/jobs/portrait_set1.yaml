@@ -1,0 +1,34 @@
+# 発注書: モンスターの顔の絵 1（まとめ発注 2。交代ボタンと図鑑に使う）
+# 項目の意味は art/jobs/README.md。進める順番と止まらないための決まりは art/jobs/QUEUE.md。
+id: portrait_set1
+kind: portrait
+status: ordered
+name: モンスターの顔の絵 1
+motif: >-
+  モンスター 1 体につき 1 枚の、顔の絵。交代ボタン（直径 60〜90px ほどの丸）の中に出す。小さくても だれか分かること。
+deliverables:
+  - public/textures/portrait/bakedanu.png
+  - public/textures/portrait/hiitachi.png
+  - public/textures/portrait/namihashi.png
+  - public/textures/portrait/kororin.png
+  - public/textures/portrait/chikari.png
+  - public/textures/portrait/numapyon.png
+  - public/textures/portrait/pokapii.png
+  - public/textures/portrait/kanoko.png
+  - public/textures/portrait/jariko.png
+  - public/textures/portrait/moushishi.png
+  - public/textures/portrait/tsumujidori.png
+  - public/textures/portrait/dontsuku.png
+  - public/textures/portrait/kamakko.png
+  - public/textures/portrait/watabo.png
+  - public/textures/portrait/runemask.png
+notes: |
+  - 大きさ: 256×256 の PNG。背景は透明。顔（頭と肩の上あたりまで）を、ななめ正面から。上下左右に 8% ほどの余白。
+  - 絵柄: art/style/ の基準と同じ（平らな塗り、太さのそろった濃いむらさきの線、陰影なし）。
+  - 作り方: その種族の三面図（art/concept/<id>/<id>_turnaround.png）を参照に渡して生成する。三面図の正面の顔を切り出して整えるだけでもよい。
+    三面図ができた種族から順に作ってよい（モデルの完成を待たなくてよい）。
+  - 背景の透明化で、体の白や明るい色まで抜けないように気をつける。ふちに背景の色が残らないようにする。
+  - 15 枚そろったら status を delivered にする（そろう前に、できた分だけ先に置いてよい）。
+accept:
+  - 15 枚とも 256×256・背景が透明
+  - 小さく（64px）縮めても、どの種族か見分けられる

@@ -66,6 +66,134 @@
       "route": "X",
       "cost": [],
       "retries": 0
+    },
+    {
+      "id": "jariko",
+      "kind": "monster",
+      "status": "ordered",
+      "route": "X",
+      "cost": [],
+      "retries": 0
+    },
+    {
+      "id": "dontsuku",
+      "kind": "monster",
+      "status": "ordered",
+      "route": "X",
+      "cost": [],
+      "retries": 0
+    },
+    {
+      "id": "kororin",
+      "kind": "monster",
+      "status": "ordered",
+      "route": "X",
+      "cost": [],
+      "retries": 0
+    },
+    {
+      "id": "numapyon",
+      "kind": "monster",
+      "status": "ordered",
+      "route": "X",
+      "cost": [],
+      "retries": 0
+    },
+    {
+      "id": "pokapii",
+      "kind": "monster",
+      "status": "ordered",
+      "route": "X",
+      "cost": [],
+      "retries": 0
+    },
+    {
+      "id": "chikari",
+      "kind": "monster",
+      "status": "ordered",
+      "route": "X",
+      "cost": [],
+      "retries": 0
+    },
+    {
+      "id": "kamakko",
+      "kind": "monster",
+      "status": "ordered",
+      "route": "X",
+      "cost": [],
+      "retries": 0
+    },
+    {
+      "id": "bakedanu",
+      "kind": "monster",
+      "status": "ordered",
+      "route": "X",
+      "cost": [],
+      "retries": 0
+    },
+    {
+      "id": "namihashi",
+      "kind": "monster",
+      "status": "ordered",
+      "route": "X",
+      "cost": [],
+      "retries": 0
+    },
+    {
+      "id": "tsumujidori",
+      "kind": "monster",
+      "status": "ordered",
+      "route": "X",
+      "cost": [],
+      "retries": 0
+    },
+    {
+      "id": "kanoko",
+      "kind": "monster",
+      "status": "ordered",
+      "route": "X",
+      "cost": [],
+      "retries": 0
+    },
+    {
+      "id": "moushishi",
+      "kind": "monster",
+      "status": "ordered",
+      "route": "X",
+      "cost": [],
+      "retries": 0
+    },
+    {
+      "id": "chr_player",
+      "kind": "character",
+      "status": "ordered",
+      "route": "X",
+      "cost": [],
+      "retries": 0
+    },
+    {
+      "id": "chr_trainer_boy",
+      "kind": "character",
+      "status": "ordered",
+      "route": "X",
+      "cost": [],
+      "retries": 0
+    },
+    {
+      "id": "prop_field_set2",
+      "kind": "prop_set",
+      "status": "ordered",
+      "route": "X",
+      "cost": [],
+      "retries": 0
+    },
+    {
+      "id": "portrait_set1",
+      "kind": "portrait",
+      "status": "ordered",
+      "route": null,
+      "cost": [],
+      "retries": 0
     }
   ]
 }

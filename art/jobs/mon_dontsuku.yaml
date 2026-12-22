@@ -1,0 +1,28 @@
+# 発注書: ドンツク（まとめ発注 2。むずかしさ: やさしい）
+# 項目の意味は art/jobs/README.md、規格は docs/ART_PIPELINE.md §5。進める順番と止まらないための決まりは art/jobs/QUEUE.md。
+id: dontsuku
+kind: monster
+status: ordered
+name: ドンツク
+types: [electric]
+source_art: art/ref/dontsuku_naridaiko.webp   # 前作の元画像（系統で 1 枚）。前作では art/monsters/raw/mon_dontsuku_naridaiko.webp
+source_crop: 左の小さいほう（顔のある太鼓）。上が正面、下が背面。右の大きいほうは進化先なので使わない
+motif: >-
+  顔のある丸い太鼓。正面がクリーム色の太鼓の皮で、そこに丸い目とほおの赤み、にっこりした口。胴のふちは赤い漆ぬりで、鋲が並ぶ。細い腕の先は、ばち（丸い頭の棒）。短い足が 2 本。背面は、えんじ色の太鼓の皮。
+style: cute
+palette: ["#f1ddaf", "#8e2c3e", "#ca866c", "#f6e7bf", "#e1b791"]   # 元画像から機械で拾った主な色（めやす。三面図に合わせて直してよい）
+size_class: M
+height_m: 1.25                   # ゲームで表示する高さと同じ（体のいちばん下からいちばん上まで）
+archetype: biped
+attack_style: ranged
+parts: [body, arm_L, arm_R, leg_L, leg_R]
+sockets: [mouth, overhead, hit_center, ground]
+route: X
+notes: |
+  - 作り方は art/jobs/QUEUE.md の「モンスターの作り方」のとおり（三面図 → 止まらずに Blender でコードから造形 → 検品 → 比較画像）。
+  - 部位: body は太鼓（顔もふくむ）。arm_L・arm_R は ばちを持った腕（肩の付け根が原点。振って太鼓をたたく）。leg_L・leg_R は短い足。まわりの小さな稲妻は作らない（ゲーム側のエフェクト）。
+  - 目印: mouth は口の先（弾の出る所。+Z 側）。overhead は頭のいちばん上より少し上。hit_center は胴のまん中。ground は原点（足もと）。
+accept:
+  - 正面・横・後ろのどこから見ても、元画像と同じ生き物に見える
+  - parts の部位がすべて別のオブジェクトで、付け根で回せる
+  - 検品コマンド（npm run art:check）に合格する

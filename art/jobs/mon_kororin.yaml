@@ -1,0 +1,28 @@
+# 発注書: コロリン（まとめ発注 2。むずかしさ: やさしい）
+# 項目の意味は art/jobs/README.md、規格は docs/ART_PIPELINE.md §5。進める順番と止まらないための決まりは art/jobs/QUEUE.md。
+id: kororin
+kind: monster
+status: ordered
+name: コロリン
+types: [normal]
+source_art: art/ref/kororin_nebukuro.webp   # 前作の元画像（系統で 1 枚）。前作では art/monsters/raw/mon_kororin_nebukuro.webp
+source_crop: 左（丸い耳のヤマネ）。上が正面、下が背面。右は進化先なので使わない
+motif: >-
+  まるいヤマネ。ふわふわのベージュの毛、おなかはクリーム色。顔より大きい、まるい耳（内がわは桃色がかった茶）。眠そうな大きな目。胸の前で、小さなおむすび（白い三角に黒いのり）を両手でかかえる。くるんと巻いた、ふさふさのしっぽ。
+style: cute
+palette: ["#986d5a", "#dbc18d", "#f5efce", "#ddc18e", "#ccac84"]   # 元画像から機械で拾った主な色（めやす。三面図に合わせて直してよい）
+size_class: S
+height_m: 0.8                   # ゲームで表示する高さと同じ（体のいちばん下からいちばん上まで）
+archetype: biped
+attack_style: melee
+parts: [body, tuft_L, tuft_R, arm_L, arm_R, leg_L, leg_R, tail_01]
+sockets: [mouth, overhead, hit_center, ground]
+route: X
+notes: |
+  - 作り方は art/jobs/QUEUE.md の「モンスターの作り方」のとおり（三面図 → 止まらずに Blender でコードから造形 → 検品 → 比較画像）。
+  - 部位: body は頭と胴がひとつながりの玉（おむすびもふくむ）。tuft_L・tuft_R は左右の耳（付け根が原点。ゆらす）。arm_L・arm_R は短い腕、leg_L・leg_R は小さな足、tail_01 は巻いたしっぽ（付け根が原点）。
+  - 目印: mouth は口の先（弾の出る所。+Z 側）。overhead は頭のいちばん上より少し上。hit_center は胴のまん中。ground は原点（足もと）。
+accept:
+  - 正面・横・後ろのどこから見ても、元画像と同じ生き物に見える
+  - parts の部位がすべて別のオブジェクトで、付け根で回せる
+  - 検品コマンド（npm run art:check）に合格する
