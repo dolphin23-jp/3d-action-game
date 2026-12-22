@@ -1,0 +1,19 @@
+{
+  "comment": "カマッコ（kamakko）リグ。座標はゲーム座標（+X 左, +Y 上, +Z 正面、単位 m、全高 1.250m）。tuft は赤いハチマキの結び目（head の子）。",
+  "hover": 0.0,
+  "bones": [
+    { "name": "body",  "head": [0.00, 0.24, -0.02], "tail": [0.00, 0.56, 0.12] },
+    { "name": "head",  "head": [0.00, 0.56, 0.12],  "tail": [0.00, 1.04, 0.14],  "parent": "body" },
+    { "name": "tuft",  "head": [0.00, 0.86, -0.10], "tail": [0.00, 0.84, -0.34], "parent": "head" },
+    { "name": "arm_L", "head": [0.16, 0.48, 0.22],  "tail": [0.46, 0.48, 0.30],  "parent": "body" },
+    { "name": "arm_R", "head": [-0.16, 0.48, 0.22], "tail": [-0.46, 0.48, 0.30], "parent": "body" },
+    { "name": "leg_L", "head": [0.14, 0.24, 0.10],  "tail": [0.20, 0.02, 0.20],  "parent": "body" },
+    { "name": "leg_R", "head": [-0.14, 0.24, 0.10], "tail": [-0.20, 0.02, 0.20], "parent": "body" }
+  ],
+  "sockets": {
+    "mouth": [0.00, 0.68, 0.38],
+    "overhead": [0.00, 1.35, 0.14],
+    "hit_center": [0.00, 0.52, 0.10],
+    "ground": [0, 0, 0]
+  }
+}
