@@ -2,7 +2,7 @@
 # 項目の意味は art/jobs/README.md、規格は docs/ART_PIPELINE.md §5。進める順番と止まらないための決まりは art/jobs/QUEUE.md。
 id: pokapii
 kind: monster
-status: ordered
+status: delivered
 name: ポカピー
 types: [fire]
 source_art: art/ref/pokapii_yuagari.webp   # 前作の元画像（系統で 1 枚）。前作では art/monsters/raw/mon_pokapii_yuagari.webp
@@ -22,6 +22,7 @@ notes: |
   - 作り方は art/jobs/QUEUE.md の「モンスターの作り方」のとおり（三面図 → 止まらずに Blender でコードから造形 → 検品 → 比較画像）。
   - 部位: body は胴。head は頭（首の付け根が原点。耳もふくむ）。tuft は頭の上の手ぬぐい（head の子。ゆらす）。脚は 4 本とも付け根が原点。湯気は作らない（ゲーム側のエフェクト）。
   - 目印: mouth は口の先（弾の出る所。+Z 側）。overhead は頭のいちばん上より少し上。hit_center は胴のまん中。ground は原点（足もと）。
+  - 2026-12-22 Antigravity: 三面図（art/concept/pokapii/pokapii_turnaround.png）を生成後、art/src/pokapii/build_pokapii.py（Blender 4.0.2・art_common 共用）で public/models/monster/pokapii.glb を造形・納品しました（初版から目と頭の丸み・高さを三面図に合わせて 1 回調整）。2,382 三角形（上限 3,000）、61KB、高さ 0.800m、部位 7 種（tuft は head の子）・目印 4 種、npm run art:check 合格（注意 0・不合格 0）。5 視点比較画像 art/concept/pokapii/pokapii_compare.png 目視確認済み。
 accept:
   - 正面・横・後ろのどこから見ても、元画像と同じ生き物に見える
   - parts の部位がすべて別のオブジェクトで、付け根で回せる
