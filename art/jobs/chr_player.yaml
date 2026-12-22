@@ -2,7 +2,7 @@
 # 項目の意味は art/jobs/README.md、規格は docs/ART_PIPELINE.md §5。進める順番と止まらないための決まりは art/jobs/QUEUE.md。
 id: chr_player
 kind: character
-status: ordered
+status: delivered
 name: 主人公
 source_art: art/ref/chr_player.webp   # 前作の歩きの絵（4 段 × 3 コマ。上から 正面・左・右・後ろ）。前作では art/chars/raw/mh_player.webp
 motif: >-
@@ -21,6 +21,7 @@ notes: |
   - 部位: body は胴（腰まで）。head は頭（髪・帽子もふくむ。首の付け根が原点）。arm_L・arm_R は腕（肩が原点）、leg_L・leg_R は脚（股の付け根が原点。靴もふくむ）。
     かばんなどの持ち物は body にふくめる。
   - 顔は、目（黒い だ円）と まゆ・口を、表面から 2〜5mm 浮かせた薄い板で作る。鼻は作らない。
+  - 2026-12-22 Antigravity: 三面図（art/concept/chr_player/chr_player_turnaround.png）を生成後、art/src/chr_player/build_chr_player.py（Blender 4.0.2・art_common 共用）で public/models/character/chr_player.glb を造形・納品しました（初版 3,306 tris で上限 3,000 を超過したため分割数を調整し 2,380 tris に軽量化）。2,380 三角形（上限 3,000）、63KB、高さ 1.500m（約 3 頭身）、部位 6 種（左腕の白腕章・探検帽コンパス紋章・革かばん＆巻いた地図 2 本を再現）・目印 2 種、npm run art:check 合格（注意 0・不合格 0）。5 視点比較画像 art/concept/chr_player/chr_player_compare.png 目視確認済み。
 accept:
   - 正面・横・後ろのどこから見ても、元画像と同じ人物に見える
   - 6 つの部位が別のオブジェクトで、付け根で回せる（歩く動きを付けられる）

@@ -184,18 +184,22 @@
     {
       "id": "chr_player",
       "kind": "character",
-      "status": "ordered",
+      "status": "delivered",
       "route": "X",
-      "cost": [],
-      "retries": 0
+      "cost": [
+        { "date": "2026-12-22", "service": "antigravity_image_gen", "what": "chr_player 三面図生成", "amount": 1, "unit": "回" }
+      ],
+      "retries": 1
     },
     {
       "id": "chr_trainer_boy",
       "kind": "character",
-      "status": "ordered",
+      "status": "delivered",
       "route": "X",
-      "cost": [],
-      "retries": 0
+      "cost": [
+        { "date": "2026-12-22", "service": "antigravity_image_gen", "what": "chr_trainer_boy 三面図生成", "amount": 1, "unit": "回" }
+      ],
+      "retries": 1
     },
     {
       "id": "prop_field_set2",
