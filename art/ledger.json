@@ -21,11 +21,11 @@
     {
       "id": "watabo",
       "kind": "monster",
-      "status": "concept",
+      "status": "delivered",
       "route": "X",
       "also_route": "Z",
       "cost": [],
-      "retries": 0
+      "retries": 1
     },
     {
       "id": "hiitachi",
