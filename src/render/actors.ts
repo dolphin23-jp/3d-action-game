@@ -118,7 +118,14 @@ const geoCache = new Map<string, { geo: THREE.BufferGeometry; height: number; ho
 const delivered = new Map<string, { root: THREE.Object3D; height: number; hover: number }>();
 
 /** 納品された モデルの 部位（発注書の parts の 名前）。付け根で 回して 動きを 付ける */
-interface Part { node: THREE.Object3D; bx: number; by: number; bz: number; py: number; pz: number; k: number }
+interface Part {
+  node: THREE.Object3D;
+  /** 動かす 前の 向き */
+  q0: THREE.Quaternion;
+  /** 親の、動かす 前の 向き（モデルの 軸から 見た 物）と、その 逆。骨の 軸が モデルの 軸と ずれていても、モデルの 軸で 回せる */
+  a: THREE.Quaternion; ai: THREE.Quaternion;
+  py: number; pz: number; k: number;
+}
 interface Parts {
   head: Part[]; jaw: Part[]; armL: Part[]; armR: Part[];
   /** 交互に 出す 2 組（二足の 左と 右、四足の 対角どうし） */
@@ -130,6 +137,9 @@ interface Parts {
 function findParts(root: THREE.Object3D): Parts {
   const P: Parts = { head: [], jaw: [], armL: [], armR: [], legA: [], legB: [], wingL: [], wingR: [], tail: [], tuft: [], any: false };
   let k = 0;
+  root.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(root.matrixWorld).invert();
+  const m = new THREE.Matrix4(), t = new THREE.Vector3(), s = new THREE.Vector3();
   root.traverse((o) => {
     const n = o.name;
     if (!n || o.userData.outline) return;
@@ -145,13 +155,21 @@ function findParts(root: THREE.Object3D): Parts {
     else if (/^tail_\d+$/.test(n)) to = P.tail;
     else if (/^tuft(_[LR]|_\d+)?$/.test(n)) to = P.tuft;
     if (!to) return;
-    to.push({ node: o, bx: o.rotation.x, by: o.rotation.y, bz: o.rotation.z, py: o.position.y, pz: o.position.z, k: k++ });
+    const a = new THREE.Quaternion();
+    if (o.parent && o.parent !== root) m.multiplyMatrices(inv, o.parent.matrixWorld).decompose(t, a, s);
+    to.push({ node: o, q0: o.quaternion.clone(), a, ai: a.clone().invert(), py: o.position.y, pz: o.position.z, k: k++ });
     P.any = true;
   });
   return P;
 }
 
-const rot = (ps: Part[], x: number, y = 0, z = 0): void => { for (const p of ps) p.node.rotation.set(p.bx + x, p.by + y, p.bz + z); };
+const rotE = new THREE.Euler(), rotQ = new THREE.Quaternion();
+/** 部位を、モデルの 軸（x 横・y 上・z 正面）で 回す。親が 動いていれば、その 動きに 乗る */
+const rot1 = (p: Part, x: number, y: number, z: number): void => {
+  rotQ.setFromEuler(rotE.set(x, y, z));
+  p.node.quaternion.copy(p.ai).multiply(rotQ).multiply(p.a).multiply(p.q0);
+};
+const rot = (ps: Part[], x: number, y = 0, z = 0): void => { for (const p of ps) rot1(p, x, y, z); };
 
 export class ModelView {
   group = new THREE.Group();
@@ -326,8 +344,8 @@ export class ModelView {
     rot(P.jaw, jaw);
     rot(P.wingL, 0, 0, -wing); rot(P.wingR, 0, 0, wing);
     // しっぽは 付け根から 順に、少しずつ 遅れて 振れる
-    for (const p of P.tail) p.node.rotation.set(p.bx - tailLift * 0.5, p.by + Math.sin(time * 3.2 + a.id - p.k * 0.7) * tailSwing, p.bz);
-    for (const p of P.tuft) p.node.rotation.set(p.bx + Math.sin(time * 2.3 + p.k * 1.3) * 0.1 + step * 0.12, p.by, p.bz + Math.sin(time * 1.9 + p.k * 2.1) * 0.08);
+    for (const p of P.tail) rot1(p, -tailLift * 0.5, Math.sin(time * 3.2 + a.id - p.k * 0.7) * tailSwing, 0);
+    for (const p of P.tuft) rot1(p, Math.sin(time * 2.3 + p.k * 1.3) * 0.1 + step * 0.12, 0, Math.sin(time * 1.9 + p.k * 2.1) * 0.08);
   }
 
   /** 人（主人公・トレーナー）の 動き */

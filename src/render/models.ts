@@ -161,8 +161,16 @@ export async function loadModel(path: string): Promise<LoadedModel> {
     const old = mat(m);
     const toon = new THREE.MeshToonMaterial({ gradientMap: toonGradient(), map: old.map ?? null, color: old.map ? 0xffffff : old.color, vertexColors: !!g.getAttribute('color') });
     m.material = toon;
-    if ((m as THREE.SkinnedMesh).isSkinnedMesh) continue; // 骨つきの 輪郭線は 縦切りで 対応する
     if (!g.getAttribute('normal')) g.computeVertexNormals();
+    if ((m as THREE.SkinnedMesh).isSkinnedMesh) {
+      // 骨つきの モデル：輪郭線も 同じ 骨で 動かす
+      const sm = m as THREE.SkinnedMesh;
+      const sl = new THREE.SkinnedMesh(g, outline);
+      sl.userData.outline = true;
+      sm.add(sl);
+      sl.bind(sm.skeleton, sm.bindMatrix);
+      continue;
+    }
     const line = new THREE.Mesh(g, outline);
     line.name = '';
     line.userData.outline = true;
