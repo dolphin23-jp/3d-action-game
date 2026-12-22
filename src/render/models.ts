@@ -9,7 +9,10 @@ import { toonGradient } from './actors';
 export interface ModelEntry { kind: string; id: string; path: string; bytes: number }
 export interface LoadedModel {
   root: THREE.Group;
+  /** 地面から いちばん 上まで */
   height: number;
+  /** 浮いている モデルの、地面から いちばん 下まで（地面に 立つ モデルは 0） */
+  hover: number;
   triangles: number;
   /** 部位と 目印の 名前 */
   nodes: string[];
@@ -46,6 +49,7 @@ export async function loadModel(path: string): Promise<LoadedModel> {
   const meshes: THREE.Mesh[] = [];
   const box = new THREE.Box3().setFromObject(root);
   const height = box.max.y - Math.min(0, box.min.y);
+  const hover = box.min.y > 0.05 ? box.min.y : 0;
   // 輪郭線の 太さは 体の 大きさに 合わせる
   const outline = outlineMaterial(Math.max(0.004, height * 0.012));
   root.traverse((o) => {
@@ -65,7 +69,7 @@ export async function loadModel(path: string): Promise<LoadedModel> {
     line.userData.outline = true;
     m.add(line);
   }
-  return { root, height, triangles: Math.round(triangles), nodes, animations: gltf.animations.map((a) => a.name), skinned };
+  return { root, height, hover, triangles: Math.round(triangles), nodes, animations: gltf.animations.map((a) => a.name), skinned };
 }
 
 /**

@@ -2,7 +2,7 @@
 # 項目の意味は art/jobs/README.md、規格は docs/ART_PIPELINE.md §5。
 id: runemask
 kind: monster
-status: delivered
+status: checked
 name: ルーンマスク
 types: [rock, psychic]
 source_art: art/ref/runemask.webp   # 前作の元画像（パイロットで採用した 1 枚）。前作では art/pilot/raw/runemask_hgpt.png
@@ -47,6 +47,11 @@ notes: |
     ・ルーン（水色の うずまきと線）と目は、石の表面から 2〜5mm 浮かせた薄い板で作り、色で分ける。光らせるのはゲーム側。
     ・苔は、石の上にかぶせた別のかたまり（body と同じ部位でよい）。たれ下がりは 3〜5 か所。
   - 2026-12-22 Antigravity: art/src/runemask/build_runemask.py（Blender 4.0.2・乱数シード固定）で public/models/monster/runemask.glb を造形・納品しました。2,324 三角形（上限 5,000）、215KB、高さ 1.000m、浮遊 0.400m（原点地面）、頂点カラー COLOR_0（sRGB 直接記載）・単一材質共用・フラット法線・部位 3 種（body / arm_L / arm_R、手首原点）・目印 4 種（mouth / overhead / hit_center / ground）すべて npm run art:check 合格（注意 0・不合格 0）。書き出し済み .glb を再読み込みした 4 視点描画と三面図の比較画像を art/concept/runemask/runemask_compare.png に配置し目視確認済みです（初版から手の大きさ・距離・目穴開き・苔のフィットを調整して再生成）。
+  - 2026-12-22 Claude: 検品に合格（注意 0・不合格 0）。status を checked にした。三面図と見くらべて、目・ルーン・苔・手のひし形までそろっている。色は色見本どおり（2 回変換の問題なし）。正面は +Z。
+    ゲームの一覧ページ（トゥーンの材質と輪郭線）でも、形と色がくずれない。ためしの はらに野生で 1 体出した（たき火の東）。浮いた手は、ゲーム側で上下と前後に動かしている。
+    気づいた点（直さなくてよい。次の種族で気をつける）:
+    ・スクリプトを走らせなおすと、body の面の並び（index）だけが元と変わる（頂点・法線・色は同じ）。見た目は同じだが、「バイト単位で同じ」にはならない。面を三角形に割る所の順番が毎回決まるようにできるなら、そうする。
+    ・三面図より、手が小さめ。ゲームでは手が攻撃の見どころになるので、次に直す機会があれば 1.2 倍ほどに。
 accept:
   - 正面・横・後ろのどこから見ても設定画と同じに見える
   - 仮面と左右の手が別の部位で、手が体から離れて浮いている
