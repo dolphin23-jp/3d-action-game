@@ -2,7 +2,7 @@
 # 項目の意味は art/jobs/README.md、規格は docs/ART_PIPELINE.md §5。
 id: hiitachi
 kind: monster
-status: ordered
+status: concept
 name: ヒイタチ
 types: [fire]
 source_art: art/ref/hiitachi_line.webp   # 前作の元画像（最初の 3 匹の系統で 1 枚）。前作では art/monsters/raw/mon_hokuchi_hiitachi_hibanagiri.webp
@@ -29,6 +29,8 @@ notes: |
   - 尾の炎は、形と平らな色（橙と黄）で表す。透明やぼかし、光る地図は使わない（光はゲーム側で足す）。
   - 目印: mouth は口の先。overhead は頭より上で、尾の先より少し上。hit_center は胴のまん中。ground は 4 本の足のまん中（原点）。
   - 四足は自動リグが合わないことがある。骨が入らなくても、上の部位分けで納めてよい（入れたら notes に結果を書く）。
+  - 2026-12-22 Antigravity: 三面図を art/concept/hiitachi/hiitachi_turnaround.png（style_base_cool.png と同版・2048×1152 PNG）に配置し、status を concept にして停止しました。
+  - 2026-12-22 Antigravity の質問: ルート Y の外部 3D 生成サービスが未決のため、3D 化に進む前に使用サービスと費用方針の確定をお願いします（詳細は mon_watabo.yaml の notes と同様です）。
 accept:
   - 正面・横・後ろのどこから見ても設定画と同じに見える
   - 4 本の脚と尾の 3 節が別の部位で、付け根で回せる

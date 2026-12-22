@@ -2,7 +2,7 @@
 # 項目の意味は art/jobs/README.md、絵柄の決まりは docs/ART_PIPELINE.md §5.3 と docs/DESIGN.md §8.4。
 id: style_base
 kind: style
-status: ordered
+status: delivered
 name: 絵柄の基準画像
 motif: >-
   トゥーン調の 3D ゲームに使う、モンスターの設定画の基準。
@@ -29,6 +29,7 @@ notes: |
   - 既存の作品の名前（ゲーム・アニメ・漫画・会社・作者）を指示文に書かない。絵柄は言葉で説明する（例: 平らな塗り、太さのそろった線、丸い形）。
   - 前作の元画像はドット絵なので、形と色の参考にだけ使う。ドットの粗さは引きつがない。
   - この発注書に設定画の段階（concept）はない。納めたら status を delivered にする。
+  - 2026-12-22 Antigravity: 候補を art/style/candidates/ に保存し、完全フラット塗り（陰影なし）・二足横顔の整合・炎尾の連続形状を満たす各 1 案を style_base_cute.png / style_base_cool.png に採用しました。内蔵画像生成の 16:9 出力（1344×756）を LANCZOS で 2048×1152 PNG に拡大しています。2 枚で使用した 12 色を style_swatch.png に、英語プロンプトと参照一覧を prompts.md にまとめました。
 accept:
   - 2 枚を並べて、同じ世界の生き物に見える
   - 陰影が描きこまれていない（ベースカラーだけ）

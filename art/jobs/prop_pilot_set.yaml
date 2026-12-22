@@ -2,7 +2,7 @@
 # 項目の意味は art/jobs/README.md、規格は docs/ART_PIPELINE.md §5。
 id: prop_pilot_set
 kind: prop_set
-status: ordered
+status: delivered
 name: 小物のパイロット一式
 motif: >-
   草原のフィールドに置く小物。丸みのある素朴な形で、面の数は少なく、色ははっきり。
@@ -56,6 +56,7 @@ notes: |
   - 1 点は 1 つのメッシュにまとめる（部位に分けない）。ノードの名前は id と同じにする。
   - 木・岩・草むらは、同じ物をたくさん並べて描く。面の数は上限より少ないほどよい。
   - 設定画の段階（concept）は省いてよい。納めたら status を delivered にする。
+  - 2026-12-22 Antigravity: art/src/prop_pilot_set/build_props.py（Blender 4.0.2・乱数シード固定）で 7 点すべてを生成し public/models/prop/*.glb に納品しました。全 7 点 npm run art:check 合格（注意 0・不合格 0、頂点カラー COLOR_0・単一材質・原点・高さ・法線確認済み）。Blender Cycles（CPU）で書き出し済み .glb を再読み込みし、正面・背面・拡大レンダリングおよび 1.5m 主人公目安との比較を目視確認しました（看板の +Z 正面向き、たき火の薪組みと fx 目印 y=0.28m を確認）。
 accept:
   - 7 点とも検品コマンド（npm run art:check）に合格する
   - 主人公（高さ 1.5m ほど）と並べて、大きさが不自然でない
