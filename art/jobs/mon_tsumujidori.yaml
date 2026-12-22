@@ -2,7 +2,7 @@
 # 項目の意味は art/jobs/README.md、規格は docs/ART_PIPELINE.md §5。進める順番と止まらないための決まりは art/jobs/QUEUE.md。
 id: tsumujidori
 kind: monster
-status: ordered
+status: delivered
 name: ツムジドリ
 types: [normal, flying]
 source_art: art/ref/chunpi_tsumujidori_kazamidori.webp   # 前作の元画像（系統で 1 枚）。前作では art/monsters/raw/mon_chunpi_tsumujidori_kazamidori.webp
@@ -22,6 +22,7 @@ notes: |
   - 作り方は art/jobs/QUEUE.md の「モンスターの作り方」のとおり（三面図 → 止まらずに Blender でコードから造形 → 検品 → 比較画像）。
   - 部位: body は胴。head は頭（冠羽とくちばしもふくむ。首の付け根が原点）。wing_L・wing_R は翼（肩の付け根が原点。たたんだ形で作り、付け根で開く）。leg_L・leg_R は足、tail_01 は尾羽。地面に立った姿で作る（浮かせない）。
   - 目印: mouth は口の先（弾の出る所。+Z 側）。overhead は頭のいちばん上より少し上。hit_center は胴のまん中。ground は原点（足もと）。
+  - 2026-12-22 Antigravity 納品: 三面図（art/concept/tsumujidori/tsumujidori_turnaround.png）を生成し、ルート X（art/src/tsumujidori/build_tsumujidori.py）で立体造形・書き出し（public/models/monster/tsumujidori.glb、1,968 tris・53KB・高さ 1.250m・地面接地）。うずまき白冠羽・鋭い目・橙くちばし・たたんだ尖り翼のうずまき模様・扇尾羽・橙の鳥足を再現。5 方向比較画像（art/concept/tsumujidori/tsumujidori_compare.png）で外観を確認し検品合格（注意 0・不合格 0）。
 accept:
   - 正面・横・後ろのどこから見ても、元画像と同じ生き物に見える
   - parts の部位がすべて別のオブジェクトで、付け根で回せる
