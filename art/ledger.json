@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "about": "アートの台帳。発注書（art/jobs/）1 つにつき 1 項目。status と route は発注書と同じにする（npm run art:check が見くらべる）。cost は使った費用を 1 件ずつ足す: { \"date\": \"2026-12-23\", \"service\": \"使ったサービス\", \"what\": \"何に使ったか\", \"amount\": 1.5, \"unit\": \"usd / credit / 回 など\" }。retries は作り直した回数。書き方は art/jobs/README.md。",
+  "items": [
+    { "id": "style_base", "kind": "style", "status": "ordered", "route": null, "cost": [], "retries": 0 },
+    { "id": "watabo", "kind": "monster", "status": "ordered", "route": "Y", "also_route": "Z", "cost": [], "retries": 0 },
+    { "id": "hiitachi", "kind": "monster", "status": "ordered", "route": "Y", "cost": [], "retries": 0 },
+    { "id": "runemask", "kind": "monster", "status": "ordered", "route": "Y", "cost": [], "retries": 0 },
+    { "id": "prop_pilot_set", "kind": "prop_set", "status": "ordered", "route": "X", "cost": [], "retries": 0 }
+  ]
+}

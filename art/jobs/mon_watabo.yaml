@@ -1,0 +1,41 @@
+# 発注書: ワタボウシ（P0-3 のパイロット 1/3。二足・かわいい系・いちばん小さいクラス）
+# 項目の意味は art/jobs/README.md、規格は docs/ART_PIPELINE.md §5。
+id: watabo
+kind: monster
+status: ordered
+name: ワタボウシ
+types: [grass]
+source_art: art/ref/watabo_line.webp   # 前作の元画像（系統で 1 枚）。前作では art/monsters/raw/mon_watabo_watagumo_watahime.webp
+source_crop: 左の列だけを使う（上が正面、下が背面）。中央と右は進化先なので使わない
+motif: >-
+  綿毛の丸い玉の体。つぶらな黒い目と小さな口、ほおは薄い桃色。
+  頭の左右に大きな緑の葉が 2 枚（耳のように斜め上へ開く）、てっぺんにくるりと巻いた芽。
+  体の下に短い足が 2 本。後ろ姿は綿毛の玉に葉と芽だけ。ふわふわで、抱きしめたくなる。
+style: cute
+palette: ["#fbf6d9", "#e4cfa5", "#99c75a", "#6c974a", "#451436"]   # 綿毛、綿毛の濃い所、葉、葉の濃い所、目と線（元画像から拾った）
+size_class: XS
+height_m: 0.4                   # 葉と芽をふくむ全体の高さ（図鑑の 0.3m は体の大きさ）
+archetype: biped
+attack_style: ranged            # 綿毛や葉を飛ばす
+parts: [body, leg_L, leg_R, tuft_L, tuft_R, tuft]
+sockets: [mouth, overhead, hit_center, ground]
+route: Y
+also_route: Z                   # 3 種のうち、この 1 種だけルート Z（2D の絵を立てる）も作って並べる
+deliverables:                   # ルート Z の納品物（モデルは public/models/monster/watabo.glb）
+  - public/textures/billboard/watabo_front.png
+  - public/textures/billboard/watabo_side.png
+  - public/textures/billboard/watabo_back.png
+notes: |
+  - 部位: body は顔のある綿毛の玉。tuft_L・tuft_R は左右の葉（付け根が原点。ゆらす）。tuft はてっぺんの芽（付け根が原点。ゆらす）。
+    leg_L・leg_R は短い足（付け根が原点）。腕と、頭の別部位はない。
+  - 綿毛のけばだちは、形で細かく作らない。丸みのあるなめらかな玉に、ふちだけ少し波を付けるくらいでよい（三角形 3,000 まで）。
+  - 目印: mouth は口の少し前。overhead は芽の先より少し上。hit_center は玉のまん中。ground は原点。
+  - ルート Z: 正面・横・後ろの 3 枚。背景は透過、絵の高さは 512px、3 枚とも同じ縮尺で足もとを下の端にそろえる。
+    横は左向き（右向きはゲーム側で反転する）。絵柄は art/style/ の基準に合わせ、陰影は描きこまない。
+    これを選んだ理由: 丸くてどこから見ても形が近く、綿毛のふちは絵のほうが出しやすいので、3 種のうちでいちばん 2D 向き。
+  - 二足としては足が短く腕もないので、骨（自動リグ）を試すなら無理に入れなくてよい。入れたら notes に結果を書く。
+accept:
+  - 正面・横・後ろのどこから見ても設定画と同じに見える
+  - 葉と芽が別の部位になっていて、付け根で回せる
+  - 検品コマンド（npm run art:check）に合格する
+  - ルート Z の 3 枚がそろい、モデルと並べて同じモンスターに見える

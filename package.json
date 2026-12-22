@@ -1,0 +1,29 @@
+{
+  "name": "3d-action-game",
+  "private": true,
+  "version": "0.0.1",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "bench": "node tools/dev/run.mjs tools/dev/bench.mts",
+    "shot": "node tools/dev/shot.mjs",
+    "art:check": "node tools/art/check.mjs",
+    "predev": "node tools/art/manifest.mjs",
+    "prebuild": "node tools/art/manifest.mjs"
+  },
+  "dependencies": {
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@types/three": "^0.188.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "vite-plugin-pwa": "^2.0.0",
+    "vitest": "^5.1.2",
+    "yaml": "^2.5.0"
+  }
+}

@@ -1,0 +1,1015 @@
+/**
+ * 計算の 本体。1 秒 60 ステップの 固定ステップで 進む（DESIGN §5）。
+ * 描画にも DOM にも 依存しない。Node で そのまま 動く。
+ * 同じ シードと 同じ 入力の 列なら、結果は かならず 同じに なる。
+ */
+import {
+  MOVES, SPECIES, SIZE_POISE, SIZE_RADIUS, basicMelee, basicRanged, calcStats, swapMoveOf,
+  type ActionMove, type BoostKey, type StatusId,
+} from './defs';
+import { clamp, cosDeg, dist, len, mixHash, rngCreate, rngInt, rngNext, sinDeg, type Rng } from './math';
+import {
+  BTN, MOVE_BTNS, ZERO_INPUT,
+  type Actor, type AttackInst, type FieldConfig, type Ground, type InputFrame, type Npc, type PartyMember,
+  type Shot, type Side, type SimEvent, type Threat, type Trainer, type WorldConfig,
+} from './state';
+import { HZ, TUNE } from './tuning';
+import { effectiveness } from './types';
+import { aiCreate, aiThink, aiWander } from './ai';
+
+const ACTION_MASK = BTN.ATTACK | BTN.DODGE | BTN.M1 | BTN.M2 | BTN.M3 | BTN.M4;
+const BOOST_KEYS: BoostKey[] = ['atk', 'def', 'spa', 'spd', 'spe'];
+
+/** まるい 試合場（画面なしの 計測用） */
+export function arenaGround(radius: number): Ground {
+  return {
+    walkable: (x, z) => x * x + z * z <= radius * radius,
+    pushOut: () => {},
+  };
+}
+
+function stageMul(n: number): number {
+  return n >= 0 ? (2 + n) / 2 : 2 / (2 - n);
+}
+
+export class World {
+  frame = 0;
+  rng: Rng;
+  ground: Ground;
+  actors: Actor[] = [];
+  sides: Side[] = [];
+  shots: Shot[] = [];
+  /** この ステップで 起きた できごと（描画と 音が 読む） */
+  events: SimEvent[] = [];
+  over = false;
+  winner = -1;
+
+  // フィールド（探索）
+  field: FieldConfig | null = null;
+  mode: 'explore' | 'battle' = 'battle';
+  /** 自分で モンスターの 操作に 切りかえた */
+  manual = false;
+  trainer: Trainer | null = null;
+  npcs: Npc[] = [];
+  npcBattle = -1;
+  calmT = 0;
+
+  private seq = 0;
+  private shotSeq = 0;
+
+  constructor(cfg: WorldConfig) {
+    this.rng = rngCreate(cfg.seed);
+    this.ground = cfg.ground;
+
+    const p = this.addSide('tag', cfg.playerCtrl === 'player' ? 'player' : 'ai', cfg.playerCtrl === 'player' ? 0 : cfg.playerCtrl);
+    for (const m of cfg.player) this.addActor(p, m);
+    p.tag = p.party.slice(0, 3).map((_, i) => i);
+
+    if (cfg.field) {
+      this.field = cfg.field;
+      this.mode = 'explore';
+      const c = cfg.field.camp;
+      this.trainer = { x: c.x, z: c.z + 2, fx: 0, fz: 1, moving: 0 };
+      const lead = this.active(p)!;
+      lead.onField = true; lead.state = 'idle';
+      lead.x = c.x + 1.5; lead.z = c.z + 1;
+      const wild = this.addSide('herd', 'ai', 1);
+      for (const w of cfg.field.wild) {
+        const a = this.addActor(wild, w);
+        a.x = w.x; a.z = w.z; a.group = w.group; a.behavior = w.behavior;
+        a.onField = true; a.state = 'idle';
+        a.ai!.homeX = w.x; a.ai!.homeZ = w.z; a.ai!.wanderX = w.x; a.ai!.wanderZ = w.z;
+        if (a.boss) a.ai!.level = 2;
+      }
+      for (const n of cfg.field.npcs) {
+        const s = this.addSide('tag', 'ai', n.aiLevel);
+        for (const m of n.party) this.addActor(s, m);
+        s.tag = s.party.slice(0, 3).map((_, i) => i);
+        this.npcs.push({ id: this.npcs.length, name: n.name, x: n.x, z: n.z, side: s.id, defeated: false });
+      }
+    } else if (cfg.foe) {
+      const f = this.addSide('tag', 'ai', cfg.foe.aiLevel);
+      for (const m of cfg.foe.party) this.addActor(f, m);
+      f.tag = f.party.slice(0, 3).map((_, i) => i);
+      const a = this.active(p)!, b = this.active(f)!;
+      a.onField = true; a.state = 'idle'; a.x = -6; a.z = 0; a.fx = 1; a.fz = 0;
+      b.onField = true; b.state = 'idle'; b.x = 6; b.z = 0; b.fx = -1; b.fz = 0;
+    }
+  }
+
+  // ── つくる ──
+
+  private addSide(mode: 'tag' | 'herd', ctrl: 'player' | 'ai', aiLevel: number): Side {
+    const s: Side = { id: this.sides.length, mode, ctrl, aiLevel, party: [], tag: [], active: 0, swapCd: 0, faintT: 0, defeated: false };
+    this.sides.push(s);
+    return s;
+  }
+
+  private addActor(side: Side, m: PartyMember): Actor {
+    const sp = SPECIES[m.species];
+    if (!sp) throw new Error(`種族が ない: ${m.species}`);
+    const stats = calcStats(sp, m.level);
+    const boss = !!sp.boss;
+    const maxHp = Math.floor(stats.hp * TUNE.hpK * (boss ? TUNE.bossHpK : 1));
+    const norm = clamp((sp.base[5] - 20) / 110, 0, 1);
+    const maxPoise = Math.floor((SIZE_POISE[sp.size] + (sp.base[2] + sp.base[4]) / 6) * (boss ? 1.6 : 1));
+    const cat = sp.base[1] >= sp.base[3] ? 'physical' : 'special';
+    const id = this.actors.length;
+    const a: Actor = {
+      id, side: side.id, slot: side.party.length, species: sp, level: m.level, stats, types: sp.types,
+      moves: sp.moves.map((k) => {
+        const mv = MOVES[k];
+        if (!mv) throw new Error(`技が ない: ${k}`);
+        return mv;
+      }),
+      basic: sp.attackStyle === 'melee' ? basicMelee(sp.types[0], cat) : basicRanged(sp.types[0], cat),
+      swapMove: swapMoveOf(sp),
+      radius: SIZE_RADIUS[sp.size],
+      speed: TUNE.baseSpeed * (TUNE.speedMin + (TUNE.speedMax - TUNE.speedMin) * norm),
+      cdRate: TUNE.cdRateMin + (TUNE.cdRateMax - TUNE.cdRateMin) * norm,
+      boss,
+      maxHp, hp: maxHp, maxPoise, poise: maxPoise, poiseDelay: 0, breakResist: 0,
+      x: 0, z: 0, fx: 0, fz: 1, moving: 0,
+      onField: false, fainted: false, state: 'bench', t: 0, attack: null, combo: 0,
+      cd: [0, 0, 0, 0], dodges: TUNE.dodgeCharges, dodgeRegen: 0, ddx: 0, ddz: 1, invul: 0, staggerImmune: 0,
+      boosts: { atk: 0, def: 0, spa: 0, spd: 0, spe: 0 },
+      boostT: { atk: 0, def: 0, spa: 0, spd: 0, spe: 0 },
+      status: null, statusT: 0, statusResist: 0, buildup: { brn: 0, psn: 0, par: 0 },
+      input: { mx: 0, mz: 0, buttons: 0, target: -1 }, prevButtons: 0, pressed: 0, buf: 0, bufT: 0,
+      engaged: false, group: -1, behavior: 'territorial', returning: false, respawnT: 0,
+      ai: side.ctrl === 'ai' ? aiCreate(rngInt(this.rng, 1, 0x7fffffff), side.aiLevel) : null,
+    };
+    this.actors.push(a);
+    side.party.push(id);
+    return a;
+  }
+
+  // ── しらべる ──
+
+  /** タッグの 側で いま 場に 出ている 1 体 */
+  active(s: Side): Actor | null {
+    const pi = s.tag[s.active];
+    return pi === undefined ? null : this.actors[s.party[pi]];
+  }
+
+  playerSide(): Side { return this.sides[0]; }
+  playerActive(): Actor | null { return this.active(this.sides[0]); }
+
+  /** 敵どうしか（フィールドでは、主人公の 側と ほか だけが 戦う） */
+  hostile(a: Actor, b: Actor): boolean {
+    return a.side !== b.side && (a.side === 0 || b.side === 0);
+  }
+
+  alive(a: Actor): boolean {
+    return a.onField && !a.fainted && a.state !== 'faint';
+  }
+
+  /** タッグ枠で、交代できる 残りの 位置（tag の 中の 位置） */
+  swapTargets(s: Side): number[] {
+    const out: number[] = [];
+    for (let i = 0; i < s.tag.length; i++) if (i !== s.active) out.push(i);
+    return out;
+  }
+
+  /** 相手を 見つける（いちばん 近い 敵） */
+  nearestFoe(a: Actor, maxDist = 1e9): Actor | null {
+    let best: Actor | null = null, bd = maxDist;
+    for (const e of this.actors) {
+      if (!this.alive(e) || !this.hostile(a, e)) continue;
+      const d = dist(a.x, a.z, e.x, e.z);
+      if (d < bd) { bd = d; best = e; }
+    }
+    return best;
+  }
+
+  /** 戦っている 相手の 数（主人公の 側から 見て） */
+  engagedCount(): number {
+    let n = 0;
+    for (const e of this.actors) if (e.side !== 0 && this.alive(e) && this.isEngaged(e)) n++;
+    return n;
+  }
+
+  isEngaged(e: Actor): boolean {
+    const s = this.sides[e.side];
+    return s.mode === 'herd' ? e.engaged : true;
+  }
+
+  // ── 進める ──
+
+  step(input: InputFrame = ZERO_INPUT): void {
+    this.events.length = 0;
+    if (this.over) return;
+    this.frame++;
+    if (this.field) this.stepField(input);
+    for (const a of this.actors) if (a.onField) this.fillInput(a, input);
+    for (const s of this.sides) if (s.mode === 'tag') this.stepSwap(s);
+    for (const a of this.actors) if (a.onField) this.stepActor(a);
+    this.stepShots();
+    this.separate();
+    this.stepFaint();
+  }
+
+  private fillInput(a: Actor, input: InputFrame): void {
+    const s = this.sides[a.side];
+    const inp = a.input;
+    if (a.state === 'faint') { inp.mx = 0; inp.mz = 0; inp.buttons = 0; }
+    else if (s.ctrl === 'player') {
+      if (this.field && this.mode === 'explore') this.followInput(a);
+      else { inp.mx = input.mx; inp.mz = input.mz; inp.buttons = input.buttons; inp.target = input.target; }
+    } else if (s.mode === 'herd' && !a.engaged) {
+      aiWander(this, a, inp);
+    } else {
+      aiThink(this, a, inp);
+    }
+    a.pressed = inp.buttons & ~a.prevButtons;
+    a.prevButtons = inp.buttons;
+  }
+
+  /** 探索中、先頭の 1 体が 主人公に ついていく */
+  private followInput(a: Actor): void {
+    const tr = this.trainer!;
+    const inp = a.input;
+    const gx = tr.x - tr.fx * TUNE.followDist, gz = tr.z - tr.fz * TUNE.followDist;
+    const d = dist(a.x, a.z, gx, gz);
+    inp.buttons = 0; inp.target = -1;
+    if (d > 30) { a.x = gx; a.z = gz; inp.mx = 0; inp.mz = 0; return; }
+    if (d < 0.7) { inp.mx = 0; inp.mz = 0; return; }
+    const m = clamp(d / 2.5, 0.25, 1.15);
+    inp.mx = ((gx - a.x) / d) * m; inp.mz = ((gz - a.z) / d) * m;
+  }
+
+  // ── 交代 ──
+
+  private stepSwap(s: Side): void {
+    if (s.swapCd > 0) s.swapCd--;
+    const a = this.active(s);
+    if (!a || !a.onField || a.fainted) return;
+    if (!(a.pressed & (BTN.SWAP1 | BTN.SWAP2))) return;
+    if (s.swapCd > 0) return;
+    if (a.state === 'stagger' || a.state === 'break' || a.state === 'faint' || a.state === 'enter') return;
+    const targets = this.swapTargets(s);
+    const ti = a.pressed & BTN.SWAP1 ? targets[0] : targets[1];
+    if (ti === undefined) return;
+    const inc = this.actors[s.party[s.tag[ti]]];
+    if (inc.fainted) return;
+    this.doSwap(s, ti, false);
+  }
+
+  private doSwap(s: Side, tagIdx: number, auto: boolean): void {
+    const out = this.active(s)!;
+    const inc = this.actors[s.party[s.tag[tagIdx]]];
+    const threats = auto ? [] : this.threatsAgainst(out, TUNE.justSwapWindow);
+
+    inc.onField = true;
+    inc.x = out.x; inc.z = out.z; inc.fx = out.fx; inc.fz = out.fz;
+    inc.state = 'enter'; inc.t = 0; inc.attack = null; inc.combo = 0;
+    inc.prevButtons = out.prevButtons; inc.pressed = 0; inc.buf = 0; inc.bufT = 0;
+    inc.input.target = out.input.target;
+    inc.invul = 0; inc.moving = 0;
+
+    out.onField = false;
+    out.attack = null; out.combo = 0; out.moving = 0;
+    if (!out.fainted) out.state = 'bench';
+    for (const k of BOOST_KEYS) { out.boosts[k] = 0; out.boostT[k] = 0; }
+
+    s.active = tagIdx;
+    s.swapCd = TUNE.swapCd;
+
+    let just = false, misread = false;
+    if (threats.length > 0) {
+      let soon = threats[0];
+      for (const th of threats) if (th.frames < soon.frames) soon = th;
+      if (effectiveness(soon.type, inc.types) <= 0.5) {
+        // ジャスト交代：受けられる タイプで 受けた（DESIGN §4.10）
+        just = true;
+        inc.invul = TUNE.justSwapInvul;
+        s.swapCd = 0;
+        this.beginAttack(inc, inc.swapMove, -2);
+      } else {
+        misread = true;
+      }
+    }
+    this.events.push({ t: 'swap', side: s.id, from: out.id, to: inc.id, just, misread });
+  }
+
+  /** a に 当たりそうな 攻撃（いまの 位置の まま なら）。within フレーム 以内の もの */
+  threatsAgainst(a: Actor, within: number): Threat[] {
+    const out: Threat[] = [];
+    for (const e of this.actors) {
+      if (!e.onField || e.state !== 'attack' || !e.attack || !this.hostile(a, e)) continue;
+      const inst = e.attack, m = inst.move, sh = m.shape;
+      if (sh.kind === 'self' || inst.hit.includes(a.id)) continue;
+      const rem = m.startup - e.t;
+      const rx = a.x - e.x, rz = a.z - e.z;
+      const d = len(rx, rz);
+      const along = rx * inst.dx + rz * inst.dz;
+      const perp = Math.abs(rx * inst.dz - rz * inst.dx);
+      let frames = -1;
+      if (rem >= 0) {
+        if (sh.kind === 'arc') {
+          const reach = sh.range + e.radius + a.radius + (m.stepIn ?? 0);
+          if (d <= reach && (d < 0.001 || along / d >= cosDeg(sh.halfDeg) || d <= e.radius + a.radius + 0.3)) frames = rem;
+        } else if (sh.kind === 'ring') {
+          if (d <= sh.radius + a.radius) frames = rem;
+        } else if (sh.kind === 'beam') {
+          if (along >= -a.radius && along <= sh.length + a.radius && perp <= sh.width / 2 + a.radius) frames = rem;
+        } else if (sh.kind === 'dash') {
+          if (along >= -a.radius && along <= sh.dist + e.radius + a.radius && perp <= sh.width / 2 + a.radius + e.radius * 0.5) {
+            frames = rem + Math.floor(Math.max(0, along - e.radius - a.radius) / (sh.dist / m.active));
+          }
+        } else if (sh.kind === 'spot') {
+          if (dist(a.x, a.z, inst.ax, inst.az) <= sh.radius + a.radius * 0.5) frames = rem;
+        } else if (sh.kind === 'shot') {
+          if (along >= 0 && along <= sh.range && perp <= sh.radius + a.radius + along * 0.12 * ((sh.count ?? 1) > 1 ? 1 : 0)) {
+            frames = rem + Math.floor(along / (sh.speed / HZ));
+          }
+        }
+      } else if (sh.kind === 'dash' && e.t <= m.startup + m.active) {
+        if (along >= -a.radius && along <= sh.dist && perp <= sh.width / 2 + a.radius + e.radius * 0.5) {
+          frames = Math.floor(Math.max(0, along - e.radius - a.radius) / (sh.dist / m.active));
+        }
+      }
+      if (frames >= 0 && frames <= within) out.push({ id: inst.id, type: m.type, frames, age: e.t });
+    }
+    for (const s of this.shots) {
+      if (s.inst.hit.includes(a.id)) continue;
+      const owner = this.actors[s.owner];
+      if (!this.hostile(a, owner)) continue;
+      const rx = a.x - s.x, rz = a.z - s.z;
+      const along = rx * s.dx + rz * s.dz;
+      if (along < 0 || along > s.left) continue;
+      const perp = Math.abs(rx * s.dz - rz * s.dx);
+      if (perp > s.radius + a.radius) continue;
+      const frames = Math.floor(along / (s.speed / HZ));
+      if (frames <= within) out.push({ id: s.inst.id, type: s.inst.move.type, frames, age: 999 });
+    }
+    return out;
+  }
+
+  // ── 1 体ぶん ──
+
+  private stepActor(a: Actor): void {
+    // 時間で 変わる もの
+    const cdStep = a.cdRate * (a.status === 'par' ? 0.8 : 1);
+    for (let i = 0; i < a.cd.length; i++) if (a.cd[i] > 0) a.cd[i] = Math.max(0, a.cd[i] - cdStep);
+    if (a.dodges < TUNE.dodgeCharges) {
+      a.dodgeRegen += a.cdRate;
+      if (a.dodgeRegen >= TUNE.dodgeRegen) { a.dodgeRegen = 0; a.dodges++; }
+    }
+    if (a.invul > 0) a.invul--;
+    if (a.staggerImmune > 0) a.staggerImmune--;
+    if (a.breakResist > 0) a.breakResist--;
+    if (a.bufT > 0 && --a.bufT === 0) a.buf = 0;
+    if (a.statusResist > 0) a.statusResist--;
+    if (a.state !== 'break' && a.state !== 'faint') {
+      if (a.poiseDelay > 0) a.poiseDelay--;
+      else if (a.poise < a.maxPoise) a.poise = Math.min(a.maxPoise, a.poise + (a.maxPoise * TUNE.poiseRegenPerSec) / HZ);
+    }
+    for (const k of BOOST_KEYS) {
+      if (a.boosts[k] !== 0 && --a.boostT[k] <= 0) {
+        a.boosts[k] += a.boosts[k] > 0 ? -1 : 1;
+        a.boostT[k] = TUNE.boostFrames;
+      }
+    }
+    if (a.status && a.state !== 'faint') {
+      if (a.status === 'brn' || a.status === 'psn') {
+        const perTurn = a.status === 'brn' ? 1 / 16 : 1 / 8;
+        if (this.frame % HZ === 0) {
+          a.hp = Math.max(1, a.hp - Math.max(1, Math.floor((a.maxHp * perTurn * HZ) / TUNE.turnFrames)));
+        }
+      }
+      if (--a.statusT <= 0) { a.status = null; a.statusResist = TUNE.statusResistFrames; }
+    }
+    for (const k of ['brn', 'psn', 'par'] as StatusId[]) if (a.buildup[k] > 0) a.buildup[k] = Math.max(0, a.buildup[k] - 4 / HZ);
+
+    // 押した ボタンを 先行うけつけに 入れる
+    const want = a.pressed & ACTION_MASK;
+    if (want) {
+      let b = 0;
+      if (want & BTN.DODGE) b = BTN.DODGE;
+      else {
+        for (const mb of MOVE_BTNS) if (want & mb) { b = mb; break; }
+        if (!b) b = BTN.ATTACK;
+      }
+      a.buf = b; a.bufT = TUNE.bufferFrames;
+    }
+
+    a.t++;
+    a.moving = 0;
+    switch (a.state) {
+      case 'idle':
+        if (!this.tryAct(a, false)) this.walk(a);
+        break;
+      case 'attack':
+        this.stepAttack(a);
+        break;
+      case 'dodge': {
+        const v = TUNE.dodgeDist / TUNE.dodgeFrames;
+        // はじめが 速く、おわりが 遅い
+        const k = a.t <= TUNE.dodgeInvul ? 1.45 : 0.45;
+        this.moveBy(a, a.ddx * v * k, a.ddz * v * k);
+        if (a.t >= TUNE.dodgeFrames) { a.state = 'idle'; a.t = 0; }
+        break;
+      }
+      case 'stagger':
+        if (a.t >= TUNE.staggerFrames) { a.state = 'idle'; a.t = 0; a.staggerImmune = TUNE.staggerImmune; }
+        break;
+      case 'break':
+        if (a.t >= (a.boss ? TUNE.breakFramesBoss : TUNE.breakFrames)) {
+          a.state = 'idle'; a.t = 0; a.poise = a.maxPoise; a.breakResist = TUNE.breakResistFrames;
+        }
+        break;
+      case 'enter':
+        if (a.t >= TUNE.swapEnterFrames) { a.state = 'idle'; a.t = 0; }
+        break;
+      default:
+        break;
+    }
+  }
+
+  private walk(a: Actor): void {
+    const inp = a.input;
+    let m = len(inp.mx, inp.mz);
+    if (m < 0.05) return;
+    const nx = inp.mx / m, nz = inp.mz / m;
+    if (m > 1.15) m = 1.15;
+    let sp = (a.speed * m) / HZ;
+    if (a.status === 'par') sp *= 0.7;
+    sp *= 1 + 0.06 * a.boosts.spe;
+    this.moveBy(a, nx * sp, nz * sp);
+    this.turn(a, nx, nz, 0.3);
+    a.moving = m;
+  }
+
+  private turn(a: Actor, nx: number, nz: number, rate: number): void {
+    const fx = a.fx + (nx - a.fx) * rate, fz = a.fz + (nz - a.fz) * rate;
+    const l = len(fx, fz);
+    if (l > 0.001) { a.fx = fx / l; a.fz = fz / l; } else { a.fx = nx; a.fz = nz; }
+  }
+
+  private moveBy(p: { x: number; z: number }, dx: number, dz: number, r = 0.5): void {
+    const g = this.ground;
+    const nx = p.x + dx, nz = p.z + dz;
+    if (g.walkable(nx, nz)) { p.x = nx; p.z = nz; }
+    else if (g.walkable(nx, p.z)) p.x = nx;
+    else if (g.walkable(p.x, nz)) p.z = nz;
+    g.pushOut(p, r);
+  }
+
+  /** 先行うけつけ（と 押しっぱなしの 攻撃）から 行動を 始める */
+  private tryAct(a: Actor, inAttack: boolean): boolean {
+    const b = a.buf;
+    if (b === BTN.DODGE) {
+      if (a.dodges <= 0) return false;
+      a.buf = 0;
+      this.beginDodge(a);
+      return true;
+    }
+    for (let i = 0; i < MOVE_BTNS.length; i++) {
+      if (b !== MOVE_BTNS[i]) continue;
+      a.buf = 0;
+      const mv = a.moves[i];
+      if (!mv || a.cd[i] > 0) return false;
+      this.beginAttack(a, mv, i);
+      return true;
+    }
+    if (b === BTN.ATTACK || a.input.buttons & BTN.ATTACK) {
+      if (b === BTN.ATTACK) a.buf = 0;
+      const next = inAttack && a.combo > 0 && a.combo < a.basic.length ? a.combo : 0;
+      this.beginAttack(a, a.basic[next], -1);
+      a.combo = next + 1;
+      return true;
+    }
+    return false;
+  }
+
+  private beginDodge(a: Actor): void {
+    const inp = a.input;
+    const m = len(inp.mx, inp.mz);
+    if (m > 0.2) { a.ddx = inp.mx / m; a.ddz = inp.mz / m; a.fx = a.ddx; a.fz = a.ddz; }
+    else { a.ddx = -a.fx; a.ddz = -a.fz; } // 入力が なければ 後ろへ
+    a.state = 'dodge'; a.t = 0; a.attack = null; a.combo = 0;
+    a.invul = Math.max(a.invul, TUNE.dodgeInvul);
+    a.dodges--;
+    this.events.push({ t: 'dodge', id: a.id, just: false });
+  }
+
+  private target(a: Actor): Actor | null {
+    const t = a.input.target;
+    if (t < 0 || t >= this.actors.length) return null;
+    const e = this.actors[t];
+    return this.alive(e) && this.hostile(a, e) ? e : null;
+  }
+
+  private aim(a: Actor, inst: AttackInst): void {
+    const tg = this.target(a);
+    const sh = inst.move.shape;
+    if (tg) {
+      const d = dist(a.x, a.z, tg.x, tg.z);
+      if (d > 0.01 && d < 40) { a.fx = (tg.x - a.x) / d; a.fz = (tg.z - a.z) / d; }
+      if (sh.kind === 'spot') {
+        const k = d > sh.range ? sh.range / d : 1;
+        inst.ax = a.x + (tg.x - a.x) * k; inst.az = a.z + (tg.z - a.z) * k;
+      }
+    } else if (sh.kind === 'spot') {
+      const r = Math.min(sh.range, 6);
+      inst.ax = a.x + a.fx * r; inst.az = a.z + a.fz * r;
+    }
+    inst.dx = a.fx; inst.dz = a.fz;
+  }
+
+  private beginAttack(a: Actor, move: ActionMove, slot: number): void {
+    const inp = a.input;
+    const m = len(inp.mx, inp.mz);
+    if (m > 0.3 && !this.target(a)) { a.fx = inp.mx / m; a.fz = inp.mz / m; }
+    const inst: AttackInst = { id: ++this.seq, move, slot, dx: a.fx, dz: a.fz, ax: a.x, az: a.z, hit: [] };
+    a.state = 'attack'; a.t = 0; a.attack = inst;
+    if (slot !== -1) a.combo = 0;
+    this.aim(a, inst);
+    if (slot >= 0) a.cd[slot] = move.cooldown;
+    this.events.push({ t: 'attack', id: a.id, slot, move: move.id });
+  }
+
+  private stepAttack(a: Actor): void {
+    const inst = a.attack!, m = inst.move, sh = m.shape;
+    const t = a.t;
+    const total = m.startup + m.active + m.recovery;
+    if (t <= m.startup) {
+      // 発生の はじめの うちは 相手を 追う（おわりの 10 フレームは 向きを 固定。避ける 余地）
+      if (t <= m.startup - Math.min(10, Math.floor(m.startup / 2))) this.aim(a, inst);
+      if (m.stepIn && t > m.startup - 8) {
+        const tg = this.target(a);
+        const near = tg ? dist(a.x, a.z, tg.x, tg.z) - a.radius - tg.radius : 99;
+        if (near > 0.6) this.moveBy(a, inst.dx * (m.stepIn / 8), inst.dz * (m.stepIn / 8), a.radius);
+      }
+      // 通常攻撃の 出はじめは 回避で 切り上げられる
+      if (m.combo && a.buf === BTN.DODGE && a.dodges > 0) this.tryAct(a, true);
+      return;
+    }
+    if (t === m.startup + 1) this.fire(a, inst);
+    if (t <= m.startup + m.active) {
+      if (sh.kind === 'dash') this.moveBy(a, inst.dx * (sh.dist / m.active), inst.dz * (sh.dist / m.active), a.radius);
+      if (sh.kind === 'arc' || sh.kind === 'ring' || sh.kind === 'beam' || sh.kind === 'dash') this.meleeHits(a, inst);
+      return;
+    }
+    const rec = t - m.startup - m.active;
+    if (rec >= (m.cancelFrom ?? m.recovery) && this.tryAct(a, true)) return;
+    if (t >= total) {
+      a.state = 'idle'; a.t = 0; a.attack = null;
+      if (m.combo && m.combo >= a.basic.length) a.combo = 0;
+    }
+  }
+
+  /** 当たりが 出る 最初の フレームに 1 度だけ */
+  private fire(a: Actor, inst: AttackInst): void {
+    const m = inst.move, sh = m.shape;
+    if (sh.kind === 'shot') {
+      const n = sh.count ?? 1, spread = sh.spreadDeg ?? 0;
+      for (let i = 0; i < n; i++) {
+        const deg = n === 1 ? 0 : (i - (n - 1) / 2) * spread;
+        const c = cosDeg(deg), s = sinDeg(deg);
+        const dx = inst.dx * c - inst.dz * s, dz = inst.dx * s + inst.dz * c;
+        this.shots.push({
+          id: ++this.shotSeq, owner: a.id, side: a.side, inst,
+          x: a.x + dx * (a.radius + 0.2), z: a.z + dz * (a.radius + 0.2), dx, dz,
+          speed: sh.speed, radius: sh.radius, left: sh.range,
+        });
+      }
+    } else if (sh.kind === 'spot') {
+      this.events.push({ t: 'spot', x: inst.ax, z: inst.az, radius: sh.radius, type: m.type });
+      for (const e of this.actors) {
+        if (!this.alive(e) || !this.hostile(a, e)) continue;
+        if (dist(e.x, e.z, inst.ax, inst.az) <= sh.radius + e.radius * 0.5) this.applyHit(a, inst, e);
+      }
+    } else if (sh.kind === 'ring') {
+      this.events.push({ t: 'ring', x: a.x, z: a.z, radius: sh.radius, type: m.type });
+    } else if (sh.kind === 'self') {
+      for (const ef of m.effects ?? []) {
+        if (ef.kind === 'heal') {
+          const amt = Math.min(a.maxHp - a.hp, Math.floor(a.maxHp * ef.frac));
+          a.hp += amt;
+          this.events.push({ t: 'heal', id: a.id, amount: amt });
+        } else if (ef.kind === 'boost' && ef.who === 'self') this.boost(a, ef.stat, ef.stages);
+      }
+    }
+  }
+
+  private meleeHits(a: Actor, inst: AttackInst): void {
+    const m = inst.move, sh = m.shape;
+    for (const e of this.actors) {
+      if (!this.alive(e) || !this.hostile(a, e) || inst.hit.includes(e.id)) continue;
+      const rx = e.x - a.x, rz = e.z - a.z;
+      const d = len(rx, rz);
+      let hit = false;
+      if (sh.kind === 'arc') {
+        hit = d <= sh.range + a.radius + e.radius
+          && (d <= a.radius + e.radius + 0.3 || (rx * inst.dx + rz * inst.dz) / d >= cosDeg(sh.halfDeg));
+      } else if (sh.kind === 'ring') {
+        hit = d <= sh.radius + e.radius;
+      } else if (sh.kind === 'beam') {
+        const along = rx * inst.dx + rz * inst.dz, perp = Math.abs(rx * inst.dz - rz * inst.dx);
+        hit = along >= -e.radius && along <= sh.length + e.radius && perp <= sh.width / 2 + e.radius;
+      } else if (sh.kind === 'dash') {
+        hit = d <= sh.width / 2 + a.radius * 0.6 + e.radius;
+      }
+      if (hit) this.applyHit(a, inst, e);
+    }
+  }
+
+  private stepShots(): void {
+    const shots = this.shots;
+    for (let i = shots.length - 1; i >= 0; i--) {
+      const s = shots[i];
+      const v = s.speed / HZ;
+      s.x += s.dx * v; s.z += s.dz * v; s.left -= v;
+      let gone = s.left <= 0;
+      if (!gone) {
+        const owner = this.actors[s.owner];
+        for (const e of this.actors) {
+          if (!this.alive(e) || !this.hostile(owner, e) || s.inst.hit.includes(e.id)) continue;
+          if (dist(s.x, s.z, e.x, e.z) <= s.radius + e.radius) {
+            this.applyHit(owner, s.inst, e);
+            gone = true;
+            break;
+          }
+        }
+      }
+      if (gone) { shots[i] = shots[shots.length - 1]; shots.pop(); }
+    }
+  }
+
+  // ── 当たった ──
+
+  private applyHit(att: Actor, inst: AttackInst, def: Actor): void {
+    const m = inst.move;
+    inst.hit.push(def.id);
+    if (def.invul > 0) {
+      if (def.state === 'dodge') {
+        // ジャスト回避：クールダウンが 少し 縮む（DESIGN §4.7）
+        for (let i = 0; i < def.cd.length; i++) def.cd[i] = Math.max(0, def.cd[i] - TUNE.justDodgeCdCut);
+        this.events.push({ t: 'dodge', id: def.id, just: true });
+      }
+      return;
+    }
+    // 攻められた 野生は 戦いに 入る
+    if (this.sides[def.side].mode === 'herd' && !def.engaged) this.engageGroup(def);
+
+    const eff = effectiveness(m.type, def.types);
+    if (eff === 0) { this.events.push({ t: 'immune', to: def.id }); return; }
+
+    const crit = def.state === 'break' || rngNext(this.rng) < TUNE.critChance;
+    const phys = m.category === 'physical';
+    const A = (phys ? att.stats.atk : att.stats.spa) * stageMul(phys ? att.boosts.atk : att.boosts.spa);
+    const D = (phys ? def.stats.def : def.stats.spd) * stageMul(phys ? def.boosts.def : def.boosts.spd);
+    let dmg = Math.floor(Math.floor((Math.floor((2 * att.level) / 5 + 2) * m.power * A) / D) / 50) + 2;
+    let mul = (85 + rngInt(this.rng, 0, 15)) / 100;
+    if (crit) mul *= TUNE.critMul;
+    if (att.types.includes(m.type)) mul *= TUNE.stab;
+    mul *= eff;
+    if (phys && att.status === 'brn') mul *= 0.5;
+    dmg = Math.max(1, Math.floor(dmg * mul));
+    def.hp = Math.max(0, def.hp - dmg);
+    this.events.push({ t: 'hit', from: att.id, to: def.id, dmg, eff, crit, x: def.x, z: def.z, type: m.type });
+
+    if (def.hp <= 0) { this.faint(def); return; }
+
+    // 追加の 効果
+    for (const ef of m.effects ?? []) {
+      if (ef.kind === 'status') this.addStatus(def, ef.status, ef.build);
+      else if (ef.kind === 'boost') this.boost(ef.who === 'self' ? att : def, ef.stat, ef.stages);
+    }
+
+    // 体勢（相性が そのまま 削りに 効く。DESIGN §4.9）
+    if (def.state !== 'break') {
+      let cut = m.poise * eff;
+      if (def.breakResist > 0) cut *= TUNE.breakResistMul;
+      def.poise -= cut;
+      def.poiseDelay = TUNE.poiseRegenDelay;
+      if (def.poise <= 0) {
+        def.poise = 0; def.state = 'break'; def.t = 0; def.attack = null; def.combo = 0;
+        this.events.push({ t: 'break', id: def.id });
+        return;
+      }
+      // のけぞり（大型と、のけぞらない 技の 最中は 止まらない）
+      const armored = def.boss || (def.state === 'attack' && def.attack?.move.armor);
+      if (!armored && def.staggerImmune <= 0 && def.state !== 'dodge' && def.state !== 'enter'
+        && (m.poise >= TUNE.staggerPoise || this.sides[def.side].mode === 'herd')) {
+        def.state = 'stagger'; def.t = 0; def.attack = null; def.combo = 0;
+        const d = dist(att.x, att.z, def.x, def.z);
+        if (d > 0.01) this.moveBy(def, ((def.x - att.x) / d) * 0.35, ((def.z - att.z) / d) * 0.35, def.radius);
+      }
+    }
+  }
+
+  private boost(a: Actor, stat: BoostKey, stages: number): void {
+    const before = a.boosts[stat];
+    a.boosts[stat] = clamp(before + stages, -6, 6);
+    a.boostT[stat] = TUNE.boostFrames;
+    if (a.boosts[stat] !== before) this.events.push({ t: 'boost', id: a.id, stat, stages });
+  }
+
+  /** 状態異常は たまり値が 満ちると かかる（DESIGN §4.12） */
+  private addStatus(a: Actor, st: StatusId, build: number): void {
+    if (a.status || a.statusResist > 0) return;
+    if (st === 'brn' && a.types.includes('fire')) return;
+    if (st === 'par' && (a.types.includes('electric') || a.types.includes('ground'))) return;
+    if (st === 'psn' && (a.types.includes('poison') || a.types.includes('steel'))) return;
+    a.buildup[st] += build;
+    if (a.buildup[st] >= TUNE.statusThreshold) {
+      a.buildup[st] = 0;
+      a.status = st; a.statusT = TUNE.statusFrames;
+      this.events.push({ t: 'status', id: a.id, status: st });
+    }
+  }
+
+  private faint(a: Actor): void {
+    a.fainted = true; a.state = 'faint'; a.t = 0; a.attack = null; a.combo = 0; a.hp = 0;
+    a.status = null;
+    this.events.push({ t: 'faint', id: a.id });
+    const s = this.sides[a.side];
+    if (s.mode === 'tag') s.faintT = TUNE.faintSwapFrames;
+    else a.respawnT = TUNE.respawnFrames;
+  }
+
+  /** 重なった モンスターを 押しはなす */
+  private separate(): void {
+    const as = this.actors;
+    for (let i = 0; i < as.length; i++) {
+      const a = as[i];
+      if (!this.alive(a) || a.state === 'dodge') continue;
+      for (let j = i + 1; j < as.length; j++) {
+        const b = as[j];
+        if (!this.alive(b) || b.state === 'dodge') continue;
+        const dx = b.x - a.x, dz = b.z - a.z;
+        const need = a.radius + b.radius;
+        const d2 = dx * dx + dz * dz;
+        if (d2 >= need * need) continue;
+        const d = Math.sqrt(d2);
+        const push = (need - d) * 0.5;
+        const nx = d > 0.0001 ? dx / d : 1, nz = d > 0.0001 ? dz / d : 0;
+        // 大型は 動かない
+        const wa = a.boss ? 0 : b.boss ? 2 : 1, wb = b.boss ? 0 : a.boss ? 2 : 1;
+        this.moveBy(a, -nx * push * wa, -nz * push * wa, a.radius);
+        this.moveBy(b, nx * push * wb, nz * push * wb, b.radius);
+      }
+    }
+  }
+
+  /** 倒れた あとの 処理（次を 出す・場から 下げる・決着） */
+  private stepFaint(): void {
+    for (const s of this.sides) {
+      if (s.defeated) continue;
+      if (s.mode === 'herd') {
+        for (const id of s.party) {
+          const a = this.actors[id];
+          if (a.fainted && a.onField && a.t >= 40) { a.onField = false; a.engaged = false; }
+        }
+        continue;
+      }
+      const a = this.active(s);
+      if (!a || !a.fainted) continue;
+      if (s.faintT > 0) { s.faintT--; continue; }
+      // 控えから タッグ枠を 補う
+      const used = new Set(s.tag);
+      for (let pi = 0; pi < s.party.length; pi++) {
+        if (used.has(pi) || this.actors[s.party[pi]].fainted) continue;
+        s.tag[s.active] = pi;
+        used.add(pi);
+        break;
+      }
+      let next = -1;
+      for (let i = 0; i < s.tag.length; i++) if (!this.actors[s.party[s.tag[i]]].fainted) { next = i; break; }
+      if (next < 0) { this.sideDefeated(s); continue; }
+      if (this.actors[s.party[s.tag[s.active]]].fainted) {
+        this.doSwap(s, next, true);
+      } else {
+        // 補った 1 体が そのまま 出る
+        const inc = this.actors[s.party[s.tag[s.active]]];
+        inc.onField = true; inc.x = a.x; inc.z = a.z; inc.fx = a.fx; inc.fz = a.fz;
+        inc.state = 'enter'; inc.t = 0; inc.prevButtons = a.prevButtons;
+        a.onField = false;
+        this.events.push({ t: 'swap', side: s.id, from: a.id, to: inc.id, just: false, misread: false });
+      }
+      s.swapCd = 0;
+    }
+  }
+
+  private sideDefeated(s: Side): void {
+    s.defeated = true;
+    const a = this.active(s);
+    if (a) a.onField = false;
+    if (!this.field) {
+      this.over = true;
+      this.winner = s.id === 0 ? 1 : 0;
+      this.events.push({ t: 'over', winner: this.winner });
+      return;
+    }
+    if (s.id === 0) { this.whiteout(); return; }
+    const npc = this.npcs.find((n) => n.side === s.id);
+    if (npc) {
+      npc.defeated = true;
+      this.npcBattle = -1;
+      this.events.push({ t: 'npcWin', npc: npc.id });
+    }
+  }
+
+  // ── フィールド（探索と、戦闘への 切れ目のない 出入り） ──
+
+  private stepField(input: InputFrame): void {
+    const tr = this.trainer!, f = this.field!;
+    const ps = this.sides[0];
+    const act = this.active(ps);
+    const stance = !!(input.buttons & BTN.STANCE) && !(this.lastButtons & BTN.STANCE);
+    this.lastButtons = input.buttons;
+    tr.moving = 0;
+
+    if (this.mode === 'explore') {
+      // 主人公を 動かす
+      let m = len(input.mx, input.mz);
+      if (m > 0.05) {
+        const nx = input.mx / m, nz = input.mz / m;
+        if (m > 1) m = 1;
+        this.moveBy(tr, (nx * TUNE.trainerSpeed * m) / HZ, (nz * TUNE.trainerSpeed * m) / HZ, 0.4);
+        const fx = tr.fx + (nx - tr.fx) * 0.25, fz = tr.fz + (nz - tr.fz) * 0.25, l = len(fx, fz);
+        if (l > 0.001) { tr.fx = fx / l; tr.fz = fz / l; }
+        tr.moving = m;
+      }
+      // 手持ちは 少しずつ 回復する（パイロットの 便宜）
+      if (this.frame % 30 === 0) {
+        for (const id of ps.party) {
+          const a = this.actors[id];
+          if (a.fainted) { a.fainted = false; a.hp = 1; if (!a.onField) a.state = 'bench'; }
+          a.hp = Math.min(a.maxHp, a.hp + Math.ceil((a.maxHp * TUNE.regenOutOfBattlePerSec) / 2));
+        }
+      }
+      // たき火で 休む
+      if (dist(tr.x, tr.z, f.camp.x, f.camp.z) < 2.2 && this.frame % 60 === 0) this.rest();
+      // なわばりに 入ると 向かってくる
+      for (const e of this.actors) {
+        if (e.side === 0 || !this.alive(e) || this.sides[e.side].mode !== 'herd') continue;
+        if (e.engaged || e.returning || e.behavior !== 'territorial') continue;
+        const r = e.boss ? TUNE.aggroRadius * 1.4 : TUNE.aggroRadius;
+        if (dist(e.x, e.z, tr.x, tr.z) < r || (act && dist(e.x, e.z, act.x, act.z) < r)) this.engageGroup(e);
+      }
+      // トレーナーに 近づくと 勝負
+      for (const n of this.npcs) {
+        if (n.defeated || dist(n.x, n.z, tr.x, tr.z) > 5.5) continue;
+        this.startNpcBattle(n);
+        break;
+      }
+      if (stance) this.manual = true;
+      if (this.manual || this.engagedCount() > 0 || this.npcBattle >= 0) this.setMode('battle');
+    } else {
+      // 主人公は 後ろで ついていく（攻撃は 受けない）
+      if (act) {
+        const d = dist(tr.x, tr.z, act.x, act.z);
+        if (d > 9) {
+          const k = (TUNE.trainerSpeed * 0.95) / HZ;
+          this.moveBy(tr, ((act.x - tr.x) / d) * k, ((act.z - tr.z) / d) * k, 0.4);
+          tr.fx = (act.x - tr.x) / d; tr.fz = (act.z - tr.z) / d;
+          tr.moving = 1;
+        } else if (d > 0.01) {
+          const fx = tr.fx + ((act.x - tr.x) / d - tr.fx) * 0.1, fz = tr.fz + ((act.z - tr.z) / d - tr.fz) * 0.1, l = len(fx, fz);
+          if (l > 0.001) { tr.fx = fx / l; tr.fz = fz / l; }
+        }
+      }
+      // 遠くへ はなれた 野生は なわばりへ 帰る
+      for (const e of this.actors) {
+        if (e.side === 0 || !e.engaged || !this.alive(e) || !act) continue;
+        const home = e.ai!;
+        if (dist(e.x, e.z, act.x, act.z) > TUNE.leashRadius || dist(e.x, e.z, home.homeX, home.homeZ) > TUNE.leashRadius * 1.4) {
+          e.engaged = false; e.returning = true;
+        }
+      }
+      if (stance && this.manual) this.manual = false;
+      if (this.engagedCount() === 0 && this.npcBattle < 0 && !this.manual) {
+        if (++this.calmT > 45) this.setMode('explore');
+      } else this.calmT = 0;
+    }
+
+    // 倒れた 野生は しばらくして もどる（近くに いない とき）
+    for (const e of this.actors) {
+      if (e.side === 0 || !e.fainted || this.sides[e.side].mode !== 'herd') continue;
+      if (e.respawnT > 0) { e.respawnT--; continue; }
+      if (dist(e.ai!.homeX, e.ai!.homeZ, tr.x, tr.z) > 45) this.reviveWild(e);
+    }
+  }
+
+  private lastButtons = 0;
+
+  private setMode(mode: 'explore' | 'battle'): void {
+    if (this.mode === mode) return;
+    this.mode = mode;
+    this.calmT = 0;
+    const act = this.playerActive();
+    if (mode === 'explore' && act && this.trainer) {
+      // 主人公に 操作が もどる。先頭の 1 体は その場から ついてくる
+      act.attack = null; act.combo = 0;
+      if (act.state === 'attack' || act.state === 'dodge') { act.state = 'idle'; act.t = 0; }
+      act.prevButtons = 0; act.buf = 0;
+    }
+    this.events.push({ t: 'mode', mode });
+  }
+
+  private engageGroup(e: Actor): void {
+    for (const o of this.actors) {
+      if (o.side !== e.side || !this.alive(o) || o.engaged) continue;
+      if (o === e || (o.group === e.group && e.group >= 0 && dist(o.x, o.z, e.x, e.z) < 30)) {
+        o.engaged = true; o.returning = false;
+        this.events.push({ t: 'engage', id: o.id });
+      }
+    }
+  }
+
+  private startNpcBattle(n: Npc): void {
+    const s = this.sides[n.side];
+    const tr = this.trainer!;
+    const a = this.active(s);
+    if (!a) return;
+    const d = dist(n.x, n.z, tr.x, tr.z) || 1;
+    a.onField = true; a.state = 'enter'; a.t = 0;
+    a.x = n.x + ((tr.x - n.x) / d) * 1.8; a.z = n.z + ((tr.z - n.z) / d) * 1.8;
+    a.fx = (tr.x - n.x) / d; a.fz = (tr.z - n.z) / d;
+    this.npcBattle = n.id;
+    this.events.push({ t: 'npcBattle', npc: n.id });
+  }
+
+  private reviveWild(e: Actor): void {
+    const m = e.ai!;
+    e.fainted = false; e.onField = true; e.state = 'idle'; e.t = 0;
+    e.hp = e.maxHp; e.poise = e.maxPoise; e.x = m.homeX; e.z = m.homeZ;
+    e.engaged = false; e.returning = false; e.status = null;
+    for (let i = 0; i < e.cd.length; i++) e.cd[i] = 0;
+  }
+
+  /** たき火で 休む：手持ちを 全回復し、野生と トレーナーを もとに もどす */
+  private rest(): void {
+    const ps = this.sides[0];
+    let changed = false;
+    for (const id of ps.party) {
+      const a = this.actors[id];
+      if (a.hp < a.maxHp || a.fainted) changed = true;
+      this.healFull(a);
+    }
+    for (const n of this.npcs) {
+      if (!n.defeated) continue;
+      changed = true;
+      n.defeated = false;
+      const s = this.sides[n.side];
+      s.defeated = false; s.active = 0; s.swapCd = 0;
+      s.tag = s.party.slice(0, 3).map((_, i) => i);
+      for (const id of s.party) { this.healFull(this.actors[id]); this.actors[id].onField = false; this.actors[id].state = 'bench'; }
+    }
+    for (const e of this.actors) if (e.side !== 0 && e.fainted && this.sides[e.side].mode === 'herd') { this.reviveWild(e); changed = true; }
+    if (changed) this.events.push({ t: 'rest' });
+  }
+
+  private healFull(a: Actor): void {
+    a.fainted = false; a.hp = a.maxHp; a.poise = a.maxPoise; a.status = null;
+    if (!a.onField) a.state = 'bench';
+    else if (a.state === 'faint') { a.state = 'idle'; a.t = 0; }
+    for (let i = 0; i < a.cd.length; i++) a.cd[i] = 0;
+    for (const k of BOOST_KEYS) { a.boosts[k] = 0; a.boostT[k] = 0; }
+  }
+
+  /** 手持ちが 全滅：たき火へ もどる */
+  private whiteout(): void {
+    const f = this.field!, tr = this.trainer!, ps = this.sides[0];
+    ps.defeated = false; ps.active = 0; ps.swapCd = 0;
+    ps.tag = ps.party.slice(0, 3).map((_, i) => i);
+    for (const id of ps.party) { const a = this.actors[id]; a.onField = false; this.healFull(a); a.state = 'bench'; }
+    const lead = this.active(ps)!;
+    lead.onField = true; lead.state = 'idle'; lead.t = 0;
+    tr.x = f.camp.x; tr.z = f.camp.z + 2; tr.fx = 0; tr.fz = 1;
+    lead.x = f.camp.x + 1.5; lead.z = f.camp.z + 1;
+    this.shots.length = 0;
+    for (const e of this.actors) {
+      if (e.side === 0) continue;
+      const s = this.sides[e.side];
+      if (s.mode === 'herd') { if (this.alive(e)) { e.engaged = false; e.returning = true; e.hp = e.maxHp; } }
+      else { e.onField = false; this.healFull(e); e.state = 'bench'; }
+    }
+    for (const n of this.npcs) {
+      const s = this.sides[n.side];
+      s.defeated = false; s.active = 0; s.tag = s.party.slice(0, 3).map((_, i) => i);
+    }
+    this.npcBattle = -1;
+    this.manual = false;
+    this.events.push({ t: 'whiteout' });
+    this.setMode('explore');
+  }
+
+  // ── 状態の 指紋（再現できる ことの 確認に 使う） ──
+
+  hash(): number {
+    let h = mixHash(0x811c9dc5, this.frame);
+    h = mixHash(h, this.rng.s / 1024);
+    for (const a of this.actors) {
+      h = mixHash(h, a.x); h = mixHash(h, a.z); h = mixHash(h, a.hp); h = mixHash(h, a.poise);
+      h = mixHash(h, a.t); h = mixHash(h, a.onField ? 1 : 0);
+    }
+    for (const s of this.shots) { h = mixHash(h, s.x); h = mixHash(h, s.z); }
+    if (this.trainer) { h = mixHash(h, this.trainer.x); h = mixHash(h, this.trainer.z); }
+    return h >>> 0;
+  }
+}

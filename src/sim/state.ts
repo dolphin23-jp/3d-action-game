@@ -1,0 +1,268 @@
+/**
+ * 計算（sim）の 状態の 型。描画にも DOM にも 依存しない。
+ */
+import type { ActionMove, BoostKey, SpeciesDef, Stats, StatusId } from './defs';
+import type { Rng } from './math';
+import type { TypeId } from './types';
+
+/** ボタン（ビット）。プレイヤーも AI も 同じ 形の 入力を 出す（DESIGN §4.18・§5） */
+export const BTN = {
+  ATTACK: 1,
+  DODGE: 2,
+  M1: 4,
+  M2: 8,
+  M3: 16,
+  M4: 32,
+  SWAP1: 64,
+  SWAP2: 128,
+  /** 探索中: モンスターの 操作に 切りかえる／もどる */
+  STANCE: 256,
+} as const;
+
+export const MOVE_BTNS = [BTN.M1, BTN.M2, BTN.M3, BTN.M4] as const;
+
+/** 1 ステップぶんの 入力 */
+export interface InputFrame {
+  /** 移動の 向きと 強さ（世界の X・Z。長さ 0〜1） */
+  mx: number;
+  mz: number;
+  /** 押されている ボタン */
+  buttons: number;
+  /** 狙っている 相手の id（いなければ -1） */
+  target: number;
+}
+
+export const ZERO_INPUT: InputFrame = { mx: 0, mz: 0, buttons: 0, target: -1 };
+
+export type ActorState = 'idle' | 'attack' | 'dodge' | 'stagger' | 'break' | 'enter' | 'faint' | 'bench';
+
+/** 出している 攻撃 1 回ぶん */
+export interface AttackInst {
+  id: number;
+  move: ActionMove;
+  /** 技の 枠（0〜3）。通常攻撃は -1、交代わざは -2 */
+  slot: number;
+  /** 攻撃の 向き */
+  dx: number;
+  dz: number;
+  /** 狙った 場所（spot） */
+  ax: number;
+  az: number;
+  /** すでに 当たった（または 避けられた）相手 */
+  hit: number[];
+}
+
+export interface AiMem {
+  rng: Rng;
+  level: number;
+  wait: number;
+  strafe: number;
+  strafeT: number;
+  /** すでに 反応を きめた 攻撃の id */
+  seenThreat: number;
+  homeX: number;
+  homeZ: number;
+  wanderX: number;
+  wanderZ: number;
+  wanderT: number;
+}
+
+export interface Actor {
+  id: number;
+  side: number;
+  /** 手持ちの 中の 位置 */
+  slot: number;
+  species: SpeciesDef;
+  level: number;
+  stats: Stats;
+  types: readonly TypeId[];
+  moves: ActionMove[];
+  basic: ActionMove[];
+  swapMove: ActionMove;
+  radius: number;
+  /** 移動の 速さ（m/秒） */
+  speed: number;
+  /** クールダウンの 進みの 速さ */
+  cdRate: number;
+  boss: boolean;
+
+  maxHp: number;
+  hp: number;
+  maxPoise: number;
+  poise: number;
+  poiseDelay: number;
+  breakResist: number;
+
+  x: number;
+  z: number;
+  /** 向き（長さ 1） */
+  fx: number;
+  fz: number;
+  /** いまの 移動の 強さ（0〜1。描画用） */
+  moving: number;
+
+  onField: boolean;
+  fainted: boolean;
+  state: ActorState;
+  /** いまの 状態に なってからの フレーム */
+  t: number;
+  attack: AttackInst | null;
+  /** 通常攻撃の 何段目まで 出したか */
+  combo: number;
+  cd: number[];
+  dodges: number;
+  dodgeRegen: number;
+  /** 回避の 向き */
+  ddx: number;
+  ddz: number;
+  invul: number;
+  staggerImmune: number;
+
+  boosts: Record<BoostKey, number>;
+  boostT: Record<BoostKey, number>;
+  status: StatusId | null;
+  statusT: number;
+  statusResist: number;
+  buildup: Record<StatusId, number>;
+
+  input: InputFrame;
+  prevButtons: number;
+  pressed: number;
+  /** 先行うけつけの ボタン */
+  buf: number;
+  bufT: number;
+
+  // 野生
+  engaged: boolean;
+  group: number;
+  behavior: 'territorial' | 'docile';
+  returning: boolean;
+  respawnT: number;
+  ai: AiMem | null;
+}
+
+export interface Side {
+  id: number;
+  mode: 'tag' | 'herd';
+  ctrl: 'player' | 'ai';
+  aiLevel: number;
+  /** 手持ち（actor の id） */
+  party: number[];
+  /** タッグ枠（party の 中の 位置。3 つまで） */
+  tag: number[];
+  /** 場に 出ている タッグ枠の 位置（tag の 中の 位置） */
+  active: number;
+  swapCd: number;
+  /** 倒れてから 次が 出るまでの 待ち */
+  faintT: number;
+  defeated: boolean;
+}
+
+export interface Shot {
+  id: number;
+  owner: number;
+  side: number;
+  inst: AttackInst;
+  x: number;
+  z: number;
+  dx: number;
+  dz: number;
+  speed: number;
+  radius: number;
+  left: number;
+}
+
+export interface Trainer {
+  x: number;
+  z: number;
+  fx: number;
+  fz: number;
+  moving: number;
+}
+
+export interface Npc {
+  id: number;
+  name: string;
+  x: number;
+  z: number;
+  side: number;
+  defeated: boolean;
+}
+
+/** 当たりそうな 攻撃（ジャスト交代の 判定と、AI の 回避に 使う） */
+export interface Threat {
+  id: number;
+  type: TypeId;
+  /** 当たるまでの フレーム */
+  frames: number;
+  /** 攻撃が 始まってからの フレーム（AI の 反応の 遅れに 使う） */
+  age: number;
+}
+
+export type SimEvent =
+  | { t: 'attack'; id: number; slot: number; move: string }
+  | { t: 'hit'; from: number; to: number; dmg: number; eff: number; crit: boolean; x: number; z: number; type: TypeId }
+  | { t: 'immune'; to: number }
+  | { t: 'dodge'; id: number; just: boolean }
+  | { t: 'spot'; x: number; z: number; radius: number; type: TypeId }
+  | { t: 'ring'; x: number; z: number; radius: number; type: TypeId }
+  | { t: 'break'; id: number }
+  | { t: 'faint'; id: number }
+  | { t: 'swap'; side: number; from: number; to: number; just: boolean; misread: boolean }
+  | { t: 'status'; id: number; status: StatusId }
+  | { t: 'boost'; id: number; stat: BoostKey; stages: number }
+  | { t: 'heal'; id: number; amount: number }
+  | { t: 'engage'; id: number }
+  | { t: 'mode'; mode: 'explore' | 'battle' }
+  | { t: 'npcBattle'; npc: number }
+  | { t: 'npcWin'; npc: number }
+  | { t: 'whiteout' }
+  | { t: 'rest' }
+  | { t: 'over'; winner: number };
+
+/** 地面（歩ける 場所と 障害物）。地形の 生成は src/world/ */
+export interface Ground {
+  walkable(x: number, z: number): boolean;
+  /** 円の 障害物から 押し出す（p を 書きかえる） */
+  pushOut(p: { x: number; z: number }, r: number): void;
+}
+
+export interface PartyMember {
+  species: string;
+  level: number;
+}
+
+export interface WildSpawn {
+  species: string;
+  level: number;
+  x: number;
+  z: number;
+  group: number;
+  behavior: 'territorial' | 'docile';
+}
+
+export interface NpcDef {
+  name: string;
+  x: number;
+  z: number;
+  party: PartyMember[];
+  aiLevel: number;
+}
+
+export interface FieldConfig {
+  camp: { x: number; z: number };
+  wild: WildSpawn[];
+  npcs: NpcDef[];
+}
+
+export interface WorldConfig {
+  seed: number;
+  ground: Ground;
+  player: PartyMember[];
+  /** 'player' なら 入力で 動かす。数なら その 段階の AI */
+  playerCtrl: 'player' | number;
+  /** フィールド（探索つき） */
+  field?: FieldConfig;
+  /** 1 対 1 の 試合（画面なしの 計測など） */
+  foe?: { party: PartyMember[]; aiLevel: number };
+}

@@ -1,0 +1,123 @@
+:root {
+  --sat: env(safe-area-inset-top, 0px);
+  --sar: env(safe-area-inset-right, 0px);
+  --sab: env(safe-area-inset-bottom, 0px);
+  --sal: env(safe-area-inset-left, 0px);
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body {
+  margin: 0; height: 100%; overflow: hidden; background: #101418; color: #fff;
+  font-family: -apple-system, 'Hiragino Sans', 'Noto Sans JP', sans-serif;
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  touch-action: none; overscroll-behavior: none;
+}
+#screen { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+#ui { position: fixed; inset: 0; touch-action: none; overflow: hidden; }
+
+#rotate {
+  position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
+  background: #101418; font-size: 22px; z-index: 50;
+}
+@media (orientation: portrait) and (max-width: 900px) { #rotate { display: flex; } }
+
+#title {
+  position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+  background: rgba(10, 14, 20, 0.78); z-index: 40;
+}
+#title .box { text-align: center; padding: 24px; }
+#title h1 { font-size: 26px; margin: 0 0 14px; }
+#title p { font-size: 17px; margin: 6px 0; }
+#title .ver { font-size: 12px; opacity: 0.6; }
+
+/* ── 操作 ── */
+.stick-base, .stick-knob { position: absolute; border-radius: 50%; pointer-events: none; display: none; }
+.stick-base { width: 120px; height: 120px; margin: -60px 0 0 -60px; background: rgba(255,255,255,0.10); border: 2px solid rgba(255,255,255,0.35); }
+.stick-knob { width: 56px; height: 56px; margin: -28px 0 0 -28px; background: rgba(255,255,255,0.45); }
+
+.btn {
+  position: absolute; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  text-align: center; font-weight: 700; line-height: 1.1; color: #fff;
+  background: rgba(20, 26, 34, 0.55); border: 2px solid rgba(255,255,255,0.55);
+  text-shadow: 0 1px 2px rgba(0,0,0,0.8); overflow: hidden;
+  transform: translate(-50%, -50%); touch-action: none;
+}
+.btn.down { background: rgba(255,255,255,0.35); transform: translate(-50%, -50%) scale(0.93); }
+.btn.off { opacity: 0.38; }
+.btn .cd {
+  position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+  background: conic-gradient(rgba(0,0,0,0.62) var(--p, 0%), transparent 0);
+}
+.btn .lbl { position: relative; pointer-events: none; padding: 0 3px; }
+.btn .long { font-size: 0.82em; letter-spacing: -0.04em; }
+.btn .sub { display: block; font-size: 0.72em; font-weight: 600; opacity: 0.9; }
+.btn.ready-flash { animation: flash 0.35s; }
+@keyframes flash { from { box-shadow: 0 0 0 6px rgba(255,255,255,0.8); } to { box-shadow: 0 0 0 0 rgba(255,255,255,0); } }
+
+.swap { border-radius: 14px; flex-direction: column; }
+.swap .hp { position: absolute; left: 6px; right: 6px; bottom: 5px; height: 5px; background: rgba(0,0,0,0.6); border-radius: 3px; overflow: hidden; }
+.swap .hp i { display: block; height: 100%; background: #58d868; }
+.swap .cd { border-radius: 14px; }
+
+/* ── 表示 ── */
+.me {
+  position: absolute; left: calc(12px + var(--sal)); top: calc(10px + var(--sat)); width: min(36vw, 300px);
+  pointer-events: none; text-shadow: 0 1px 2px rgba(0,0,0,0.9);
+}
+.me .name { font-size: 15px; font-weight: 700; display: flex; gap: 8px; align-items: baseline; }
+.me .name small { font-weight: 600; opacity: 0.85; }
+.bar { height: 11px; background: rgba(0,0,0,0.55); border-radius: 6px; overflow: hidden; margin-top: 4px; border: 1px solid rgba(255,255,255,0.35); }
+.bar i { display: block; height: 100%; width: 100%; background: #58d868; transition: width 0.12s linear; }
+.bar.poise { height: 6px; }
+.bar.poise i { background: #f0c838; }
+.me .tags { font-size: 12px; margin-top: 3px; min-height: 15px; }
+
+.tag-e {
+  position: absolute; width: 92px; margin-left: -46px; text-align: center; font-size: 11px; font-weight: 700;
+  text-shadow: 0 1px 2px rgba(0,0,0,0.95); will-change: transform; left: 0; top: 0;
+}
+.tag-e .bar { height: 7px; margin-top: 2px; }
+.tag-e .bar.poise { height: 4px; margin-top: 1px; }
+.tag-e { opacity: 0.78; }
+.tag-e.target { opacity: 1; z-index: 2; }
+.tag-e.target .nm::before { content: '▼ '; color: #ffe060; }
+.tag-e.broken .nm { color: #ffe060; }
+.tag-e .st { font-size: 10px; }
+
+.num {
+  position: absolute; left: 0; top: 0; font-weight: 800; font-size: 18px; pointer-events: none;
+  text-shadow: 0 0 3px #000, 0 1px 2px #000; will-change: transform, opacity; white-space: nowrap;
+}
+.num.se { color: #ffd040; font-size: 23px; }
+.num.nve { color: #b8c0c8; font-size: 15px; }
+.num.me-hit { color: #ff7868; }
+.num.txt { color: #fff; font-size: 16px; }
+.num.good { color: #70f0a0; font-size: 20px; }
+
+.banner {
+  position: absolute; left: 50%; top: 22%; transform: translateX(-50%); font-size: 24px; font-weight: 800;
+  text-shadow: 0 0 6px #000, 0 2px 3px #000; pointer-events: none; opacity: 0; transition: opacity 0.25s; white-space: nowrap;
+}
+.banner.show { opacity: 1; }
+.hint {
+  position: absolute; left: 50%; bottom: calc(10px + var(--sab)); transform: translateX(-50%); font-size: 13px;
+  background: rgba(0,0,0,0.45); padding: 5px 12px; border-radius: 12px; pointer-events: none; white-space: nowrap; max-width: 46vw; overflow: hidden; text-overflow: ellipsis;
+}
+.perf {
+  position: absolute; right: calc(92px + var(--sar)); top: calc(6px + var(--sat)); font: 10px/1.3 ui-monospace, Menlo, monospace;
+  background: rgba(0,0,0,0.5); padding: 4px 7px; border-radius: 6px; pointer-events: none; white-space: pre; text-align: right;
+}
+
+.menu {
+  position: absolute; inset: 0; background: rgba(8, 12, 18, 0.82); display: none; align-items: center; justify-content: center; z-index: 30;
+}
+.menu.show { display: flex; }
+.menu .panel { width: min(88vw, 560px); max-height: 92vh; overflow: auto; padding: 14px 18px; }
+.menu h2 { margin: 0 0 10px; font-size: 20px; }
+.menu .row { display: flex; align-items: center; gap: 8px; margin: 8px 0; flex-wrap: wrap; }
+.menu .row > span { width: 7.5em; font-size: 14px; }
+.menu button {
+  font: inherit; font-size: 15px; font-weight: 700; color: #fff; background: rgba(255,255,255,0.12);
+  border: 2px solid rgba(255,255,255,0.45); border-radius: 10px; padding: 9px 14px; min-width: 4.5em; touch-action: manipulation;
+}
+.menu button.on { background: #3a78d8; border-color: #9cc4ff; }
+.menu .note { font-size: 12px; opacity: 0.75; line-height: 1.5; white-space: pre-wrap; }

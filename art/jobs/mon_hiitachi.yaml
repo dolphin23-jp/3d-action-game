@@ -1,0 +1,35 @@
+# 発注書: ヒイタチ（P0-3 のパイロット 2/3。四足・アニメ調のかっこいい系）
+# 項目の意味は art/jobs/README.md、規格は docs/ART_PIPELINE.md §5。
+id: hiitachi
+kind: monster
+status: ordered
+name: ヒイタチ
+types: [fire]
+source_art: art/ref/hiitachi_line.webp   # 前作の元画像（最初の 3 匹の系統で 1 枚）。前作では art/monsters/raw/mon_hokuchi_hiitachi_hibanagiri.webp
+source_crop: 中央の列だけを使う（上が正面、下が背面）。左は進化前、右は進化先なので使わない
+motif: >-
+  四つ足で走る、細身のイタチ。朱色のつややかな毛、あごから胸・腹にかけて白。
+  小さな丸い耳、鋭い目つき、長い胴と細い脚。
+  長い尾は炎をまとい、むちのように上へ巻きあがる。速そうで、きりっとしている。
+style: cool
+palette: ["#ea5429", "#b93329", "#f5f5f6", "#f57e32", "#fac862"]   # 毛、毛の濃い所、胸と腹、炎、炎の明るい所（元画像から拾った）
+size_class: M
+height_m: 0.9                   # 巻きあがった尾の炎の先までの高さ。肩の高さは 0.45m ほど、鼻先から尻までは 1.1m ほど
+archetype: quadruped
+attack_style: melee             # かみつき、尾のむち
+parts: [body, head, leg_FL, leg_FR, leg_BL, leg_BR, tail_01, tail_02, tail_03]
+sockets: [mouth, overhead, hit_center, ground]
+route: Y
+notes: |
+  - 候補だったシオカゼと入れかえた。シオカゼは翼で飛ぶ海の竜で、四つ足で立つ体型ではなかったため（元画像で確かめた）。
+    ヒイタチは前作で四つ足と確かめてある種族で、最初の 3 匹の系統なので縦切りでも使う。
+  - 立ち姿: 四つ足をまっすぐ下ろして立つ（走っている途中の形にしない）。頭は正面（+Z）を向く。
+  - 部位: head は首の付け根が原点。脚は 4 本とも肩・腰の付け根が原点（F は前、B は後ろ、L・R は本人から見た左右）。
+    尾は付け根から tail_01 → tail_02 → tail_03 の順に親子にし、それぞれ前の節とのつなぎ目が原点。炎は尾の節と同じメッシュに入れる。
+  - 尾の炎は、形と平らな色（橙と黄）で表す。透明やぼかし、光る地図は使わない（光はゲーム側で足す）。
+  - 目印: mouth は口の先。overhead は頭より上で、尾の先より少し上。hit_center は胴のまん中。ground は 4 本の足のまん中（原点）。
+  - 四足は自動リグが合わないことがある。骨が入らなくても、上の部位分けで納めてよい（入れたら notes に結果を書く）。
+accept:
+  - 正面・横・後ろのどこから見ても設定画と同じに見える
+  - 4 本の脚と尾の 3 節が別の部位で、付け根で回せる
+  - 検品コマンド（npm run art:check）に合格する

@@ -1,0 +1,305 @@
+/**
+ * 画面の 上の 表示と ボタン（DOM）。計算の 状態を 読むだけで、書きかえない。
+ * ボタンの 押し下げは Input に つなぐ（計算へは 入力として しか 伝わらない）。
+ */
+import type { Input } from '../engine/input';
+import type { SceneView } from '../render/scene';
+import { BTN, type Actor, type SimEvent } from '../sim/state';
+import { TYPE_COLORS, TYPE_NAMES, effectiveness } from '../sim/types';
+import type { World } from '../sim/world';
+
+const STATUS_NAME = { brn: 'やけど', psn: 'どく', par: 'まひ' } as const;
+const BOOST_NAME = { atk: 'こうげき', def: 'ぼうぎょ', spa: 'とくこう', spd: 'とくぼう', spe: 'すばやさ' } as const;
+
+function el(cls: string, parent: HTMLElement, html = ''): HTMLDivElement {
+  const d = document.createElement('div');
+  d.className = cls;
+  d.innerHTML = html;
+  parent.appendChild(d);
+  return d;
+}
+
+interface Btn { el: HTMLDivElement; cd: HTMLDivElement; lbl: HTMLDivElement; x: number; y: number; r: number; w?: number; h?: number; last: string; wasReady: boolean }
+interface Tag { el: HTMLDivElement; nm: HTMLDivElement; hp: HTMLElement; poise: HTMLElement; st: HTMLDivElement; id: number }
+interface Num { el: HTMLDivElement; x: number; y: number; z: number; t: number; dur: number }
+
+export interface HudOptions { perf: boolean; swapHint: boolean }
+
+export class Hud {
+  opts: HudOptions = { perf: true, swapHint: true };
+  /** タグを タップして 選んだ 相手（読んだら -1 に もどす） */
+  pickedTarget = -1;
+  menuOpen = false;
+  onMenu: (open: boolean) => void = () => {};
+
+  private root: HTMLElement;
+  private atk!: Btn;
+  private dodge!: Btn;
+  private moves: Btn[] = [];
+  private swaps: Btn[] = [];
+  private stance!: Btn;
+  private lock!: Btn;
+  private menuBtn!: Btn;
+  private all: Btn[] = [];
+  private me: HTMLDivElement;
+  private meName: HTMLDivElement;
+  private meHp: HTMLElement;
+  private mePoise: HTMLElement;
+  private meTags: HTMLDivElement;
+  private tags: Tag[] = [];
+  private nums: Num[] = [];
+  private banner: HTMLDivElement;
+  private bannerT = 0;
+  private hint: HTMLDivElement;
+  private perf: HTMLDivElement;
+  private menu: HTMLDivElement;
+  private menuBody: HTMLDivElement;
+  private pt = { x: 0, y: 0 };
+  private perfT = 0;
+
+  constructor(root: HTMLElement, input: Input) {
+    this.root = root;
+    const mk = (x: number, y: number, r: number, bit: number, label: string, cls = '', w?: number, h?: number, onTap?: () => void): Btn => {
+      const e = el(`btn ${cls}`, root);
+      const cd = el('cd', e);
+      const lbl = el('lbl', e, label);
+      input.bindButton(e, bit, onTap);
+      const b: Btn = { el: e, cd, lbl, x, y, r, w, h, last: label, wasReady: true };
+      this.all.push(b);
+      return b;
+    };
+    // 位置は 右下からの 距離（高さ 400px を 1 と した 単位）
+    this.atk = mk(70, 70, 44, BTN.ATTACK, 'こうげき');
+    this.dodge = mk(168, 48, 32, BTN.DODGE, 'かいひ');
+    this.moves = [
+      mk(176, 122, 31, BTN.M1, ''), mk(128, 178, 31, BTN.M2, ''), mk(60, 182, 31, BTN.M3, ''), mk(238, 70, 31, BTN.M4, ''),
+    ];
+    this.swaps = [mk(58, 262, 0, BTN.SWAP1, '', 'swap', 88, 54), mk(154, 262, 0, BTN.SWAP2, '', 'swap', 88, 54)];
+    for (const s of this.swaps) el('hp', s.el, '<i></i>');
+    this.stance = mk(246, 152, 28, BTN.STANCE, 'いけ！');
+    this.lock = mk(236, 236, 22, 0, '▼', '', undefined, undefined, () => { input.lockPressed = true; });
+    this.menuBtn = mk(28, 0, 20, 0, '≡', '', undefined, undefined, () => this.toggleMenu());
+
+    this.me = el('me', root);
+    this.meName = el('name', this.me);
+    this.meHp = el('bar', this.me, '<i></i>').firstElementChild as HTMLElement;
+    this.mePoise = el('bar poise', this.me, '<i></i>').firstElementChild as HTMLElement;
+    this.meTags = el('tags', this.me);
+
+    for (let i = 0; i < 10; i++) {
+      const e = el('tag-e', root);
+      const nm = el('nm', e);
+      const hp = el('bar', e, '<i></i>').firstElementChild as HTMLElement;
+      const poise = el('bar poise', e, '<i></i>').firstElementChild as HTMLElement;
+      const st = el('st', e);
+      const tag: Tag = { el: e, nm, hp, poise, st, id: -1 };
+      e.style.display = 'none';
+      e.addEventListener('pointerdown', (ev) => { if (tag.id >= 0) this.pickedTarget = tag.id; ev.stopPropagation(); });
+      this.tags.push(tag);
+    }
+    for (let i = 0; i < 18; i++) {
+      const e = el('num', root);
+      e.style.display = 'none';
+      this.nums.push({ el: e, x: 0, y: 0, z: 0, t: 1, dur: 1 });
+    }
+    this.banner = el('banner', root);
+    this.hint = el('hint', root);
+    this.perf = el('perf', root);
+    this.menu = el('menu', root);
+    this.menuBody = el('panel', this.menu);
+    window.addEventListener('resize', () => this.layout());
+    this.layout();
+  }
+
+  layout(): void {
+    const U = Math.min(1.5, Math.max(0.78, Math.min(window.innerHeight / 400, window.innerWidth / 760)));
+    for (const b of this.all) {
+      const s = b.el.style;
+      if (b === this.menuBtn) {
+        s.right = `calc(${28 * U}px + var(--sar))`; s.top = `calc(${26 * U}px + var(--sat))`; s.left = 'auto';
+        s.transform = 'translate(50%, -50%)';
+      } else {
+        s.right = `calc(${b.x * U}px + var(--sar))`; s.bottom = `calc(${b.y * U}px + var(--sab))`;
+        s.transform = 'translate(50%, 50%)';
+      }
+      const w = (b.w ?? b.r * 2) * U, h = (b.h ?? b.r * 2) * U;
+      s.width = `${w}px`; s.height = `${h}px`;
+      s.fontSize = `${Math.max(9, (b.r >= 40 ? 15 : b.r >= 30 ? 11 : 12) * U)}px`;
+    }
+  }
+
+  private setLabel(b: Btn, html: string): void {
+    if (b.last === html) return;
+    b.last = html;
+    b.lbl.innerHTML = html;
+  }
+
+  private cool(b: Btn, frac: number, off: boolean, flash = true): void {
+    b.cd.style.setProperty('--p', `${Math.round(frac * 100)}%`);
+    b.el.classList.toggle('off', off);
+    const ready = frac <= 0;
+    if (ready && !b.wasReady && flash) { b.el.classList.remove('ready-flash'); void b.el.offsetWidth; b.el.classList.add('ready-flash'); }
+    b.wasReady = ready;
+  }
+
+  toggleMenu(open = !this.menuOpen): void {
+    this.menuOpen = open;
+    this.menu.classList.toggle('show', open);
+    this.onMenu(open);
+  }
+
+  /** メニューの 中身を 入れかえる（game が 組み立てる） */
+  setMenu(build: (panel: HTMLDivElement) => void): void {
+    this.menuBody.innerHTML = '';
+    build(this.menuBody);
+  }
+
+  say(text: string, sec = 1.6): void {
+    this.banner.textContent = text;
+    this.banner.classList.add('show');
+    this.bannerT = sec;
+  }
+
+  private num(x: number, y: number, z: number, text: string, cls: string, dur = 0.8): void {
+    let n = this.nums[0];
+    for (const k of this.nums) { if (k.t >= k.dur) { n = k; break; } if (k.t / k.dur > n.t / n.dur) n = k; }
+    n.x = x + (Math.random() - 0.5) * 0.7; n.y = y; n.z = z + (Math.random() - 0.5) * 0.7; n.t = 0; n.dur = dur;
+    n.el.className = `num ${cls}`;
+    n.el.textContent = text;
+    n.el.style.display = 'block';
+  }
+
+  onEvents(world: World, scene: SceneView, events: readonly SimEvent[]): void {
+    for (const e of events) {
+      switch (e.t) {
+        case 'hit': {
+          const to = world.actors[e.to];
+          const cls = to.side === 0 ? 'me-hit' : e.eff > 1 ? 'se' : e.eff < 1 ? 'nve' : '';
+          this.num(e.x, scene.headY(to) - 0.2, e.z, `${e.dmg}${e.crit ? '!' : ''}`, cls);
+          break;
+        }
+        case 'immune': { const a = world.actors[e.to]; this.num(a.x, scene.headY(a), a.z, 'こうかなし', 'nve'); break; }
+        case 'dodge': if (e.just) { const a = world.actors[e.id]; this.num(a.x, scene.headY(a) + 0.3, a.z, 'ジャスト回避！', 'good', 0.9); } break;
+        case 'break': { const a = world.actors[e.id]; this.num(a.x, scene.headY(a) + 0.5, a.z, 'ブレイク！', 'se', 1.2); break; }
+        case 'status': { const a = world.actors[e.id]; this.num(a.x, scene.headY(a) + 0.3, a.z, STATUS_NAME[e.status], 'txt', 1.1); break; }
+        case 'boost': { const a = world.actors[e.id]; this.num(a.x, scene.headY(a) + 0.3, a.z, `${BOOST_NAME[e.stat]} ${e.stages > 0 ? '↑' : '↓'}`, e.stages > 0 ? 'good' : 'nve', 1.1); break; }
+        case 'heal': { const a = world.actors[e.id]; if (e.amount > 0) this.num(a.x, scene.headY(a), a.z, `+${e.amount}`, 'good', 1.0); break; }
+        case 'swap':
+          if (e.side !== 0) break;
+          if (e.just) this.say('ジャスト交代！', 1.2);
+          else if (e.misread) this.say('読みちがい…', 1.0);
+          break;
+        case 'npcBattle': this.say(`${world.npcs[e.npc].name}が 勝負を しかけてきた！`, 2.2); break;
+        case 'npcWin': this.say(`${world.npcs[e.npc].name}に 勝った！`, 2.4); break;
+        case 'whiteout': this.say('手持ちが 全滅… たき火へ もどった', 2.6); break;
+        case 'rest': this.say('たき火で 休んだ（全回復）', 1.8); break;
+        case 'faint': { const a = world.actors[e.id]; if (a.boss) this.say(`ヌシ ${a.species.name}を 倒した！`, 2.6); break; }
+        default: break;
+      }
+    }
+  }
+
+  update(world: World, scene: SceneView, targetId: number, dt: number, perfText: () => string): void {
+    const side = world.playerSide();
+    const act = world.playerActive();
+    const battle = world.mode === 'battle';
+
+    // ── 自分 ──
+    if (act) {
+      this.meName.innerHTML = `${act.species.name} <small>Lv${act.level}　${act.types.map((t) => TYPE_NAMES[t]).join('・')}</small>`;
+      const hp = Math.max(0, act.hp / act.maxHp);
+      this.meHp.style.width = `${hp * 100}%`;
+      this.meHp.style.background = hp > 0.5 ? '#58d868' : hp > 0.2 ? '#f0c838' : '#f05848';
+      this.mePoise.style.width = `${Math.max(0, act.poise / act.maxPoise) * 100}%`;
+      let tags = '';
+      if (act.status) tags += `【${STATUS_NAME[act.status]}】`;
+      for (const k of ['atk', 'def', 'spa', 'spd', 'spe'] as const) if (act.boosts[k] !== 0) tags += ` ${BOOST_NAME[k]}${act.boosts[k] > 0 ? '↑' : '↓'}`;
+      if (act.state === 'break') tags += ' 【ブレイク】';
+      if (this.meTags.textContent !== tags) this.meTags.textContent = tags;
+
+      // ── ボタン ──
+      const dim = !battle;
+      this.cool(this.atk, 0, dim, false);
+      this.cool(this.dodge, act.dodges > 0 ? 0 : act.dodgeRegen > 0 ? 1 - act.dodgeRegen / 150 : 0, dim || act.dodges <= 0, false);
+      this.setLabel(this.dodge, `かいひ<span class="sub">${'●'.repeat(act.dodges)}${'○'.repeat(Math.max(0, 2 - act.dodges))}</span>`);
+      for (let i = 0; i < 4; i++) {
+        const b = this.moves[i], mv = act.moves[i];
+        if (!mv) { b.el.style.display = 'none'; continue; }
+        b.el.style.display = 'flex';
+        this.setLabel(b, `<span class="${mv.name.length >= 6 ? 'long' : ''}">${mv.name}</span><span class="sub">${TYPE_NAMES[mv.type]}</span>`);
+        b.el.style.borderColor = TYPE_COLORS[mv.type];
+        this.cool(b, act.cd[i] > 0 ? act.cd[i] / mv.cooldown : 0, dim, battle);
+      }
+      // 交代：受けられる 仲間は ひかる（見えている 予兆の タイプから 判定）
+      const targets = world.swapTargets(side);
+      let threatType: string | null = null;
+      if (battle && this.opts.swapHint) {
+        let soon = 999;
+        for (const th of world.threatsAgainst(act, 45)) if (th.frames < soon) { soon = th.frames; threatType = th.type; }
+      }
+      for (let i = 0; i < 2; i++) {
+        const b = this.swaps[i];
+        const ti = targets[i];
+        if (ti === undefined) { b.el.style.display = 'none'; continue; }
+        const mate = world.actors[side.party[side.tag[ti]]];
+        b.el.style.display = 'flex';
+        this.setLabel(b, `${mate.species.name}<span class="sub">${mate.types.map((t) => TYPE_NAMES[t]).join('・')}</span>`);
+        b.el.style.borderColor = TYPE_COLORS[mate.types[0]];
+        (b.el.querySelector('.hp i') as HTMLElement).style.width = `${Math.max(0, mate.hp / mate.maxHp) * 100}%`;
+        this.cool(b, side.swapCd > 0 ? side.swapCd / 360 : 0, dim || mate.fainted, battle);
+        const hot = !!threatType && !mate.fainted && side.swapCd <= 0 && effectiveness(threatType as never, mate.types) <= 0.5;
+        b.el.style.boxShadow = hot ? '0 0 0 4px #70f0ff, 0 0 18px 6px rgba(112,240,255,0.8)' : '';
+      }
+      this.setLabel(this.stance, battle ? (world.manual && world.engagedCount() === 0 && world.npcBattle < 0 ? 'もどれ' : '戦闘中') : 'いけ！');
+      this.stance.el.classList.toggle('off', battle && !(world.manual && world.engagedCount() === 0 && world.npcBattle < 0));
+      this.lock.el.classList.toggle('off', !battle);
+    }
+
+    // ── 相手の 表示 ──
+    const cands: Actor[] = [];
+    if (act) {
+      for (const a of world.actors) {
+        if (a.side === 0 || !a.onField || a.state === 'faint') continue;
+        const d = Math.abs(a.x - act.x) + Math.abs(a.z - act.z);
+        if (world.isEngaged(a) ? d < 60 : d < 22) cands.push(a);
+      }
+      cands.sort((p, q) => (Math.abs(p.x - act.x) + Math.abs(p.z - act.z)) - (Math.abs(q.x - act.x) + Math.abs(q.z - act.z)));
+    }
+    for (let i = 0; i < this.tags.length; i++) {
+      const t = this.tags[i], a = cands[i];
+      if (!a || !scene.project(a.x, scene.headY(a) + 0.35, a.z, this.pt)) { t.el.style.display = 'none'; t.id = -1; continue; }
+      t.id = a.id;
+      t.el.style.display = 'block';
+      t.el.style.transform = `translate3d(${this.pt.x.toFixed(1)}px, ${(this.pt.y - 34).toFixed(1)}px, 0)`;
+      const nm = `${a.boss ? 'ヌシ ' : ''}${a.species.name} Lv${a.level}`;
+      if (t.nm.textContent !== nm) t.nm.textContent = nm;
+      t.hp.style.width = `${Math.max(0, a.hp / a.maxHp) * 100}%`;
+      t.poise.style.width = `${Math.max(0, a.poise / a.maxPoise) * 100}%`;
+      t.el.classList.toggle('target', a.id === targetId);
+      t.el.classList.toggle('broken', a.state === 'break');
+      const st = a.state === 'break' ? 'ブレイク' : a.status ? STATUS_NAME[a.status] : world.isEngaged(a) ? '' : a.behavior === 'docile' ? '（おとなしい）' : '';
+      if (t.st.textContent !== st) t.st.textContent = st;
+    }
+
+    // ── 数字 ──
+    for (const n of this.nums) {
+      if (n.t >= n.dur) { if (n.el.style.display !== 'none') n.el.style.display = 'none'; continue; }
+      n.t += dt;
+      const k = n.t / n.dur;
+      if (!scene.project(n.x, n.y + k * 1.1, n.z, this.pt)) { n.el.style.opacity = '0'; continue; }
+      n.el.style.transform = `translate3d(${this.pt.x.toFixed(1)}px, ${this.pt.y.toFixed(1)}px, 0) translate(-50%, -50%) scale(${(k < 0.15 ? 0.7 + k * 3 : 1.15 - k * 0.15).toFixed(2)})`;
+      n.el.style.opacity = k > 0.7 ? ((1 - k) / 0.3).toFixed(2) : '1';
+    }
+
+    if (this.bannerT > 0) { this.bannerT -= dt; if (this.bannerT <= 0) this.banner.classList.remove('show'); }
+
+    const hint = battle
+      ? (world.manual && world.engagedCount() === 0 && world.npcBattle < 0 ? 'モンスターを 操作中 ／ 「もどれ」で 主人公に もどる' : '相手の 攻撃の 直前に、受けられる 仲間へ 交代すると「ジャスト交代」')
+      : 'スティックで 歩く ／ 右がわを なぞると カメラ ／ 「いけ！」で モンスターを 動かす ／ たき火で 回復';
+    if (this.hint.textContent !== hint) this.hint.textContent = hint;
+
+    this.perf.style.display = this.opts.perf ? 'block' : 'none';
+    if (this.opts.perf && (this.perfT -= dt) <= 0) { this.perfT = 0.25; this.perf.textContent = perfText(); }
+    void this.root;
+  }
+}
