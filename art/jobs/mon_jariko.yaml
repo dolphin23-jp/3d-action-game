@@ -2,7 +2,7 @@
 # 項目の意味は art/jobs/README.md、規格は docs/ART_PIPELINE.md §5。進める順番と止まらないための決まりは art/jobs/QUEUE.md。
 id: jariko
 kind: monster
-status: ordered
+status: delivered
 name: ジャリコ
 types: [rock]
 source_art: art/ref/jariko_kiraseki_raiseki.webp   # 前作の元画像（系統で 1 枚）。前作では art/monsters/raw/mon_jariko_kiraseki_raiseki.webp
@@ -22,6 +22,7 @@ notes: |
   - 作り方は art/jobs/QUEUE.md の「モンスターの作り方」のとおり（三面図 → 止まらずに Blender でコードから造形 → 検品 → 比較画像）。
   - 部位: body は顔のある石の玉（足のでっぱりもふくむ）。arm_L・arm_R は左右のこぶ（体との付け根が原点）。結晶のつぶは、体から少し飛び出した小さな角ばった形で、色で分ける。
   - 目印: mouth は口の先（弾の出る所。+Z 側）。overhead は頭のいちばん上より少し上。hit_center は胴のまん中。ground は原点（足もと）。
+  - 2026-12-22 Antigravity: 三面図（art/concept/jariko/jariko_turnaround.png）を生成し、art/src/jariko/build_jariko.py で 3D 化（1,950 三角形 / 上限 3,000、68KB、高さ 0.800m）。眠そうな目・頭頂の茶灰パッチ・前後側面の水色角ばり結晶 11 個を配置し、5 視点比較画像（jariko_compare.png）と検品（注意 0・不合格 0）を確認済み。
 accept:
   - 正面・横・後ろのどこから見ても、元画像と同じ生き物に見える
   - parts の部位がすべて別のオブジェクトで、付け根で回せる

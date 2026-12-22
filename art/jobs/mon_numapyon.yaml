@@ -2,7 +2,7 @@
 # 項目の意味は art/jobs/README.md、規格は docs/ART_PIPELINE.md §5。進める順番と止まらないための決まりは art/jobs/QUEUE.md。
 id: numapyon
 kind: monster
-status: ordered
+status: delivered
 name: ヌマピョン
 types: [water]
 source_art: art/ref/numapyon_sumougaeru.webp   # 前作の元画像（系統で 1 枚）。前作では art/monsters/raw/mon_numapyon_sumougaeru.webp
@@ -22,6 +22,7 @@ notes: |
   - 作り方は art/jobs/QUEUE.md の「モンスターの作り方」のとおり（三面図 → 止まらずに Blender でコードから造形 → 検品 → 比較画像）。
   - 部位: body は頭と胴がひとつながり。tuft はハスの葉の帽子（まん中の付け根が原点。ゆらす）。leg_FL・leg_FR は前足、leg_BL・leg_BR はたたんだ後ろ足（腰の付け根が原点。のばして跳ねる）。
   - 目印: mouth は口の先（弾の出る所。+Z 側）。overhead は頭のいちばん上より少し上。hit_center は胴のまん中。ground は原点（足もと）。
+  - 2026-12-22 Antigravity: 三面図（art/concept/numapyon/numapyon_turnaround.png）を生成し、art/src/numapyon/build_numapyon.py で 3D 化（2,498 三角形 / 上限 3,000、64KB、高さ 0.800m）。V字切り込み＋放射状葉脈のハス帽子・飛び出した大きな目・クリーム色おなか・前後足を造形し、後ろ足の太ももを体に寄せて調整のうえ 5 視点比較画像（numapyon_compare.png）と検品（注意 0・不合格 0）を確認済み。
 accept:
   - 正面・横・後ろのどこから見ても、元画像と同じ生き物に見える
   - parts の部位がすべて別のオブジェクトで、付け根で回せる
