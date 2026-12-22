@@ -218,10 +218,10 @@
     {
       "id": "portrait_set1",
       "kind": "portrait",
-      "status": "ordered",
+      "status": "delivered",
       "route": null,
       "cost": [],
-      "retries": 0
+      "retries": 1
     }
   ]
 }
