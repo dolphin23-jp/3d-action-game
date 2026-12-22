@@ -267,6 +267,7 @@ export const SPECIES: Record<string, SpeciesDef> = {
   numapyon: S({ id: 'numapyon', name: 'ヌマピョン', types: ['water'], base: [55, 55, 50, 45, 40, 45], size: 'S', shape: 'quadruped', attackStyle: 'ranged', moves: ['mizu_haji'] }),
   pokapii: S({ id: 'pokapii', name: 'ポカピー', types: ['fire'], base: [65, 50, 55, 45, 50, 35], size: 'S', shape: 'biped', attackStyle: 'melee', moves: ['hi_no_tama'] }),
   kanoko: S({ id: 'kanoko', name: 'カノコ', types: ['grass'], base: [55, 55, 50, 45, 45, 40], size: 'M', shape: 'quadruped', attackStyle: 'melee', moves: ['tsuno_tsuki'] }),
+  watabo: S({ id: 'watabo', name: 'ワタボウシ', types: ['grass'], base: [55, 40, 50, 60, 60, 25], size: 'S', shape: 'biped', attackStyle: 'ranged', moves: ['happa_tobashi'] }),
   runemask: S({ id: 'runemask', name: 'ルーンマスク', types: ['rock', 'psychic'], base: [72, 90, 128, 100, 100, 20], size: 'M', shape: 'floater', attackStyle: 'ranged', moves: ['nen_dama', 'iwa_otoshi'] }),
   jariko: S({ id: 'jariko', name: 'ジャリコ', types: ['rock'], base: [50, 60, 70, 25, 35, 40], size: 'S', shape: 'blob', attackStyle: 'melee', moves: ['iwa_otoshi'] }),
   // ヌシ

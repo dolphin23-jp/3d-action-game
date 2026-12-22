@@ -16,6 +16,17 @@ if (existsSync(ROOT)) {
     }
   }
 }
+// ルート Z（2D の 絵を 立てる）：正面・横・後ろの 3 枚が そろっている id
+const BB = 'public/textures/billboard';
+const billboards = [];
+if (existsSync(BB)) {
+  const files = new Set(readdirSync(BB));
+  for (const f of [...files].sort()) {
+    if (!f.endsWith('_front.png')) continue;
+    const id = f.slice(0, -'_front.png'.length);
+    if (files.has(`${id}_side.png`) && files.has(`${id}_back.png`)) billboards.push(id);
+  }
+}
 mkdirSync(ROOT, { recursive: true });
-writeFileSync(join(ROOT, 'manifest.json'), `${JSON.stringify({ models }, null, 2)}\n`);
-console.log(`モデルの 一覧: ${models.length} 個`);
+writeFileSync(join(ROOT, 'manifest.json'), `${JSON.stringify({ models, billboards }, null, 2)}\n`);
+console.log(`モデルの 一覧: ${models.length} 個、立てる 絵: ${billboards.length} 個`);

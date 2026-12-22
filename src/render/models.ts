@@ -3,6 +3,8 @@
  * 材質は、ゲーム側の トゥーン材質と 輪郭線に 置きかえる（ART_PIPELINE §5：ベースカラーだけを 使う）。
  */
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { toonGradient } from './actors';
 
@@ -32,13 +34,100 @@ export async function loadManifest(): Promise<ModelEntry[]> {
   }
 }
 
+/** ルート Z（2D の 絵を 立てる）の 絵が そろっている id */
+export async function loadBillboardIds(): Promise<string[]> {
+  try {
+    const r = await fetch(`${BASE}models/manifest.json`, { cache: 'no-cache' });
+    if (!r.ok) return [];
+    return ((await r.json()) as { billboards?: string[] }).billboards ?? [];
+  } catch {
+    return [];
+  }
+}
+
 function outlineMaterial(thickness: number): THREE.ShaderMaterial {
+  // 骨つき（部位を まとめた モデル）でも 同じ 材質で 描けるように、骨の 変形を 通してから 法線の 向きに ふくらませる
   return new THREE.ShaderMaterial({
     side: THREE.BackSide,
     uniforms: { uT: { value: thickness } },
-    vertexShader: 'uniform float uT; void main(){ vec3 p = position + normalize(normal) * uT; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }',
+    vertexShader: [
+      '#include <common>',
+      '#include <skinning_pars_vertex>',
+      'uniform float uT;',
+      'void main(){',
+      '  #include <skinbase_vertex>',
+      '  vec3 objectNormal = normalize(normal);',
+      '  #include <skinnormal_vertex>',
+      '  vec3 transformed = position;',
+      '  #include <skinning_vertex>',
+      '  transformed += normalize(objectNormal) * uT;',
+      '  gl_Position = projectionMatrix * modelViewMatrix * vec4(transformed, 1.0);',
+      '}',
+    ].join('\n'),
     fragmentShader: 'void main(){ gl_FragColor = vec4(0.09, 0.08, 0.1, 1.0); }',
   });
+}
+
+/** 読みこんだ モデルを 写す（部位を まとめた モデルは 骨ごと 写す 必要が ある） */
+export function cloneModel(root: THREE.Object3D): THREE.Object3D {
+  return cloneSkinned(root);
+}
+
+/**
+ * 部位ごとに 分かれた メッシュを、1 つの 骨つき メッシュに まとめる（部位 1 つ = 骨 1 本。頂点は その 骨に 100% 付く）。
+ * 部位の ノードは 同じ 名前・同じ 親子の 骨に 置きかわるので、「名前で 部位を 探して 回す」動かし方は そのまま 使える。
+ * 描画は、部位が いくつ あっても 本体 1 回 + 輪郭線 1 回に なる（DESIGN §9 の 描画の 回数の めやすを 守るため）。
+ * まとめられない とき（テクスチャつき、頂点の 色が 無い、など）は false を 返し、元の ままに する。
+ */
+function mergeParts(root: THREE.Object3D, meshes: THREE.Mesh[], toon: THREE.MeshToonMaterial, outline: THREE.ShaderMaterial): boolean {
+  if (meshes.length < 2) return false;
+  root.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(root.matrixWorld).invert();
+  const geos: THREE.BufferGeometry[] = [];
+  meshes.forEach((m, i) => {
+    const src = m.geometry;
+    if (!src.getAttribute('normal')) src.computeVertexNormals();
+    const g = new THREE.BufferGeometry();
+    for (const k of ['position', 'normal', 'color']) { const a = src.getAttribute(k); if (a) g.setAttribute(k, a.clone()); }
+    if (src.index) g.setIndex(src.index.clone());
+    g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld));
+    const n = g.getAttribute('position').count;
+    const si = new Uint16Array(n * 4), sw = new Float32Array(n * 4);
+    for (let v = 0; v < n; v++) { si[v * 4] = i; sw[v * 4] = 1; }
+    g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4));
+    g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
+    geos.push(g);
+  });
+  let merged: THREE.BufferGeometry | null = null;
+  try { merged = mergeGeometries(geos, false); } catch { merged = null; }
+  if (!merged) return false;
+
+  // 部位の ノードを、同じ 名前・同じ 位置の 骨に 置きかえる（親から 先に 並んでいる）
+  const boneOf = new Map<THREE.Object3D, THREE.Bone>();
+  for (const m of meshes) {
+    const b = new THREE.Bone();
+    b.name = m.name;
+    b.position.copy(m.position); b.quaternion.copy(m.quaternion); b.scale.copy(m.scale);
+    boneOf.set(m, b);
+  }
+  for (const m of meshes) {
+    const b = boneOf.get(m)!;
+    const p = m.parent!;
+    (boneOf.get(p) ?? p).add(b);
+    for (const c of [...m.children]) if (!boneOf.has(c)) b.add(c);
+  }
+  for (const m of meshes) m.removeFromParent();
+  root.updateMatrixWorld(true);
+
+  const skeleton = new THREE.Skeleton(meshes.map((m) => boneOf.get(m)!));
+  const skin = new THREE.SkinnedMesh(merged, toon);
+  root.add(skin);
+  skin.bind(skeleton);
+  const line = new THREE.SkinnedMesh(merged, outline);
+  line.userData.outline = true;
+  skin.add(line);
+  line.bind(skeleton);
+  return true;
 }
 
 export async function loadModel(path: string): Promise<LoadedModel> {
@@ -59,10 +148,20 @@ export async function loadModel(path: string): Promise<LoadedModel> {
   for (const m of meshes) {
     const g = m.geometry;
     triangles += (g.index ? g.index.count : g.getAttribute('position').count) / 3;
-    const old = (Array.isArray(m.material) ? m.material[0] : m.material) as THREE.MeshStandardMaterial;
+    if ((m as THREE.SkinnedMesh).isSkinnedMesh) skinned = true;
+  }
+  const mat = (m: THREE.Mesh): THREE.MeshStandardMaterial => (Array.isArray(m.material) ? m.material[0] : m.material) as THREE.MeshStandardMaterial;
+  // 部位つきで、色が 頂点の 色だけの モデルは、1 つの 骨つき メッシュに まとめる
+  const canMerge = !skinned && meshes.length >= 2 && meshes.every((m) => !mat(m).map && !!m.geometry.getAttribute('color'));
+  if (canMerge && mergeParts(root, meshes, new THREE.MeshToonMaterial({ gradientMap: toonGradient(), vertexColors: true }), outline)) {
+    return { root, height, hover, triangles: Math.round(triangles), nodes, animations: gltf.animations.map((a) => a.name), skinned: false };
+  }
+  for (const m of meshes) {
+    const g = m.geometry;
+    const old = mat(m);
     const toon = new THREE.MeshToonMaterial({ gradientMap: toonGradient(), map: old.map ?? null, color: old.map ? 0xffffff : old.color, vertexColors: !!g.getAttribute('color') });
     m.material = toon;
-    if ((m as THREE.SkinnedMesh).isSkinnedMesh) { skinned = true; continue; } // 骨つきの 輪郭線は 縦切りで 対応する
+    if ((m as THREE.SkinnedMesh).isSkinnedMesh) continue; // 骨つきの 輪郭線は 縦切りで 対応する
     if (!g.getAttribute('normal')) g.computeVertexNormals();
     const line = new THREE.Mesh(g, outline);
     line.name = '';
