@@ -25,7 +25,7 @@
       "route": "X",
       "also_route": "Z",
       "cost": [],
-      "retries": 1
+      "retries": 2
     },
     {
       "id": "hiitachi",
@@ -33,7 +33,7 @@
       "status": "checked",
       "route": "X",
       "cost": [],
-      "retries": 1
+      "retries": 2
     },
     {
       "id": "runemask",
@@ -49,7 +49,7 @@
           "unit": "回"
         }
       ],
-      "retries": 2
+      "retries": 3
     },
     {
       "id": "prop_pilot_set",
