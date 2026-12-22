@@ -36,6 +36,7 @@ export const ZONE_PILOT: ZoneDef = {
     { species: 'chikari', level: 15, count: 3, x: 248, z: 184, behavior: 'territorial' },
     { species: 'pokapii', level: 16, count: 2, x: 352, z: 214, behavior: 'territorial' },
     { species: 'jariko', level: 16, count: 2, x: 366, z: 226, behavior: 'docile' },
+    { species: 'runemask', level: 17, count: 1, x: 292, z: 268, behavior: 'docile' },
     { species: 'moushishi', level: 23, count: 1, x: 402, z: 332, behavior: 'territorial' },
   ],
   npcs: [

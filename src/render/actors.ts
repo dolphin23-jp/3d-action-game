@@ -114,7 +114,7 @@ export function humanGeometry(coat: number, hat: number): THREE.BufferGeometry {
 
 const geoCache = new Map<string, { geo: THREE.BufferGeometry; height: number; hover: number }>();
 /** 納品された モデル（あれば 仮モデルの かわりに 使う）。種族の id → もとに なる 1 体 */
-const delivered = new Map<string, { root: THREE.Object3D; height: number }>();
+const delivered = new Map<string, { root: THREE.Object3D; height: number; hover: number }>();
 
 /** 納品された モデルの 部位（発注書の parts の 名前）。付け根で 回して 動きを 付ける */
 interface Part { node: THREE.Object3D; bx: number; by: number; bz: number; py: number; pz: number; k: number }
@@ -159,6 +159,8 @@ export class ModelView {
   private parts: Parts | null = null;
   /** 腕が 体から 離れて 浮いている（浮遊の 手）。回さずに、上下と 前後に 動かす */
   private looseArms = false;
+  /** 納品された モデルが 浮いている（浮く 高さは モデルに 入っている。ふわふわ 上下だけ 足す） */
+  floats = false;
   mats: THREE.MeshToonMaterial[] = [];
   height: number;
   hover: number;
@@ -177,18 +179,21 @@ export class ModelView {
   }
 
   /** 納品された モデルを 登録する（その 種族は、これ以後 仮モデルの かわりに これで 出る） */
-  static registerModel(speciesId: string, root: THREE.Object3D, height: number): void {
-    delivered.set(speciesId, { root, height });
+  static registerModel(speciesId: string, root: THREE.Object3D, height: number, hover = 0): void {
+    delivered.set(speciesId, { root, height, hover });
   }
 
   static forSpecies(sp: SpeciesDef): ModelView {
     const d = delivered.get(sp.id);
     if (d) {
       // 表示の 高さは サイズクラスに 合わせる（図鑑の 高さとは 別。小さい 種族も 操作しやすい 大きさに）
+      // 浮いている 種族は、体の 大きさ（いちばん 下から 上まで）を 合わせ、浮く 高さは そのぶん 上に 足す
       const H = SIZE_HEIGHT[sp.size];
-      const v = new ModelView(null, H, 0);
+      const k = H / Math.max(0.01, d.height - d.hover);
+      const v = new ModelView(null, H + d.hover * k, 0);
+      v.floats = d.hover > 0;
       const obj = d.root.clone(true);
-      obj.scale.multiplyScalar(H / Math.max(0.01, d.height));
+      obj.scale.multiplyScalar(k);
       obj.traverse((o) => {
         const m = o as THREE.Mesh;
         if (!m.isMesh || m.userData.outline) return;
@@ -223,7 +228,7 @@ export class ModelView {
   /** モンスターの 状態から 動きを 付ける */
   animate(a: Actor, time: number, dt: number): void {
     const b = this.body;
-    let sx = 1, sy = 1, sz = 1, py = this.hover + (this.hover > 0 ? Math.sin(time * 2.2 + a.id) * 0.08 : 0), pz = 0, rx = 0, rz = 0;
+    let sx = 1, sy = 1, sz = 1, py = this.hover + (this.hover > 0 || this.floats ? Math.sin(time * 2.2 + a.id) * 0.08 : 0), pz = 0, rx = 0, rz = 0;
     let show = 1;
     const br = Math.sin(time * 2.4 + a.id * 1.7) * 0.02;
     sy += br; sx -= br * 0.5; sz -= br * 0.5;
@@ -278,7 +283,7 @@ export class ModelView {
     let legSwing = 0.7 * step, armSwing = -0.55 * step;
     let armL = armSwing, armR = -armSwing, armLift = 0, head = Math.sin(time * 1.7 + a.id) * 0.04, jaw = 0, reach = 0;
     let wing = 0.12 + Math.sin(time * 3 + a.id) * 0.06, tailSwing = 0.16, tailLift = 0;
-    if (this.hover > 0 || mv > 0.05) wing = 0.35 + Math.sin(time * 16) * 0.5;
+    if (this.hover > 0 || this.floats || mv > 0.05) wing = 0.35 + Math.sin(time * 16) * 0.5;
     if (mv > 0.05) tailSwing = 0.3;
     switch (a.state) {
       case 'attack': {

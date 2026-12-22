@@ -38,7 +38,7 @@
     {
       "id": "runemask",
       "kind": "monster",
-      "status": "delivered",
+      "status": "checked",
       "route": "X",
       "cost": [
         {
@@ -62,7 +62,7 @@
     {
       "id": "prop_pilot_lod",
       "kind": "prop_set",
-      "status": "delivered",
+      "status": "checked",
       "route": "X",
       "cost": [],
       "retries": 0

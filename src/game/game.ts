@@ -77,7 +77,7 @@ export class Game {
       if (!monster && m.kind !== 'character') continue;
       try {
         const mdl = await loadModel(m.path);
-        ModelView.registerModel(m.id, mdl.root, mdl.height);
+        ModelView.registerModel(m.id, mdl.root, mdl.height, mdl.hover);
         if (monster) this.scene.dropViews(m.id);
         else humans = true;
       } catch (e) {

@@ -212,6 +212,11 @@ export const MOVES: Record<string, ActionMove> = {
     startup: 20, active: 4, recovery: 20, cooldown: 220,
     shape: { kind: 'arc', range: 3.0, halfDeg: 70 }, stepIn: 2.4, poise: 14,
   }),
+  nen_dama: M({
+    id: 'nen_dama', name: 'ねんだま', type: 'psychic', category: 'special', power: 45,
+    startup: 28, active: 1, recovery: 22, cooldown: 240,
+    shape: { kind: 'shot', speed: 22, radius: 0.4, range: 20 }, poise: 8,
+  }),
   iwa_otoshi: M({
     id: 'iwa_otoshi', name: 'いわおとし', type: 'rock', category: 'physical', power: 60,
     startup: 44, active: 4, recovery: 28, cooldown: 360,
@@ -262,6 +267,7 @@ export const SPECIES: Record<string, SpeciesDef> = {
   numapyon: S({ id: 'numapyon', name: 'ヌマピョン', types: ['water'], base: [55, 55, 50, 45, 40, 45], size: 'S', shape: 'quadruped', attackStyle: 'ranged', moves: ['mizu_haji'] }),
   pokapii: S({ id: 'pokapii', name: 'ポカピー', types: ['fire'], base: [65, 50, 55, 45, 50, 35], size: 'S', shape: 'biped', attackStyle: 'melee', moves: ['hi_no_tama'] }),
   kanoko: S({ id: 'kanoko', name: 'カノコ', types: ['grass'], base: [55, 55, 50, 45, 45, 40], size: 'M', shape: 'quadruped', attackStyle: 'melee', moves: ['tsuno_tsuki'] }),
+  runemask: S({ id: 'runemask', name: 'ルーンマスク', types: ['rock', 'psychic'], base: [72, 90, 128, 100, 100, 20], size: 'M', shape: 'floater', attackStyle: 'ranged', moves: ['nen_dama', 'iwa_otoshi'] }),
   jariko: S({ id: 'jariko', name: 'ジャリコ', types: ['rock'], base: [50, 60, 70, 25, 35, 40], size: 'S', shape: 'blob', attackStyle: 'melee', moves: ['iwa_otoshi'] }),
   // ヌシ
   moushishi: S({ id: 'moushishi', name: 'モウシシ', types: ['normal', 'ground'], base: [104, 132, 92, 36, 62, 79], size: 'XL', shape: 'quadruped', attackStyle: 'melee', moves: ['kiba_age', 'moushin', 'daichi_unari', 'jinari_dama'], boss: true }),
