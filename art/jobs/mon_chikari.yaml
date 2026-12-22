@@ -2,7 +2,7 @@
 # 項目の意味は art/jobs/README.md、規格は docs/ART_PIPELINE.md §5。進める順番と止まらないための決まりは art/jobs/QUEUE.md。
 id: chikari
 kind: monster
-status: ordered
+status: delivered
 name: チカリ
 types: [bug, electric]
 source_art: art/ref/chikari_hikarimai.webp   # 前作の元画像（系統で 1 枚）。前作では art/monsters/raw/mon_chikari_hikarimai.webp
@@ -23,6 +23,7 @@ notes: |
   - 作り方は art/jobs/QUEUE.md の「モンスターの作り方」のとおり（三面図 → 止まらずに Blender でコードから造形 → 検品 → 比較画像）。
   - 部位: body は胴（小さな手足もふくむ）。head は頭（触角もふくむ。首の付け根が原点）。wing_L・wing_R は羽（背中の付け根が原点。はばたく）。tail_01 はおしりの明かり（付け根が原点）。羽は透明にせず、うすい色の薄い板にする。光らせるのはゲーム側。
   - 目印: mouth は口の先（弾の出る所。+Z 側）。overhead は頭のいちばん上より少し上。hit_center は胴のまん中。ground は原点（足もと）。
+  - 2026-12-22 Antigravity: 三面図（art/concept/chikari/chikari_turnaround.png）を生成後、art/src/chikari/build_chikari.py（Blender 4.0.2・art_common 共用）で public/models/monster/chikari.glb を造形・納品しました。2,642 三角形（上限 3,000）、65KB、高さ 0.450m・浮遊 0.350m（原点地面）、部位 5 種・目印 4 種、npm run art:check 合格（注意 0・不合格 0）。5 視点比較画像 art/concept/chikari/chikari_compare.png で後ろ・ななめ後ろの上から頭の赤丸・羽・黄緑の明かりが明瞭に見分けられることを確認済みです。
 accept:
   - 正面・横・後ろのどこから見ても、元画像と同じ生き物に見える
   - parts の部位がすべて別のオブジェクトで、付け根で回せる

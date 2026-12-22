@@ -24,7 +24,10 @@ import bpy
 import bmesh
 from mathutils import Matrix, Vector
 
-REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "common")))
+import art_common as ac
+
+REPO_ROOT = ac.REPO_ROOT
 OUT_GLB = os.path.join(REPO_ROOT, "public", "models", "monster", "runemask.glb")
 TURNAROUND_PNG = os.path.join(REPO_ROOT, "art", "concept", "runemask", "runemask_turnaround.png")
 COMPARE_PNG = os.path.join(REPO_ROOT, "art", "concept", "runemask", "runemask_compare.png")
@@ -440,12 +443,10 @@ def build_body_mesh(rng):
     for ctr, rads, col in moss_blobs:
         add_ellipsoid_chunk(bm, ctr, rads, subdivisions=1, noise=0.12, rng=rng, color=col, smooth=False)
 
-    bmesh.ops.triangulate(bm, faces=bm.faces[:])
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
-    return bm
+    return ac.finalize_bmesh(bm)
 
 
-# ───────────────────────── arm_L / arm_R（浮遊する石の手、3 本指＋ひし形ルーン＋背面苔） ─────────────────────────
+# ───────────────────────── arm_L / arm_R（浮遊する石の手、1.2 倍に拡大） ─────────────────────────
 def build_hand_mesh(side_sign, rng):
     """
     side_sign = +1: arm_L（本人左、+X 側。正面から見て右側の手）
@@ -454,7 +455,7 @@ def build_hand_mesh(side_sign, rng):
     """
     bm = new_bmesh()
     s = side_sign
-    hs = 1.24  # 三面図のバランスに合わせた手のサイズ倍率
+    hs = 1.49  # 旧 1.24 から 1.2 倍に拡大
 
     # 手のひら本体
     add_ellipsoid_chunk(
@@ -512,29 +513,12 @@ def build_hand_mesh(side_sign, rng):
         subdivisions=1, noise=0.14, rng=rng, color=COL_MOSS_LIGHT, smooth=False,
     )
 
-    bmesh.ops.triangulate(bm, faces=bm.faces[:])
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
-    return bm
-
-
-def make_object_from_bm(bm, obj_name, pivot, shared_mat):
-    mesh = bpy.data.meshes.new(name=f"{obj_name}_mesh")
-    bm.to_mesh(mesh)
-    bm.free()
-    if len(mesh.color_attributes) > 0:
-        mesh.color_attributes.active_color_index = 0
-        mesh.color_attributes.render_color_index = 0
-    mesh.materials.append(shared_mat)
-    obj = bpy.data.objects.new(name=obj_name, object_data=mesh)
-    obj.location = Vector(pivot)
-    bpy.context.collection.objects.link(obj)
-    return obj
+    return ac.finalize_bmesh(bm)
 
 
 def build_runemask():
-    reset_scene()
+    ac.reset_scene()
     rng = random.Random(202601)
-    shared_mat = create_shared_material("runemask_mat")
 
     body_bm = build_body_mesh(rng)
     arm_l_bm = build_hand_mesh(+1, rng)
@@ -542,170 +526,30 @@ def build_runemask():
 
     pivots = {
         "body": Vector((0.0, 0.0, 0.96)),
-        "arm_L": Vector((0.43, -0.10, 0.45)),
-        "arm_R": Vector((-0.43, -0.10, 0.45)),
+        "arm_L": Vector((0.50, -0.10, 0.43)),
+        "arm_R": Vector((-0.50, -0.10, 0.43)),
     }
     bms = {"body": body_bm, "arm_L": arm_l_bm, "arm_R": arm_r_bm}
 
-    # 全体の Z 範囲・XY 中心を計算し、高さ = 1.000m、下端 = hover_m = 0.400m に厳密一致させる
-    min_z, max_z = float("inf"), float("-inf")
-    min_x, max_x = float("inf"), float("-inf")
-    for k, bm in bms.items():
-        p = pivots[k]
-        for v in bm.verts:
-            wx = v.co.x + p.x
-            wz = v.co.z + p.z
-            if wz < min_z:
-                min_z = wz
-            if wz > max_z:
-                max_z = wz
-            if wx < min_x:
-                min_x = wx
-            if wx > max_x:
-                max_x = wx
-
-    target_h = 1.000
-    target_hover = 0.400
-    scale = target_h / (max_z - min_z)
-    cx = (min_x + max_x) * 0.5
-
-    for k, bm in bms.items():
-        p = pivots[k]
-        new_p = Vector(((p.x - cx) * scale, p.y * scale, (p.z - min_z) * scale + target_hover))
-        pivots[k] = new_p
-        for v in bm.verts:
-            v.co *= scale
-
-    objs = {}
-    total_tris = 0
-    for k in ("body", "arm_L", "arm_R"):
-        o = make_object_from_bm(bms[k], k, pivots[k], shared_mat)
-        objs[k] = o
-        total_tris += len(o.data.polygons)
-
-    # 目印（空のノード）
-    body_c = pivots["body"]
-    sockets = {
-        "mouth": (0.0, -0.24 * scale, body_c.z + 0.015 * scale),  # 目のすぐ前（glTF +Z）
-        "overhead": (0.0, 0.0, target_hover + target_h + 0.10),   # 苔のてっぺんより少し上
-        "hit_center": (0.0, 0.0, body_c.z),                       # 仮面のまん中
-        "ground": (0.0, 0.0, 0.0),                                # 原点（地面）
+    sockets_world = {
+        "mouth": (0.0, -0.24, 0.975),
+        "overhead": (0.0, 0.0, 1.48),
+        "hit_center": (0.0, 0.0, 0.96),
+        "ground": (0.0, 0.0, 0.0),
     }
-    for s_name, loc in sockets.items():
-        empty = bpy.data.objects.new(name=s_name, object_data=None)
-        empty.empty_display_type = "PLAIN_AXES"
-        empty.empty_display_size = 0.08
-        empty.location = Vector(loc)
-        bpy.context.collection.objects.link(empty)
 
-    bpy.ops.export_scene.gltf(
-        filepath=OUT_GLB,
-        export_format="GLB",
-        export_yup=True,
-        export_apply=True,
-        export_materials="EXPORT",
-        export_colors=True,
-        export_attributes=True,
-        export_normals=True,
-        export_texcoords=False,
+    ac.normalize_and_export(
+        bms, pivots, {}, sockets_world,
+        mat_name="runemask_mat",
+        out_glb=OUT_GLB,
+        target_height=1.000,
+        hover_m=0.400,
+        recenter_xy=(0.0, 0.0),
     )
-    print(f"[EXPORT] runemask: tris={total_tris}, height=1.000m, hover=0.400m -> {OUT_GLB}")
-
-
-def render_compare():
-    """書き出した .glb を Blender に読み戻し、4 視点描画と三面図を並べた比較画像を作る。"""
-    from PIL import Image, ImageDraw, ImageFont
-
-    reset_scene()
-    scene = bpy.context.scene
-    scene.render.engine = "CYCLES"
-    scene.cycles.device = "CPU"
-    scene.cycles.samples = 24
-    scene.cycles.use_denoising = False
-    scene.render.resolution_x = 512
-    scene.render.resolution_y = 512
-    scene.render.image_settings.file_format = "PNG"
-
-    world = bpy.data.worlds.new("World")
-    scene.world = world
-    world.use_nodes = True
-    bg = world.node_tree.nodes.get("Background")
-    bg.inputs[0].default_value = (0.72, 0.72, 0.72, 1.0)
-    bg.inputs[1].default_value = 0.9
-
-    # キーライト＋フィルライト
-    for name, energy, rot in [
-        ("Key", 2.4, (40, 15, -35)),
-        ("Fill", 1.1, (55, 0, 145)),
-    ]:
-        ld = bpy.data.lights.new(name, type="SUN")
-        ld.energy = energy
-        lo = bpy.data.objects.new(name, ld)
-        lo.rotation_euler = tuple(math.radians(a) for a in rot)
-        scene.collection.objects.link(lo)
-
-    bpy.ops.import_scene.gltf(filepath=OUT_GLB)
-
-    cam_data = bpy.data.cameras.new("Cam")
-    cam_data.type = "ORTHO"
-    cam_data.ortho_scale = 1.55
-    cam_obj = bpy.data.objects.new("Cam", cam_data)
-    scene.collection.objects.link(cam_obj)
-    scene.camera = cam_obj
-
-    target = Vector((0.0, 0.0, 0.90))
-    # Blender 座標: 正面 = -Y（カメラを -Y に置く）、左向き横 = -X に置くと顔(-Y)が画面左を向く！
-    # 確認: カメラが (+X, 0, z) から原点を見ると、-Y が左、+Y が右になる！
-    # カメラ位置 (2.5, 0, 0.90) -> 視線 (-1, 0, 0)、上 (0, 0, 1)、右 = 視線 × 上 = (0, 1, 0) = +Y（背面が右、正面 -Y が左！）
-    views = [
-        ("Front (+Z)", (0.0, -2.5, 0.90)),
-        ("Side (Left-facing)", (2.5, 0.0, 0.90)),
-        ("Back (-Z)", (0.0, 2.5, 0.90)),
-        ("3/4 View", (1.75, -1.85, 1.35)),
-    ]
-
-    tmp_dir = "/tmp/runemask_views"
-    os.makedirs(tmp_dir, exist_ok=True)
-    rendered = []
-    for i, (label, pos) in enumerate(views):
-        cam_obj.location = Vector(pos)
-        cam_obj.rotation_euler = (target - cam_obj.location).to_track_quat("-Z", "Y").to_euler()
-        p = os.path.join(tmp_dir, f"v{i}.png")
-        scene.render.filepath = p
-        bpy.ops.render.render(write_still=True)
-        rendered.append((label, Image.open(p).convert("RGB")))
-
-    # 三面図（上段）＋ 3D 描画 4 視点（下段）を 1 枚に合成
-    turn = Image.open(TURNAROUND_PNG).convert("RGB")
-    W = 2048
-    turn_h = int(turn.height * (W / turn.width))
-    turn_resized = turn.resize((W, turn_h), Image.Resampling.LANCZOS)
-
-    row2_h = 512
-    bar_h = 44
-    canvas = Image.new("RGB", (W, bar_h + turn_h + bar_h + row2_h), (235, 235, 235))
-    draw = ImageDraw.Draw(canvas)
-    try:
-        font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 24)
-    except Exception:
-        font = ImageFont.load_default()
-
-    draw.text((20, 8), "Concept Turnaround (art/concept/runemask/runemask_turnaround.png)", fill=(40, 40, 40), font=font)
-    canvas.paste(turn_resized, (0, bar_h))
-
-    y_bar2 = bar_h + turn_h
-    draw.text((20, y_bar2 + 8), "Exported GLB Re-imported Render (public/models/monster/runemask.glb)", fill=(40, 40, 40), font=font)
-    for idx, (label, im) in enumerate(rendered):
-        x0 = idx * 512
-        canvas.paste(im, (x0, y_bar2 + bar_h))
-        draw.rectangle([x0 + 8, y_bar2 + bar_h + 8, x0 + 270, y_bar2 + bar_h + 42], fill=(245, 245, 245))
-        draw.text((x0 + 16, y_bar2 + bar_h + 12), label, fill=(35, 35, 35), font=font)
-
-    canvas.save(COMPARE_PNG, "PNG", optimize=True)
-    print(f"[COMPARE] Saved {COMPARE_PNG} ({canvas.size})")
 
 
 if __name__ == "__main__":
     build_runemask()
     if "--compare" in sys.argv:
-        render_compare()
+        ac.render_compare_views(OUT_GLB, TURNAROUND_PNG, COMPARE_PNG, "runemask")
+

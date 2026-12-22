@@ -2,7 +2,7 @@
 # 項目の意味は art/jobs/README.md。進める順番と止まらないための決まりは art/jobs/QUEUE.md。
 id: portrait_set1
 kind: portrait
-status: ordered
+status: delivered
 name: モンスターの顔の絵 1
 motif: >-
   モンスター 1 体につき 1 枚の、顔の絵。交代ボタン（直径 60〜90px ほどの丸）の中に出す。小さくても だれか分かること。
@@ -29,6 +29,7 @@ notes: |
     三面図ができた種族から順に作ってよい（モデルの完成を待たなくてよい）。
   - 背景の透明化で、体の白や明るい色まで抜けないように気をつける。ふちに背景の色が残らないようにする。
   - 15 枚そろったら status を delivered にする（そろう前に、できた分だけ先に置いてよい）。
+  - 2026-12-22 Antigravity 納品: 全 15 種族の三面図（正面図）から再現スクリプト（art/src/portrait_set1/build_portraits.py）で顔〜肩上を切り出し、外周 BFS 透過＋アンチエイリアス縁の色抜き＋上下左右 8% 余白の 256×256 RGBA PNG を生成（public/textures/portrait/<id>.png、計 15 枚、追加画像生成コスト 0）。白・クリーム色（ワタボー・コロリン・ツムジドリ・ポカピーのタオル・モウシシの牙・チカリの羽など）の抜け無しと灰色フリンジ無し、および 64px 丸ボタンでの視認性を一覧プレビュー（art/src/portrait_set1/portrait_set1_preview.png）で確認（v2 でバケダヌの右尻尾トリミングとルーンマスクの手全体収めを調整）。検品合格。
 accept:
   - 15 枚とも 256×256・背景が透明
   - 小さく（64px）縮めても、どの種族か見分けられる

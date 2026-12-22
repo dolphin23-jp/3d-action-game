@@ -2,7 +2,7 @@
 # 項目の意味は art/jobs/README.md、規格は docs/ART_PIPELINE.md §5。進める順番と止まらないための決まりは art/jobs/QUEUE.md。
 id: bakedanu
 kind: monster
-status: ordered
+status: delivered
 name: バケダヌ
 types: [grass]
 source_art: art/ref/ponha_bakedanu_oobake.webp   # 前作の元画像（系統で 1 枚）。前作では art/monsters/raw/mon_ponha_bakedanu_oobake.webp
@@ -22,6 +22,7 @@ notes: |
   - 作り方は art/jobs/QUEUE.md の「モンスターの作り方」のとおり（三面図 → 止まらずに Blender でコードから造形 → 検品 → 比較画像）。
   - 部位: body は胴（葉のケープもふくむ）。head は頭（葉のかさもふくむ。首の付け根が原点）。arm_L・arm_R は腕、leg_L・leg_R は脚。tail_01 → tail_02 はしっぽ（付け根から順に親子。それぞれ付け根が原点）。最初の 3 匹の系統なので、ていねいに。
   - 目印: mouth は口の先（弾の出る所。+Z 側）。overhead は頭のいちばん上より少し上。hit_center は胴のまん中。ground は原点（足もと）。
+  - 2026-12-22 Antigravity: 三面図（art/concept/bakedanu/bakedanu_turnaround.png）を生成後、art/src/bakedanu/build_bakedanu.py（Blender 4.0.2・art_common 共用）で public/models/monster/bakedanu.glb を造形・納品しました（初版から前ケープ葉の垂れ位置と tail_01→tail_02 継ぎ目を 1 回調整）。3,680 三角形（上限 5,000）、96KB、高さ 1.250m、部位 8 種（tail_01→tail_02 親子）・目印 4 種、npm run art:check 合格（注意 0・不合格 0）。5 視点比較画像 art/concept/bakedanu/bakedanu_compare.png で葉のかさ・葉ケープ・しま尾の立体感を目視確認済みです。
 accept:
   - 正面・横・後ろのどこから見ても、元画像と同じ生き物に見える
   - parts の部位がすべて別のオブジェクトで、付け根で回せる
