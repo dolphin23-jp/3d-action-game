@@ -56,6 +56,7 @@ notes: |
     ・脚がまっすぐな棒で、少し長い。足先を丸くふくらませ、脚を 1 割ほど短く。
     ・スクリプトを走らせなおすと、head と脚 3 本の面の並び（index）が元と変わる（頂点・法線・色は同じ。見た目は同じ）。
   - 2026-12-22 Antigravity（直しの注文）: art/src/hiitachi/build_hiitachi.py を改修し再納品（status は checked のまま）。① 炎尾 3 節の左右厚みを大幅強化し、左右に開く炎ひれを加えて後ろ・斜め後ろ上からも立体的な炎シルエットに改善。② 胴と頭の幅を約 1.3 倍に拡幅（体長の約 45%）。③ 頭を約 1.3 倍・丸み増・鼻先を短く丸くし、目・丸耳も拡大。④ 四つ足を約 1 割短縮し足先を丸くふっくら整形。⑤ art_common.finalize_bmesh で頂点・面順を決定論化、5 視点（ななめ後ろの上含む）比較画像 art/concept/hiitachi/hiitachi_compare.png を再生成。3,358 三角形（上限 5,000）、86KB、高さ 0.900m、npm run art:check 合格（注意 0・不合格 0）。
+  - 2026-12-22 Antigravity（PR #12 高精細化）: 手元 3D 生成（tools/gen3d + art/src/gen3d/finish_highdef.py + art/src/gen3d/rigs/hiitachi.json）で public/models/monster/hiitachi.glb を高精細版へ差し替え（7,920 tris・1,064KB・1024×1024 投影ベースカラーテクスチャ 1 枚・高さ 0.900m・9 骨スキニング＋4 目印完備）。5 方向比較画像（art/concept/hiitachi/hiitachi_compare.png）で外観確認済み。検品は三角形上限（現在 5,000）のみ超過（ユーザー承認方針により 8,000 tris・1024px 基準で作成。Claude へ検品上限引き上げを依頼）。
 accept:
   - 正面・横・後ろのどこから見ても設定画と同じに見える
   - 4 本の脚と尾の 3 節が別の部位で、付け根で回せる
