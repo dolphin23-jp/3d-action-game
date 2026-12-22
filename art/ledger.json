@@ -62,7 +62,7 @@
     {
       "id": "prop_pilot_lod",
       "kind": "prop_set",
-      "status": "ordered",
+      "status": "delivered",
       "route": "X",
       "cost": [],
       "retries": 0

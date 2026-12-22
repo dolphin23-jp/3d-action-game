@@ -2,7 +2,7 @@
 # 項目の意味は art/jobs/README.md、規格は docs/ART_PIPELINE.md §5。
 id: prop_pilot_lod
 kind: prop_set
-status: ordered
+status: delivered
 name: 小物の遠く用の軽い形
 motif: >-
   prop_pilot_set の木と大きな岩を、遠くに並べるための軽い形。
@@ -35,6 +35,7 @@ notes: |
   - 原点・向き・法線・名前の決まりは prop_pilot_set と同じ。1 点は 1 つのメッシュ。ノードの名前は id と同じ。
   - ゲーム側は、この id の .glb があれば、遠くのかたまりで自動的に使う（src/render/terrain.ts）。
   - 設定画の段階（concept）は省いてよい。納めたら status を delivered にする。
+  - 2026-12-22 Antigravity: art/src/prop_pilot_set/build_props.py に 3 点の LOD 生成関数を追加して納品しました（prop_tree_round_lod: 70 三角形、prop_tree_pine_lod: 40 三角形、prop_rock_large_lod: 40 三角形）。既存の近景 7 点が再実行後もバイト単位で同一であることを確認済み。全 3 点 npm run art:check 合格（注意 0・不合格 0）、近景と並べて Blender Cycles で描画し外形・色・苔の一致を目視確認しました。
 accept:
   - 3 点とも検品コマンド（npm run art:check）に合格する
   - 近くの形と並べて、外形と色がそろって見える
