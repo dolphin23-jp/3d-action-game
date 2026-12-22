@@ -5,7 +5,8 @@
 import { Sfx } from '../audio/sfx';
 import { Input } from '../engine/input';
 import { ModelView } from '../render/actors';
-import { loadManifest, loadModel } from '../render/models';
+import { loadManifest, loadModel, loadPropGeometry } from '../render/models';
+import type { PropGeos } from '../render/terrain';
 import { SceneView } from '../render/scene';
 import { SPECIES } from '../sim/defs';
 import type { Actor, InputFrame } from '../sim/state';
@@ -59,7 +60,18 @@ export class Game {
 
   /** 納品ずみの モデルが あれば、仮モデルと 差しかえる（P0-3。無ければ 何も しない） */
   private async loadDelivered(): Promise<void> {
-    for (const m of await loadManifest()) {
+    const all = await loadManifest();
+    // 小物（木・岩・草・たき火・看板）。そろってから 1 度で 置きかえる
+    const geos: PropGeos = {};
+    await Promise.all(all.filter((m) => m.kind === 'prop').map(async (m) => {
+      try {
+        geos[m.id] = await loadPropGeometry(m.path);
+      } catch (e) {
+        console.warn(`小物を 読めなかった: ${m.path}`, e);
+      }
+    }));
+    if (Object.keys(geos).length) this.scene.setProps(geos);
+    for (const m of all) {
       if (m.kind !== 'monster' || !SPECIES[m.id]) continue;
       try {
         const mdl = await loadModel(m.path);

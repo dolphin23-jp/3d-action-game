@@ -524,7 +524,7 @@ docs/
 |---|---|
 | Antigravity | 画像生成と Blender 作業の主力。**Google AI Ultra** の枠で使う。クラウドの GPU 付きマシンの料金は別（台帳に残す） |
 | Gemini API | **月 40 ドルまで**（前作と同じ。台帳で管理）。主に Lyria の曲 |
-| Higgsfield | 残高 **33.94 クレジット**（2026-12-22）。画像から 3D を作るモデル（Meshy・Tripo・Hunyuan3D・Rodin）と自動リグがある。パイロットの 3 種に足りるかは、生成の前に費用を調べてから決める。追加するかは P0-3 の結果で判断 |
+| Higgsfield | **使わない**（2026-12-22 ユーザーの決定）。外部の 3D 生成には頼らず、モンスターも Blender でコードから造形する（`ART_PIPELINE.md` §6） |
 
 ---
 
@@ -543,8 +543,8 @@ docs/
 ## 15. 未決事項
 
 - **お使いの端末**：iPhone と iPad の機種（性能の基準を決める）。コントローラーを使うか。
-- ~~Antigravity を動かす PC~~ → **決定**：クラウドの GPU 付きマシンで動かし、Blender を入れる。プランは Google AI Ultra。残る未決は、そのマシンの種類と料金、Blender をつなぐ方法（Blender MCP か、`blender --background --python` でスクリプトを走らせるか）。
-- **3D メッシュの生成元**：Higgsfield に追加するか、Blender MCP の連携先を使うか、Blender での造形と無料の範囲で試すか。
+- ~~Antigravity を動かす PC~~ → **決定**：クラウドの GPU 付きマシンで動かし、Blender を入れる。プランは Google AI Ultra。Blender は `blender --background --python` でスクリプトを走らせる（P0-3 の小物で確かめた）。2026-12-22 の時点で、Antigravity のマシンに GPU はない（Antigravity の報告）。Blender でコードから造形するやり方では GPU は要らないので、そのまま進める。残る未決は、マシンの料金。
+- ~~3D メッシュの生成元~~ → **決定**：外部の 3D 生成は使わない（Higgsfield は使わない）。Blender でコードから造形する（ルート X）。P0-3 のモンスター 3 種で、有機的な形がどこまで出るかを確かめる。
 - 地方の名前・地理・物語、仮題。前作の地方との関係。
 - タッグ枠の数（3 体）と体力係数 k、1 ターン = 6 秒の換算（P0-2 を実機で触って決める）。
 - 表示の大きさ（サイズクラスごとの高さ）と、図鑑の高さとの関係。

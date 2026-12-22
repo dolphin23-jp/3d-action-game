@@ -548,8 +548,10 @@ export function checkModel(bytes, spec = null, opts = {}) {
   if (external.length > 0) fail('textures', `テクスチャが外のファイルになっている（.glb に埋めこむ）: ${external.map((i) => i.uri).join('、')}`);
   if (info.images.length > LIMITS.maxTextures) fail('textures', `テクスチャが ${info.images.length} 枚ある（ベースカラーの 1 枚だけ）`);
   else if (info.images.length === 0) {
-    if (spec && spec.kind !== 'monster') ok('textures', info.vertexColors ? 'テクスチャなし（頂点の色で塗ってある）' : 'テクスチャなし（頂点の色もない。色は材質の色だけ）');
-    else warn('textures', 'テクスチャがない（ベースカラーのテクスチャを 1 枚入れる。色だけで足りるなら発注書の notes に書く）');
+    // 頂点の色（COLOR_0）で塗ってあれば、モンスターでもテクスチャなしでよい（ルート X。Blender でコードから造形した物）
+    if (info.vertexColors) ok('textures', 'テクスチャなし（頂点の色で塗ってある）');
+    else if (spec && spec.kind !== 'monster') ok('textures', 'テクスチャなし（頂点の色もない。色は材質の色だけ）');
+    else warn('textures', 'テクスチャがない（頂点の色で塗るか、ベースカラーのテクスチャを 1 枚入れる）');
   } else ok('textures', `テクスチャ ${info.images.length} 枚`);
   for (const img of info.images) {
     if (img.external) continue;

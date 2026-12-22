@@ -2,7 +2,7 @@
 # 項目の意味は art/jobs/README.md、絵柄の決まりは docs/ART_PIPELINE.md §5.3 と docs/DESIGN.md §8.4。
 id: style_base
 kind: style
-status: delivered
+status: checked
 name: 絵柄の基準画像
 motif: >-
   トゥーン調の 3D ゲームに使う、モンスターの設定画の基準。
@@ -30,6 +30,8 @@ notes: |
   - 前作の元画像はドット絵なので、形と色の参考にだけ使う。ドットの粗さは引きつがない。
   - この発注書に設定画の段階（concept）はない。納めたら status を delivered にする。
   - 2026-12-22 Antigravity: 候補を art/style/candidates/ に保存し、完全フラット塗り（陰影なし）・二足横顔の整合・炎尾の連続形状を満たす各 1 案を style_base_cute.png / style_base_cool.png に採用しました。内蔵画像生成の 16:9 出力（1344×756）を LANCZOS で 2048×1152 PNG に拡大しています。2 枚で使用した 12 色を style_swatch.png に、英語プロンプトと参照一覧を prompts.md にまとめました。
+  - 2026-12-22 Claude: 見た。2 枚とも平らな塗りで、線の太さと色のはっきりさがそろっている。前作の元画像（art/ref/）と見くらべて、形と色も引きつがれている。status を checked にした（採否はユーザーが見て決める）。
+    気になった点は 1 つ: かっこいい系（ヒイタチ）の正面と後ろの図が、横の図（四つ足で立つ）と姿勢が合っていない（正面は上体を起こして座った形）。絵柄の基準としては問題ない。3D 化では横の図を主にする（mon_hiitachi.yaml の notes）。
 accept:
   - 2 枚を並べて、同じ世界の生き物に見える
   - 陰影が描きこまれていない（ベースカラーだけ）

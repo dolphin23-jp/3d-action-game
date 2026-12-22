@@ -5,25 +5,67 @@
     {
       "id": "style_base",
       "kind": "style",
-      "status": "delivered",
+      "status": "checked",
       "route": null,
       "cost": [
-        { "date": "2026-12-22", "service": "antigravity_image_gen", "what": "style_base_cute 4案・style_base_cool 3案の生成", "amount": 7, "unit": "回" }
+        {
+          "date": "2026-12-22",
+          "service": "antigravity_image_gen",
+          "what": "style_base_cute 4案・style_base_cool 3案の生成",
+          "amount": 7,
+          "unit": "回"
+        }
       ],
       "retries": 5
     },
-    { "id": "watabo", "kind": "monster", "status": "concept", "route": "Y", "also_route": "Z", "cost": [], "retries": 0 },
-    { "id": "hiitachi", "kind": "monster", "status": "concept", "route": "Y", "cost": [], "retries": 0 },
+    {
+      "id": "watabo",
+      "kind": "monster",
+      "status": "concept",
+      "route": "X",
+      "also_route": "Z",
+      "cost": [],
+      "retries": 0
+    },
+    {
+      "id": "hiitachi",
+      "kind": "monster",
+      "status": "concept",
+      "route": "X",
+      "cost": [],
+      "retries": 0
+    },
     {
       "id": "runemask",
       "kind": "monster",
       "status": "concept",
-      "route": "Y",
+      "route": "X",
       "cost": [
-        { "date": "2026-12-22", "service": "antigravity_image_gen", "what": "runemask 三面図の生成 2案", "amount": 2, "unit": "回" }
+        {
+          "date": "2026-12-22",
+          "service": "antigravity_image_gen",
+          "what": "runemask 三面図の生成 2案",
+          "amount": 2,
+          "unit": "回"
+        }
       ],
       "retries": 1
     },
-    { "id": "prop_pilot_set", "kind": "prop_set", "status": "delivered", "route": "X", "cost": [], "retries": 1 }
+    {
+      "id": "prop_pilot_set",
+      "kind": "prop_set",
+      "status": "checked",
+      "route": "X",
+      "cost": [],
+      "retries": 1
+    },
+    {
+      "id": "prop_pilot_lod",
+      "kind": "prop_set",
+      "status": "ordered",
+      "route": "X",
+      "cost": [],
+      "retries": 0
+    }
   ]
 }

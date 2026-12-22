@@ -67,3 +67,21 @@ export async function loadModel(path: string): Promise<LoadedModel> {
   }
   return { root, height, triangles: Math.round(triangles), nodes, animations: gltf.animations.map((a) => a.name), skinned };
 }
+
+/**
+ * 小物（木・岩など）の 形だけを 読む。小物は 1 点 1 メッシュで、色は 頂点の 色（COLOR_0）。
+ * たくさん 並べて 描くので、材質と 輪郭線は 付けない（地形の 側で まとめて 描く）。
+ */
+export async function loadPropGeometry(path: string): Promise<THREE.BufferGeometry> {
+  const gltf = await new GLTFLoader().loadAsync(`${BASE}${path}`);
+  gltf.scene.updateMatrixWorld(true);
+  let found: THREE.Mesh | null = null;
+  gltf.scene.traverse((o) => { if (!found && (o as THREE.Mesh).isMesh) found = o as THREE.Mesh; });
+  const mesh = found as THREE.Mesh | null;
+  if (!mesh) throw new Error(`メッシュが ない: ${path}`);
+  const g = mesh.geometry.clone().applyMatrix4(mesh.matrixWorld);
+  if (!g.getAttribute('normal')) g.computeVertexNormals();
+  if (!g.getAttribute('color')) throw new Error(`頂点の 色が ない: ${path}`);
+  g.computeBoundingSphere();
+  return g;
+}

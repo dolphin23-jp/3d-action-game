@@ -25,18 +25,12 @@ OUT_DIR = os.path.join(REPO_ROOT, "public", "models", "prop")
 os.makedirs(OUT_DIR, exist_ok=True)
 
 
-def srgb_to_linear(c):
-    if c <= 0.04045:
-        return c / 12.92
-    return ((c + 0.055) / 1.055) ** 2.4
-
-
-def hex_to_rgba_linear(hex_str):
+def hex_to_rgba(hex_str):
+    # bmesh の loops.layers.color は「バイト色（sRGB で持つ）」の層。
+    # ここには sRGB の値（色見本の 16 進そのまま）を書く。リニアへの変換は glTF の書き出しが 1 回だけ行う。
+    # （2026-12-22 Claude: ここでリニアに直してから書くと変換が 2 回かかり、ゲームで色が暗く沈む。直した）
     h = hex_str.lstrip("#")
-    r = srgb_to_linear(int(h[0:2], 16) / 255.0)
-    g = srgb_to_linear(int(h[2:4], 16) / 255.0)
-    b = srgb_to_linear(int(h[4:6], 16) / 255.0)
-    return (r, g, b, 1.0)
+    return (int(h[0:2], 16) / 255.0, int(h[2:4], 16) / 255.0, int(h[4:6], 16) / 255.0, 1.0)
 
 
 def reset_scene():
@@ -72,7 +66,7 @@ def paint_faces(bm, faces, hex_color):
     color_layer = bm.loops.layers.color.get("Col")
     if color_layer is None:
         color_layer = bm.loops.layers.color.new("Col")
-    rgba = hex_to_rgba_linear(hex_color)
+    rgba = hex_to_rgba(hex_color)
     for f in faces:
         for loop in f.loops:
             loop[color_layer] = rgba

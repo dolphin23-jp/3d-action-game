@@ -1,0 +1,40 @@
+# 発注書: 小物の「遠く用の軽い形」（P0-3。prop_pilot_set をゲームに組みこんで分かった宿題）
+# 項目の意味は art/jobs/README.md、規格は docs/ART_PIPELINE.md §5。
+id: prop_pilot_lod
+kind: prop_set
+status: ordered
+name: 小物の遠く用の軽い形
+motif: >-
+  prop_pilot_set の木と大きな岩を、遠くに並べるための軽い形。
+  近くの形と入れかわっても気づきにくいよう、外形（シルエット）と色をそろえる。
+style: cute
+route: X
+tri_max: 100
+items:                          # 1 点ずつ public/models/prop/<id>.glb に納める
+  - id: prop_tree_round_lod
+    name: 丸い木（遠く用）
+    height_m: 4.0
+    tri_max: 90
+    about: prop_tree_round と同じ高さ・幅・色。幹は 5 角形の柱、葉のかたまりは細分割なしの多面体 2〜3 個
+  - id: prop_tree_pine_lod
+    name: とがった木（遠く用）
+    height_m: 5.5
+    tri_max: 60
+    about: prop_tree_pine と同じ高さ・幅・色。幹は 4〜5 角形の柱、葉は 6 角形の円すい 3 段（底のふたは付けない）
+  - id: prop_rock_large_lod
+    name: 大きな岩（遠く用）
+    height_m: 1.8
+    tri_max: 60
+    about: prop_rock_large と同じ高さ・幅・色。岩 2 個の重なりで、苔の緑は面の色で残す
+notes: |
+  - 2026-12-22 Claude: なぜ要るか。prop_pilot_set の木（316 三角形）を全部並べると、1 画面が 15 万 → 30 万三角形に増えた（目安は 20〜30 万）。
+    いまは、遠くのかたまりを Claude の仮の形（木 64・とがった木 52・岩 36 三角形）で描いて 23 万に抑えている。仮の形は外形が納品と少しちがうので、切りかわる所で形が変わって見える。
+  - 作り方: art/src/prop_pilot_set/build_props.py に、同じ乱数の種・同じ色で、細分割だけを減らした関数を足すのがいちばん確実（別のスクリプトにしてもよい）。
+    近くの形（prop_tree_round など 7 点）の .glb は変えない（スクリプトを走らせなおしても、バイト単位で同じになることを確かめる）。
+  - 色: 頂点の色（COLOR_0）。バイト色の層には sRGB の値（色見本の 16 進）をそのまま書く。リニアに直してから書かない（prop_pilot_set.yaml の notes）。
+  - 原点・向き・法線・名前の決まりは prop_pilot_set と同じ。1 点は 1 つのメッシュ。ノードの名前は id と同じ。
+  - ゲーム側は、この id の .glb があれば、遠くのかたまりで自動的に使う（src/render/terrain.ts）。
+  - 設定画の段階（concept）は省いてよい。納めたら status を delivered にする。
+accept:
+  - 3 点とも検品コマンド（npm run art:check）に合格する
+  - 近くの形と並べて、外形と色がそろって見える
