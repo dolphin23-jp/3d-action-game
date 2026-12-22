@@ -8,7 +8,7 @@ import { TYPE_COLORS, type TypeId } from '../sim/types';
 import type { World } from '../sim/world';
 import type { Zone } from '../world/zone';
 import { ModelView, humanGeometry } from './actors';
-import { buildTerrain, mergeColored, type TerrainView } from './terrain';
+import { buildTerrain, mergeColored, type PropGeos, type TerrainView } from './terrain';
 
 const DECAL_N = 9;
 const MAX_DECALS = 28;
@@ -85,6 +85,8 @@ export class SceneView {
   private shots: THREE.InstancedMesh;
   private sparks: Spark[] = [];
   private flame: THREE.Mesh;
+  private campfire: THREE.Mesh;
+  private sign: THREE.Mesh | null = null;
   private marker: THREE.Mesh;
   private typeColor = new Map<TypeId, THREE.Color>();
   private time = 0;
@@ -129,8 +131,11 @@ export class SceneView {
       new THREE.MeshLambertMaterial({ vertexColors: true }),
     );
     fire.position.set(camp.x, zone.heightAt(camp.x, camp.z), camp.z);
-    this.flame = new THREE.Mesh(new THREE.ConeGeometry(0.34, 1.0, 7).translate(0, 0.75, 0), new THREE.MeshBasicMaterial({ color: 0xffa030 }));
+    // 炎（外が 橙、内が 黄）。根もとは、納品の たき火の 目印 fx（高さ 0.28m）に 合わせる
+    this.flame = new THREE.Mesh(new THREE.ConeGeometry(0.25, 0.8, 7).translate(0, 0.62, 0), new THREE.MeshBasicMaterial({ color: 0xff9a2e }));
+    this.flame.add(new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.5, 6).translate(0, 0.5, 0.02), new THREE.MeshBasicMaterial({ color: 0xffe27a })));
     fire.add(this.flame);
+    this.campfire = fire;
     this.scene.add(fire);
 
     // 人
@@ -253,6 +258,26 @@ export class SceneView {
   }
 
   /** その 種族の 表示を 作りなおす（納品された モデルに 差しかえる とき） */
+  /** 納品された 小物で、仮の 木・岩・草・たき火を 置きかえ、看板を 立てる（P0-3） */
+  setProps(geos: PropGeos): void {
+    this.terrain.setProps(geos);
+    const fire = geos.prop_campfire;
+    if (fire) {
+      this.campfire.geometry.dispose();
+      this.campfire.geometry = fire;
+    }
+    const sign = geos.prop_signboard;
+    if (sign && !this.sign) {
+      // たき火の 南（始まりの 向きで 目に 入る 所）、道の わき。板の 表（+Z）が たき火の ほうを 向く
+      const camp = this.zone.field.camp;
+      const x = camp.x + 4.5, z = camp.z + 10;
+      this.sign = new THREE.Mesh(sign, this.campfire.material);
+      this.sign.position.set(x, this.zone.heightAt(x, z) - 0.03, z);
+      this.sign.rotation.y = Math.atan2(camp.x - x, camp.z - z);
+      this.scene.add(this.sign);
+    }
+  }
+
   dropViews(speciesId: string): void {
     for (const [id, v] of this.views) {
       if (this.speciesOf.get(id) !== speciesId) continue;
