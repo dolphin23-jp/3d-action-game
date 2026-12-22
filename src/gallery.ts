@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import ledger from '../art/ledger.json';
 import { ModelView, creatureGeometry } from './render/actors';
-import { loadManifest, loadModel, type ModelEntry } from './render/models';
+import { loadBillboardIds, loadManifest, loadModel, type ModelEntry } from './render/models';
 import { SIZE_HEIGHT, SPECIES } from './sim/defs';
 import { TYPE_NAMES } from './sim/types';
 
@@ -39,6 +39,8 @@ const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 100);
 const holder = new THREE.Group();
 scene.add(holder);
 let yaw = 0.6, pitch = 0.3, dist = 5, spin = true, height = 1;
+/** 表示中の 物が 毎フレーム したい こと（立てた 絵を カメラに 向ける） */
+let onFrame: (() => void) | null = null;
 
 function resize(): void {
   const w = canvas.clientWidth, h = canvas.clientHeight;
@@ -57,6 +59,7 @@ canvas.addEventListener('wheel', (e) => { dist = Math.min(20, Math.max(1, dist *
 
 function show(obj: THREE.Object3D, h: number, text: string): void {
   holder.clear();
+  onFrame = null;
   holder.add(obj);
   height = h;
   dist = Math.max(2.2, h * 3.4);
@@ -96,17 +99,54 @@ async function showModel(m: ModelEntry): Promise<void> {
   }
 }
 
+/** ルート Z：正面・横・後ろの 絵を、見る 向きで 切りかえて 立てる。納品された モデルが あれば 右に 並べる */
+async function showBillboard(id: string, m: ModelEntry | undefined): Promise<void> {
+  info.textContent = 'よみこみちゅう……';
+  try {
+    const tl = new THREE.TextureLoader();
+    const [front, side, back] = await Promise.all(['front', 'side', 'back'].map(async (v) => {
+      const t = await tl.loadAsync(`${import.meta.env.BASE_URL}textures/billboard/${id}_${v}.png`);
+      t.colorSpace = THREE.SRGBColorSpace;
+      return t;
+    }));
+    const mdl = m ? await loadModel(m.path) : null;
+    const h = mdl ? mdl.height : 1;
+    const img = front.image as { width: number; height: number };
+    const mat = new THREE.MeshBasicMaterial({ map: front, transparent: true, alphaTest: 0.5, side: THREE.DoubleSide });
+    const plane = new THREE.Mesh(new THREE.PlaneGeometry(h * img.width / img.height, h).translate(0, h / 2, 0), mat);
+    const g = new THREE.Group();
+    g.add(plane);
+    if (mdl) { plane.position.x = -h * 0.8; mdl.root.position.x = h * 0.8; g.add(mdl.root); }
+    show(g, h, `${id}（左：2D の 絵を 立てた 物 ／ 右：3D の モデル）\n絵は、見る 向きで 正面・横・後ろの 3 枚を 切りかえる。回して 切りかわる ところを 見る。`);
+    dist = Math.max(dist, h * 6);
+    onFrame = () => {
+      plane.rotation.y = yaw;
+      let a = yaw % (Math.PI * 2);
+      if (a > Math.PI) a -= Math.PI * 2;
+      if (a < -Math.PI) a += Math.PI * 2;
+      const d = Math.abs(a);
+      mat.map = d < Math.PI / 4 ? front : d > Math.PI * 3 / 4 ? back : side;
+      // 横の 絵は 左向き。反対がわから 見る ときは 左右を 返す
+      plane.scale.x = d >= Math.PI / 4 && d <= Math.PI * 3 / 4 && a < 0 ? -1 : 1;
+    };
+  } catch (e) {
+    info.textContent = `読みこめませんでした：${e instanceof Error ? e.message : String(e)}`;
+  }
+}
+
 const STATUS: Record<string, string> = { ordered: '発注ずみ', concept: '設定画まで', delivered: '納品ずみ', checked: '検品ずみ', accepted: '採用', rejected: '不採用' };
 
 async function main(): Promise<void> {
   resize();
   const models = await loadManifest();
+  const boards = await loadBillboardIds();
   heading(`発注と 納品（${models.length} 個の モデル）`);
   for (const it of (ledger as { items: { id: string; kind: string; status: string; route: string | null }[] }).items) {
     const found = models.filter((m) => m.id === it.id || m.id.startsWith(`${it.id}_`));
     const sub = `${STATUS[it.status] ?? it.status}${it.route ? ` ／ ルート ${it.route}` : ''}${found.length ? '' : ' ／ モデルは まだ'}`;
     if (found.length === 0) entry(it.id, sub, () => { holder.clear(); info.textContent = `${it.id}\n${sub}\n\nモデルが 納品されると、ここで 回して 見られます。`; });
     for (const m of found) entry(m.id, sub, () => void showModel(m));
+    if (boards.includes(it.id)) entry(`${it.id}（2D の 絵）`, 'ルート Z ／ 3D と 並べて 見る', () => void showBillboard(it.id, found.find((m) => m.id === it.id)));
   }
   const rest = models.filter((m) => !(ledger as { items: { id: string }[] }).items.some((it) => m.id === it.id || m.id.startsWith(`${it.id}_`)));
   if (rest.length) { heading('台帳に ない モデル'); for (const m of rest) entry(m.id, m.path, () => void showModel(m)); }
@@ -133,6 +173,7 @@ async function main(): Promise<void> {
     const cp = Math.cos(pitch);
     camera.position.set(Math.sin(yaw) * cp * dist, height * 0.55 + Math.sin(pitch) * dist, Math.cos(yaw) * cp * dist);
     camera.lookAt(0, height * 0.5, 0);
+    onFrame?.();
     renderer.render(scene, camera);
   };
   requestAnimationFrame(loop);

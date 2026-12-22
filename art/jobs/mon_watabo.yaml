@@ -2,7 +2,7 @@
 # 項目の意味は art/jobs/README.md、規格は docs/ART_PIPELINE.md §5。
 id: watabo
 kind: monster
-status: delivered
+status: checked
 name: ワタボウシ
 types: [grass]
 source_art: art/ref/watabo_line.webp   # 前作の元画像（系統で 1 枚）。前作では art/monsters/raw/mon_watabo_watagumo_watahime.webp
@@ -52,6 +52,12 @@ notes: |
     ・横の図では葉が 1 枚しか見えないが、葉は左右に 1 枚ずつ（正面の図が正しい）。
     ・ルート Z（also_route）の透過画像 3 枚は、三面図を切り出して背景を透明にすればよい（新しく生成しなくてよい）。
   - 2026-12-22 Antigravity: art/src/watabo/build_watabo.py（Blender 4.0.2・乱数シード固定）で public/models/monster/watabo.glb とルート Z 透過画像 3 枚（public/textures/billboard/watabo_{front,side,back}.png、592×512・同一縮尺・足もと下端揃え）を生成・納品しました。1,794 三角形（上限 3,000 の約 6 割）、48KB、高さ 0.400m、頂点カラー COLOR_0（sRGB 直接記載）・単一材質共用・部位 6 種（body / leg_L / leg_R / tuft_L / tuft_R / tuft、付け根原点）・目印 4 種すべて npm run art:check 合格（注意 0・不合格 0）。比較画像 art/concept/watabo/watabo_compare.png およびルート Z 3 枚を目視確認済みです（初版から葉の大きさ・横向き角度・ポリゴン数を調整して再生成）。
+  - 2026-12-22 Claude: 検品に合格（注意 0・不合格 0。ルート Z の 3 枚もそろっている）。status を checked にした。色は色見本どおり、正面は +Z、部位 6 つと目印 4 つがそろっている。顔（目・ほほ・口）は三面図どおりで、かわいい。
+    ゲームに種族として足し、たき火の南東に野生で 3 体出した。一覧ページに「watabo（2D の絵）」を足し、ルート Z の絵と 3D を並べて回して見られるようにした。
+    直してほしい所（`art/jobs/QUEUE.md` の「直しの注文」に入れた。status は checked のまま、形だけ直して同じ場所に納める）:
+    ・**わたげのふわふわが無く、つるっとした球になっている**。2D の絵と並べると、ここがいちばんちがう。体のまわりに、低い三角のとげ（わたげの房）を 20〜30 個ならべて、輪郭をぎざぎざにする。
+    ・葉が三面図より小さい。三面図では、葉 1 枚が体の半分ほどの大きさ。1.5 倍ほどに。
+    ・スクリプトを走らせなおすと、body の面の並び（index）が元と変わる（見た目は同じ）。
 accept:
   - 正面・横・後ろのどこから見ても設定画と同じに見える
   - 葉と芽が別の部位になっていて、付け根で回せる

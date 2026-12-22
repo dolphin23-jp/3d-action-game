@@ -32,6 +32,17 @@ export async function loadManifest(): Promise<ModelEntry[]> {
   }
 }
 
+/** ルート Z（2D の 絵を 立てる）の 絵が そろっている id */
+export async function loadBillboardIds(): Promise<string[]> {
+  try {
+    const r = await fetch(`${BASE}models/manifest.json`, { cache: 'no-cache' });
+    if (!r.ok) return [];
+    return ((await r.json()) as { billboards?: string[] }).billboards ?? [];
+  } catch {
+    return [];
+  }
+}
+
 function outlineMaterial(thickness: number): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     side: THREE.BackSide,

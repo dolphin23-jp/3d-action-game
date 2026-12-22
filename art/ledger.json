@@ -21,7 +21,7 @@
     {
       "id": "watabo",
       "kind": "monster",
-      "status": "delivered",
+      "status": "checked",
       "route": "X",
       "also_route": "Z",
       "cost": [],
@@ -30,7 +30,7 @@
     {
       "id": "hiitachi",
       "kind": "monster",
-      "status": "delivered",
+      "status": "checked",
       "route": "X",
       "cost": [],
       "retries": 1
