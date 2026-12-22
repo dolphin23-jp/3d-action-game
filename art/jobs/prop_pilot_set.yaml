@@ -1,0 +1,62 @@
+# 発注書: 小物のパイロット一式（P0-3。ルート X = Blender の上でコードから造形する）
+# 項目の意味は art/jobs/README.md、規格は docs/ART_PIPELINE.md §5。
+id: prop_pilot_set
+kind: prop_set
+status: ordered
+name: 小物のパイロット一式
+motif: >-
+  草原のフィールドに置く小物。丸みのある素朴な形で、面の数は少なく、色ははっきり。
+  モンスターと同じトゥーン調（陰影と輪郭はゲーム側）になじむこと。
+style: cute
+route: X
+tri_max: 1500                   # 小物 1 点の三角形の上限（§5.2）。下の items で個別に決めたものは、そちらを使う
+items:                          # 1 点ずつ public/models/prop/<id>.glb に納める
+  - id: prop_tree_round
+    name: 丸い木
+    height_m: 4.0
+    tri_max: 800
+    about: 太い幹に、丸い葉のかたまりが 2〜3 個。葉は深い緑と明るい緑の 2 色
+  - id: prop_tree_pine
+    name: とがった木
+    height_m: 5.5
+    tri_max: 800
+    about: まっすぐな幹に、円すいの葉が 3 段。葉は青みのある濃い緑
+  - id: prop_rock_small
+    name: 小さな岩
+    height_m: 0.6
+    tri_max: 300
+    about: 角を落とした、ひざ下くらいの岩。灰色に、上の面だけ少し明るい色
+  - id: prop_rock_large
+    name: 大きな岩
+    height_m: 1.8
+    tri_max: 500
+    about: 2〜3 個の岩が重なった、身を隠せる大きさの岩。片側に苔の緑
+  - id: prop_grass_tuft
+    name: 草むら
+    height_m: 0.5
+    tri_max: 64
+    about: とがった葉が 5〜7 枚、根もとから外へ開く。たくさん並べるので、面をとくに少なく
+  - id: prop_signboard
+    name: 看板
+    height_m: 1.2
+    tri_max: 300
+    about: 木の杭に横長の板を打ちつけた立て札。板の表が正面（+Z）。文字は入れない（ゲーム側で出す）
+  - id: prop_campfire
+    name: たき火
+    height_m: 0.4
+    tri_max: 600
+    sockets: [fx]               # 炎と煙を出す所（薪のまん中の少し上）に、空のノード fx を置く
+    about: 石を輪に並べ、まん中に薪を 4〜5 本組む。炎は作らない（ゲーム側のエフェクト）
+notes: |
+  - 作り方: Blender を画面なしで動かすスクリプト（blender --background --python ...）で形を作り、.glb に書き出す。
+    スクリプトは art/src/prop_pilot_set/ に置き、もう一度走らせれば同じ物ができるようにする（乱数は種を固定）。
+  - 色: テクスチャは使わず、頂点の色（COLOR_0）で塗る。材質は 1 点につき 1 個。陰影は付けない。
+    （ゲーム側で頂点の色が使えないと分かったら、Claude が発注書を書きかえて、色見本のテクスチャ 1 枚に切りかえる）
+  - 原点は地面に接する所の中心。回転・拡大縮小は適用ずみ。法線は、岩と草は面ごと（かくかく）、木の葉と幹はなめらかに。
+  - 1 点は 1 つのメッシュにまとめる（部位に分けない）。ノードの名前は id と同じにする。
+  - 木・岩・草むらは、同じ物をたくさん並べて描く。面の数は上限より少ないほどよい。
+  - 設定画の段階（concept）は省いてよい。納めたら status を delivered にする。
+accept:
+  - 7 点とも検品コマンド（npm run art:check）に合格する
+  - 主人公（高さ 1.5m ほど）と並べて、大きさが不自然でない
+  - モンスターと同じ画面に置いて、絵柄が浮かない
