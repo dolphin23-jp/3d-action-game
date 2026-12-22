@@ -140,18 +140,22 @@
     {
       "id": "bakedanu",
       "kind": "monster",
-      "status": "ordered",
+      "status": "delivered",
       "route": "X",
-      "cost": [],
-      "retries": 0
+      "cost": [
+        { "date": "2026-12-22", "service": "antigravity_image_gen", "what": "bakedanu 三面図生成", "amount": 1, "unit": "回" }
+      ],
+      "retries": 1
     },
     {
       "id": "namihashi",
       "kind": "monster",
-      "status": "ordered",
+      "status": "delivered",
       "route": "X",
-      "cost": [],
-      "retries": 0
+      "cost": [
+        { "date": "2026-12-22", "service": "antigravity_image_gen", "what": "namihashi 三面図生成", "amount": 1, "unit": "回" }
+      ],
+      "retries": 1
     },
     {
       "id": "tsumujidori",

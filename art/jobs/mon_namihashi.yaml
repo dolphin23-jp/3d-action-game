@@ -2,7 +2,7 @@
 # 項目の意味は art/jobs/README.md、規格は docs/ART_PIPELINE.md §5。進める順番と止まらないための決まりは art/jobs/QUEUE.md。
 id: namihashi
 kind: monster
-status: ordered
+status: delivered
 name: ナミハシ
 types: [water]
 source_art: art/ref/pachahashi_namihashi_narukamo.webp   # 前作の元画像（系統で 1 枚）。前作では art/monsters/raw/mon_pachahashi_namihashi_narukamo.webp
@@ -22,6 +22,7 @@ notes: |
   - 作り方は art/jobs/QUEUE.md の「モンスターの作り方」のとおり（三面図 → 止まらずに Blender でコードから造形 → 検品 → 比較画像）。
   - 部位: body は胴。head は頭（くちばしもふくむ。首の付け根が原点）。arm_L・arm_R は水かきのある前足、leg_L・leg_R は後ろ足。tail_01 は平たいしっぽ（付け根が原点。左右に振る）。波もようは色で分ける。最初の 3 匹の系統なので、ていねいに。
   - 目印: mouth は口の先（弾の出る所。+Z 側）。overhead は頭のいちばん上より少し上。hit_center は胴のまん中。ground は原点（足もと）。
+  - 2026-12-22 Antigravity: 三面図（art/concept/namihashi/namihashi_turnaround.png）を生成後、art/src/namihashi/build_namihashi.py（Blender 4.0.2・art_common 共用）で public/models/monster/namihashi.glb を造形・納品しました（初版から背中の波模様を背面に滑らかに沿わせる 1 回調整を実施）。3,064 三角形（上限 5,000）、77KB、高さ 1.250m、部位 7 種・目印 4 種、npm run art:check 合格（注意 0・不合格 0）。5 視点比較画像 art/concept/namihashi/namihashi_compare.png で後ろ・ななめ後ろの上から波模様の背中と平たい尾がくっきり見分けられることを確認済みです。
 accept:
   - 正面・横・後ろのどこから見ても、元画像と同じ生き物に見える
   - parts の部位がすべて別のオブジェクトで、付け根で回せる
