@@ -8,6 +8,7 @@ import { SIZE_HEIGHT, type SpeciesDef } from '../sim/defs';
 import type { Actor } from '../sim/state';
 import { TYPE_COLORS } from '../sim/types';
 import { mergeColored } from './terrain';
+import { cloneModel } from './models';
 
 let gradient: THREE.DataTexture | null = null;
 /** トゥーンの 陰影（3 段階） */
@@ -192,7 +193,7 @@ export class ModelView {
       const k = H / Math.max(0.01, d.height - d.hover);
       const v = new ModelView(null, H + d.hover * k, 0);
       v.floats = d.hover > 0;
-      const obj = d.root.clone(true);
+      const obj = cloneModel(d.root);
       obj.scale.multiplyScalar(k);
       obj.traverse((o) => {
         const m = o as THREE.Mesh;
@@ -346,7 +347,7 @@ export class ModelView {
     const d = delivered.get(id);
     if (!d) return new ModelView(humanGeometry(coat, hat), height);
     const v = new ModelView(null, d.height, 0);
-    const obj = d.root.clone(true);
+    const obj = cloneModel(d.root);
     obj.traverse((o) => {
       const m = o as THREE.Mesh;
       if (m.isMesh && !m.userData.outline) v.mats.push(m.material as THREE.MeshToonMaterial);
