@@ -23,6 +23,7 @@ notes: |
   - 部位: body は頭と胴がひとつながりの玉（おむすびもふくむ）。tuft_L・tuft_R は左右の耳（付け根が原点。ゆらす）。arm_L・arm_R は短い腕、leg_L・leg_R は小さな足、tail_01 は巻いたしっぽ（付け根が原点）。
   - 目印: mouth は口の先（弾の出る所。+Z 側）。overhead は頭のいちばん上より少し上。hit_center は胴のまん中。ground は原点（足もと）。
   - 2026-12-22 Antigravity: 三面図（art/concept/kororin/kororin_turnaround.png）を生成し、art/src/kororin/build_kororin.py で 3D 化（2,748 三角形 / 上限 3,000、71KB、高さ 0.800m）。大きな丸耳 2 つ・眠そうな目・毛房とげ・胸前おむすび・ふっくら巻いた立体尻尾を造形し、5 視点比較画像（kororin_compare.png）と検品（注意 0・不合格 0）を確認済み。
+  - 2026-12-22 Antigravity（PR #12 高精細化）: 手元 3D 生成（tools/gen3d + art/src/gen3d/finish_highdef.py + art/src/gen3d/rigs/kororin.json）で public/models/monster/kororin.glb を高精細版へ差し替え（7,158 tris・1024×1024 投影ベースカラーテクスチャ 1 枚・高さ 0.800m・8 骨スキニング＋4 目印完備、左脇の重複尻尾コブを bisect_clips で切除）。5 方向比較画像（art/concept/kororin/kororin_compare.png）で確認済み。サイズクラス S の三角形/テクスチャ上限引き上げを Claude へ依頼。
 accept:
   - 正面・横・後ろのどこから見ても、元画像と同じ生き物に見える
   - parts の部位がすべて別のオブジェクトで、付け根で回せる

@@ -1,0 +1,19 @@
+{
+  "comment": "ポカピー（pokapii）リグ。座標はゲーム座標（+X 左, +Y 上, +Z 正面、単位 m、全高 0.800m）。tuft は頭の白タオル（head の子）。",
+  "hover": 0.0,
+  "bones": [
+    { "name": "body",   "head": [0.00, 0.30, -0.34], "tail": [0.00, 0.36, 0.14] },
+    { "name": "head",   "head": [0.00, 0.44, 0.14],  "tail": [0.00, 0.56, 0.42],  "parent": "body" },
+    { "name": "tuft",   "head": [0.00, 0.72, 0.16],  "tail": [0.00, 0.79, 0.16],  "parent": "head" },
+    { "name": "leg_FL", "head": [0.14, 0.16, 0.16],  "tail": [0.14, 0.02, 0.16],  "parent": "body" },
+    { "name": "leg_FR", "head": [-0.14, 0.16, 0.16], "tail": [-0.14, 0.02, 0.16], "parent": "body" },
+    { "name": "leg_BL", "head": [0.15, 0.16, -0.28], "tail": [0.15, 0.02, -0.28], "parent": "body" },
+    { "name": "leg_BR", "head": [-0.15, 0.16, -0.28],"tail": [-0.15, 0.02, -0.28],"parent": "body" }
+  ],
+  "sockets": {
+    "mouth": [0.00, 0.42, 0.48],
+    "overhead": [0.00, 0.90, 0.14],
+    "hit_center": [0.00, 0.35, 0.00],
+    "ground": [0, 0, 0]
+  }
+}
