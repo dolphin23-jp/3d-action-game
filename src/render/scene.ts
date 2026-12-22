@@ -7,7 +7,7 @@ import type { Actor, SimEvent } from '../sim/state';
 import { TYPE_COLORS, type TypeId } from '../sim/types';
 import type { World } from '../sim/world';
 import type { Zone } from '../world/zone';
-import { ModelView, humanGeometry } from './actors';
+import { ModelView } from './actors';
 import { buildTerrain, mergeColored, type PropGeos, type TerrainView } from './terrain';
 
 const DECAL_N = 9;
@@ -139,10 +139,10 @@ export class SceneView {
     this.scene.add(fire);
 
     // 人
-    this.trainerView = new ModelView(humanGeometry(0xd8484a, 0xf2f2f2), 1.8);
+    this.trainerView = ModelView.forHuman('chr_player', 0xd8484a, 0xf2f2f2, 1.8);
     this.scene.add(this.trainerView.group);
     for (const n of world.npcs) {
-      const v = new ModelView(humanGeometry(0x3a78d8, 0x2a3a58), 1.8);
+      const v = ModelView.forHuman('chr_trainer_boy', 0x3a78d8, 0x2a3a58, 1.8);
       v.place(n.x, zone.heightAt(n.x, n.z), n.z, 0, 1, 1);
       this.scene.add(v.group);
       this.npcViews.push(v);
@@ -258,6 +258,19 @@ export class SceneView {
   }
 
   /** その 種族の 表示を 作りなおす（納品された モデルに 差しかえる とき） */
+  /** 納品された 人物の モデルで、主人公と トレーナーを つくり直す（登録の あとに 呼ぶ） */
+  refreshHumans(): void {
+    this.scene.remove(this.trainerView.group);
+    this.trainerView = ModelView.forHuman('chr_player', 0xd8484a, 0xf2f2f2, 1.8);
+    this.scene.add(this.trainerView.group);
+    this.npcViews = this.npcViews.map((old) => {
+      this.scene.remove(old.group);
+      const v = ModelView.forHuman('chr_trainer_boy', 0x3a78d8, 0x2a3a58, 1.8);
+      this.scene.add(v.group);
+      return v;
+    });
+  }
+
   /** 納品された 小物で、仮の 木・岩・草・たき火を 置きかえ、看板を 立てる（P0-3） */
   setProps(geos: PropGeos): void {
     this.terrain.setProps(geos);

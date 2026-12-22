@@ -1,0 +1,28 @@
+# 発注書: ナミハシ（まとめ発注 2。むずかしさ: ふつう）
+# 項目の意味は art/jobs/README.md、規格は docs/ART_PIPELINE.md §5。進める順番と止まらないための決まりは art/jobs/QUEUE.md。
+id: namihashi
+kind: monster
+status: ordered
+name: ナミハシ
+types: [water]
+source_art: art/ref/pachahashi_namihashi_narukamo.webp   # 前作の元画像（系統で 1 枚）。前作では art/monsters/raw/mon_pachahashi_namihashi_narukamo.webp
+source_crop: 3 体のうち中央の列（青いカモノハシ）。上が正面（ななめ右向き）、下が背面
+motif: >-
+  後ろ足で立つ、すらりとしたカモノハシ。深い青の体、背中と しっぽに、濃い青の波もよう。胸からおなかは明るい水色。広くて平たい黄色のくちばし。水かきのある黄色い手足。幅の広い、平たいしっぽ。きりっとして、いたずらっぽい目。
+style: cool
+palette: ["#0f6cb5", "#074191", "#aec18f", "#598399", "#3b3e7c"]   # 元画像から機械で拾った主な色（めやす。三面図に合わせて直してよい）
+size_class: M
+height_m: 1.25                   # ゲームで表示する高さと同じ（体のいちばん下からいちばん上まで）
+archetype: biped
+attack_style: ranged
+parts: [body, head, arm_L, arm_R, leg_L, leg_R, tail_01]
+sockets: [mouth, overhead, hit_center, ground]
+route: X
+notes: |
+  - 作り方は art/jobs/QUEUE.md の「モンスターの作り方」のとおり（三面図 → 止まらずに Blender でコードから造形 → 検品 → 比較画像）。
+  - 部位: body は胴。head は頭（くちばしもふくむ。首の付け根が原点）。arm_L・arm_R は水かきのある前足、leg_L・leg_R は後ろ足。tail_01 は平たいしっぽ（付け根が原点。左右に振る）。波もようは色で分ける。最初の 3 匹の系統なので、ていねいに。
+  - 目印: mouth は口の先（弾の出る所。+Z 側）。overhead は頭のいちばん上より少し上。hit_center は胴のまん中。ground は原点（足もと）。
+accept:
+  - 正面・横・後ろのどこから見ても、元画像と同じ生き物に見える
+  - parts の部位がすべて別のオブジェクトで、付け根で回せる
+  - 検品コマンド（npm run art:check）に合格する

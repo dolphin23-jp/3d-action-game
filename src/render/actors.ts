@@ -116,9 +116,49 @@ const geoCache = new Map<string, { geo: THREE.BufferGeometry; height: number; ho
 /** 納品された モデル（あれば 仮モデルの かわりに 使う）。種族の id → もとに なる 1 体 */
 const delivered = new Map<string, { root: THREE.Object3D; height: number }>();
 
+/** 納品された モデルの 部位（発注書の parts の 名前）。付け根で 回して 動きを 付ける */
+interface Part { node: THREE.Object3D; bx: number; by: number; bz: number; py: number; pz: number; k: number }
+interface Parts {
+  head: Part[]; jaw: Part[]; armL: Part[]; armR: Part[];
+  /** 交互に 出す 2 組（二足の 左と 右、四足の 対角どうし） */
+  legA: Part[]; legB: Part[];
+  wingL: Part[]; wingR: Part[]; tail: Part[]; tuft: Part[];
+  any: boolean;
+}
+
+function findParts(root: THREE.Object3D): Parts {
+  const P: Parts = { head: [], jaw: [], armL: [], armR: [], legA: [], legB: [], wingL: [], wingR: [], tail: [], tuft: [], any: false };
+  let k = 0;
+  root.traverse((o) => {
+    const n = o.name;
+    if (!n || o.userData.outline) return;
+    let to: Part[] | null = null;
+    if (n === 'head') to = P.head;
+    else if (n === 'jaw') to = P.jaw;
+    else if (n === 'arm_L') to = P.armL;
+    else if (n === 'arm_R') to = P.armR;
+    else if (n === 'leg_L' || n === 'leg_FL' || n === 'leg_BR') to = P.legA;
+    else if (n === 'leg_R' || n === 'leg_FR' || n === 'leg_BL') to = P.legB;
+    else if (n === 'wing_L') to = P.wingL;
+    else if (n === 'wing_R') to = P.wingR;
+    else if (/^tail_\d+$/.test(n)) to = P.tail;
+    else if (/^tuft(_[LR]|_\d+)?$/.test(n)) to = P.tuft;
+    if (!to) return;
+    to.push({ node: o, bx: o.rotation.x, by: o.rotation.y, bz: o.rotation.z, py: o.position.y, pz: o.position.z, k: k++ });
+    P.any = true;
+  });
+  return P;
+}
+
+const rot = (ps: Part[], x: number, y = 0, z = 0): void => { for (const p of ps) p.node.rotation.set(p.bx + x, p.by + y, p.bz + z); };
+
 export class ModelView {
   group = new THREE.Group();
   body = new THREE.Group();
+  /** 納品された モデルの 部位（仮モデルには ない） */
+  private parts: Parts | null = null;
+  /** 腕が 体から 離れて 浮いている（浮遊の 手）。回さずに、上下と 前後に 動かす */
+  private looseArms = false;
   mats: THREE.MeshToonMaterial[] = [];
   height: number;
   hover: number;
@@ -157,6 +197,11 @@ export class ModelView {
         v.mats.push(mat);
       });
       v.body.add(obj);
+      const parts = findParts(obj);
+      if (parts.any) {
+        v.parts = parts;
+        v.looseArms = sp.shape === 'floater' && parts.legA.length === 0;
+      }
       return v;
     }
     let g = geoCache.get(sp.id);
@@ -221,11 +266,89 @@ export class ModelView {
     if (a.state === 'break') { er = 0.35 + f; eg = 0.3 + f; eb = 0.05; }
     else if (a.invul > 0 && a.state !== 'dodge') { er = 0.2; eg = 0.45; eb = 0.6; }
     for (const m of this.mats) m.emissive.setRGB(er, eg, eb);
+    if (this.parts) this.animateParts(a, time);
+  }
+
+  /** 部位を 付け根で 回す（歩く・攻める・ひるむ・ゆれる）。体ぜんたいの のびちぢみに 重ねる */
+  private animateParts(a: Actor, time: number): void {
+    const P = this.parts!;
+    const mv = Math.min(1, a.moving);
+    const w = time * (9 + a.speed);
+    const step = mv > 0.05 ? Math.sin(w) * mv : 0;
+    let legSwing = 0.7 * step, armSwing = -0.55 * step;
+    let armL = armSwing, armR = -armSwing, armLift = 0, head = Math.sin(time * 1.7 + a.id) * 0.04, jaw = 0, reach = 0;
+    let wing = 0.12 + Math.sin(time * 3 + a.id) * 0.06, tailSwing = 0.16, tailLift = 0;
+    if (this.hover > 0 || mv > 0.05) wing = 0.35 + Math.sin(time * 16) * 0.5;
+    if (mv > 0.05) tailSwing = 0.3;
+    switch (a.state) {
+      case 'attack': {
+        const m = a.attack!.move;
+        const sk = m.shape.kind;
+        const melee = sk === 'arc' || sk === 'dash' || sk === 'ring';
+        if (a.t <= m.startup) {
+          const k = Math.min(1, a.t / Math.max(6, m.startup));
+          head = -0.3 * k; tailLift = 0.4 * k; reach = -0.4 * k;
+          if (melee) { armLift = -1.5 * k; } else { armLift = -1.2 * k; }
+          armL = armR = 0;
+        } else if (a.t <= m.startup + m.active) {
+          head = 0.45; jaw = 0.6; reach = 1;
+          armLift = melee ? 0.9 : -1.45; armL = armR = 0; tailLift = -0.3; wing = 0.9;
+        } else {
+          const k = 1 - Math.min(1, (a.t - m.startup - m.active) / Math.max(1, m.recovery));
+          head = 0.45 * k; jaw = 0.6 * k; reach = k; armLift = (melee ? 0.9 : -1.45) * k; armL = armR = 0;
+        }
+        legSwing = 0;
+        break;
+      }
+      case 'dodge': legSwing = 0.9; armL = armR = 0; armLift = 0.9; head = 0.3; wing = 1.0; break;
+      case 'stagger': head = -0.5; armLift = -0.6; armL = armR = 0; legSwing = 0; break;
+      case 'break': head = 0.5 + Math.sin(time * 9) * 0.06; armLift = 0.4; armL = armR = 0; legSwing = 0; tailSwing = 0.04; wing = 0.05; break;
+      case 'faint': head = 0.6; armLift = 0.5; armL = armR = 0; legSwing = 0; tailSwing = 0; wing = 0; break;
+      default: break;
+    }
+    rot(P.legA, legSwing); rot(P.legB, -legSwing);
+    if (this.looseArms) {
+      // 浮いた 手：ふわふわ 上下し、攻めの ときに 前へ 突き出す
+      for (const p of [...P.armL, ...P.armR]) {
+        p.node.position.y = p.py + Math.sin(time * 2.6 + p.k * 1.9) * 0.05 * this.height - armLift * 0.06 * this.height;
+        p.node.position.z = p.pz + reach * 0.22 * this.height;
+      }
+    } else {
+      rot(P.armL, armL + armLift); rot(P.armR, armR + armLift);
+    }
+    rot(P.head, head);
+    rot(P.jaw, jaw);
+    rot(P.wingL, 0, 0, -wing); rot(P.wingR, 0, 0, wing);
+    // しっぽは 付け根から 順に、少しずつ 遅れて 振れる
+    for (const p of P.tail) p.node.rotation.set(p.bx - tailLift * 0.5, p.by + Math.sin(time * 3.2 + a.id - p.k * 0.7) * tailSwing, p.bz);
+    for (const p of P.tuft) p.node.rotation.set(p.bx + Math.sin(time * 2.3 + p.k * 1.3) * 0.1 + step * 0.12, p.by, p.bz + Math.sin(time * 1.9 + p.k * 2.1) * 0.08);
   }
 
   /** 人（主人公・トレーナー）の 動き */
   animateHuman(moving: number, time: number): void {
     this.body.position.y = moving > 0.05 ? Math.abs(Math.sin(time * 11)) * 0.07 : Math.sin(time * 2) * 0.01;
     this.body.rotation.x = moving > 0.05 ? 0.12 : 0;
+    const P = this.parts;
+    if (!P) return;
+    const step = moving > 0.05 ? Math.sin(time * 11) * Math.min(1, moving) : 0;
+    rot(P.legA, 0.75 * step); rot(P.legB, -0.75 * step);
+    rot(P.armL, -0.6 * step); rot(P.armR, 0.6 * step);
+    rot(P.head, Math.sin(time * 1.5) * 0.03);
+  }
+
+  /** 人物（主人公・トレーナー）。納品された モデルが あれば それを、無ければ 仮の 形を 使う */
+  static forHuman(id: string, coat: number, hat: number, height: number): ModelView {
+    const d = delivered.get(id);
+    if (!d) return new ModelView(humanGeometry(coat, hat), height);
+    const v = new ModelView(null, d.height, 0);
+    const obj = d.root.clone(true);
+    obj.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (m.isMesh && !m.userData.outline) v.mats.push(m.material as THREE.MeshToonMaterial);
+    });
+    v.body.add(obj);
+    const parts = findParts(obj);
+    if (parts.any) v.parts = parts;
+    return v;
   }
 }

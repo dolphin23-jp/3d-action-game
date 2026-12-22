@@ -71,16 +71,20 @@ export class Game {
       }
     }));
     if (Object.keys(geos).length) this.scene.setProps(geos);
+    let humans = false;
     for (const m of all) {
-      if (m.kind !== 'monster' || !SPECIES[m.id]) continue;
+      const monster = m.kind === 'monster' && !!SPECIES[m.id];
+      if (!monster && m.kind !== 'character') continue;
       try {
         const mdl = await loadModel(m.path);
         ModelView.registerModel(m.id, mdl.root, mdl.height);
-        this.scene.dropViews(m.id);
+        if (monster) this.scene.dropViews(m.id);
+        else humans = true;
       } catch (e) {
         console.warn(`モデルを 読めなかった: ${m.path}`, e);
       }
     }
+    if (humans) this.scene.refreshHumans();
   }
 
   private makeWorld(): World {

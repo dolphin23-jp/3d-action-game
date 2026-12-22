@@ -2,6 +2,7 @@
 
 アートの素材は、**発注書 1 つ = 1 素材（または 1 セット）** で受け渡す。
 発注書を書くのは Claude、作るのは Antigravity、採否を決めるのはユーザー。
+**作る順番と、止まらずに続けるための決まりは `QUEUE.md`**。
 決まりの元は `docs/ART_PIPELINE.md`（規格は §5）。本書は、発注書の項目と状態を説明する。
 
 ## ファイル名
@@ -24,7 +25,7 @@
 | 状態 | 書きかえる人 | 意味 |
 |---|---|---|
 | `ordered` | Claude | 発注した。まだ何もない |
-| `concept` | Antigravity | 設定画と三面図を `art/concept/<id>/` に置いた。**ここで止まり、ユーザーが 1 度見る** |
+| `concept` | Antigravity | 設定画と三面図を `art/concept/<id>/` に置いた。止まらずに 3D 化へ進んでよい（`QUEUE.md`）。途中で push するときの状態として使う |
 | `delivered` | Antigravity | モデルとテクスチャを納めた。`npm run art:check` に合格している |
 | `checked` | Claude | CI の検品に合格し、ゲームの一覧ページに出した |
 | `accepted` | Claude（ユーザーの判断を写す） | 採用 |

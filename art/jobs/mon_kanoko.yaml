@@ -1,0 +1,28 @@
+# 発注書: カノコ（まとめ発注 2。むずかしさ: むずかしい）
+# 項目の意味は art/jobs/README.md、規格は docs/ART_PIPELINE.md §5。進める順番と止まらないための決まりは art/jobs/QUEUE.md。
+id: kanoko
+kind: monster
+status: ordered
+name: カノコ
+types: [grass]
+source_art: art/ref/kanoko_nishikimori.webp   # 前作の元画像（系統で 1 枚）。前作では art/monsters/raw/mon_kanoko_nishikimori.webp
+source_crop: 左の小さいほう（子ジカ）。上が正面（ななめ右向き）、下が背面。右の大きいほう（角の立派なシカ）は進化先なので使わない
+motif: >-
+  子ジカ。やわらかな茶色の毛、背中に葉の形のクリーム色の斑点。おなかと足の内がわはクリーム色。大きなやさしい目、大きな耳、ひたいに芽ぶいたばかりの小さな角。細く長い 4 本の脚、短いしっぽ（裏は白）。
+style: cute
+palette: ["#b46a3c", "#793c32", "#ae693e", "#edc391", "#bd815d"]   # 元画像から機械で拾った主な色（めやす。三面図に合わせて直してよい）
+size_class: M
+height_m: 1.25                   # ゲームで表示する高さと同じ（体のいちばん下からいちばん上まで）
+archetype: quadruped
+attack_style: melee
+parts: [body, head, leg_FL, leg_FR, leg_BL, leg_BR, tail_01]
+sockets: [mouth, overhead, hit_center, ground]
+route: X
+notes: |
+  - 作り方は art/jobs/QUEUE.md の「モンスターの作り方」のとおり（三面図 → 止まらずに Blender でコードから造形 → 検品 → 比較画像）。
+  - 部位: body は胴（首もふくむ）。head は頭（耳と角もふくむ。首の先が原点）。脚は 4 本とも付け根が原点。tail_01 は短いしっぽ。細い脚は、折れないよう少し太めに作る。ヒイタチ（四足）で分かったことを生かす。
+  - 目印: mouth は口の先（弾の出る所。+Z 側）。overhead は頭のいちばん上より少し上。hit_center は胴のまん中。ground は原点（足もと）。
+accept:
+  - 正面・横・後ろのどこから見ても、元画像と同じ生き物に見える
+  - parts の部位がすべて別のオブジェクトで、付け根で回せる
+  - 検品コマンド（npm run art:check）に合格する

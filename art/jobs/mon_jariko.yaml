@@ -1,0 +1,28 @@
+# 発注書: ジャリコ（まとめ発注 2。むずかしさ: やさしい）
+# 項目の意味は art/jobs/README.md、規格は docs/ART_PIPELINE.md §5。進める順番と止まらないための決まりは art/jobs/QUEUE.md。
+id: jariko
+kind: monster
+status: ordered
+name: ジャリコ
+types: [rock]
+source_art: art/ref/jariko_kiraseki_raiseki.webp   # 前作の元画像（系統で 1 枚）。前作では art/monsters/raw/mon_jariko_kiraseki_raiseki.webp
+source_crop: 3 体のうち左の列（灰色の小石）。上が正面、下が背面
+motif: >-
+  まるい灰色の小石の生き物。眠そうな細い目と小さな口。体のあちこちに、水色に光る小さな結晶のつぶ。左右に、ずんぐりした短い腕（石のこぶ）。足は体の下の小さなでっぱりだけ。
+style: cute
+palette: ["#5f747d", "#99adad", "#98abab", "#575670", "#7d8d90"]   # 元画像から機械で拾った主な色（めやす。三面図に合わせて直してよい）
+size_class: S
+height_m: 0.8                   # ゲームで表示する高さと同じ（体のいちばん下からいちばん上まで）
+archetype: blob
+attack_style: melee
+parts: [body, arm_L, arm_R]
+sockets: [mouth, overhead, hit_center, ground]
+route: X
+notes: |
+  - 作り方は art/jobs/QUEUE.md の「モンスターの作り方」のとおり（三面図 → 止まらずに Blender でコードから造形 → 検品 → 比較画像）。
+  - 部位: body は顔のある石の玉（足のでっぱりもふくむ）。arm_L・arm_R は左右のこぶ（体との付け根が原点）。結晶のつぶは、体から少し飛び出した小さな角ばった形で、色で分ける。
+  - 目印: mouth は口の先（弾の出る所。+Z 側）。overhead は頭のいちばん上より少し上。hit_center は胴のまん中。ground は原点（足もと）。
+accept:
+  - 正面・横・後ろのどこから見ても、元画像と同じ生き物に見える
+  - parts の部位がすべて別のオブジェクトで、付け根で回せる
+  - 検品コマンド（npm run art:check）に合格する
