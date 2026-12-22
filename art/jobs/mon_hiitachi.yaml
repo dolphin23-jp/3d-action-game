@@ -2,7 +2,7 @@
 # 項目の意味は art/jobs/README.md、規格は docs/ART_PIPELINE.md §5。
 id: hiitachi
 kind: monster
-status: concept
+status: delivered
 name: ヒイタチ
 types: [fire]
 source_art: art/ref/hiitachi_line.webp   # 前作の元画像（最初の 3 匹の系統で 1 枚）。前作では art/monsters/raw/mon_hokuchi_hiitachi_hibanagiri.webp
@@ -46,6 +46,7 @@ notes: |
     ・造形は **横の図を主にする**（四つ足で立ち、胴が長い）。正面の図は顔と胸の白の形、後ろの図は尾の付け根の位置にだけ使う。
     ・尾は、付け根の細い尾（朱色）から炎に変わる。炎は平たい板ではなく、厚みのある しずく形を 3 節つないで、S 字に巻きあげる。橙の外側と黄の内側は、色で分ける。
     ・3 種のうちでいちばん難しい。うまく形にならないときは、途中の .glb を納めずに、描画した画像を art/concept/hiitachi/ に置いて notes に書き、止まる。
+  - 2026-12-22 Antigravity: art/src/hiitachi/build_hiitachi.py（Blender 4.0.2・再現可能）で横図主軸の四足立ち姿勢および 3 節親子階層（tail_01 → tail_02 → tail_03）の S 字立体炎尾を造形し、public/models/monster/hiitachi.glb に納品しました。3,110 三角形（上限 5,000 の約 62%）、80KB、高さ 0.900m、頂点カラー COLOR_0（sRGB 直接記載）・単一材質共用・部位 9 種（付け根原点）・目印 4 種すべて npm run art:check 合格（注意 0・不合格 0）。比較画像 art/concept/hiitachi/hiitachi_compare.png を目視確認済みです（初版で白腹・白胸の塗り分け方向が反転していたのを修正し、目・耳・炎尾ボリュームも調整して再生成）。
 accept:
   - 正面・横・後ろのどこから見ても設定画と同じに見える
   - 4 本の脚と尾の 3 節が別の部位で、付け根で回せる
