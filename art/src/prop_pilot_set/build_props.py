@@ -533,6 +533,107 @@ def build_campfire():
     finalize_and_export(bm, "prop_campfire", target_height=0.4, sockets={"fx": (0.0, 0.0, 0.28)})
 
 
+# ───────────────────────── LOD 1. prop_tree_round_lod (4.0m, <=90 tris) ─────────────────────────
+def build_tree_round_lod():
+    reset_scene()
+    rng = random.Random(101)
+    bm = new_bmesh()
+
+    # 5 角形の幹（ふたなし 10 tris）
+    add_tapered_cylinder(
+        bm, 0.36, 0.17, 2.35, 5, Matrix.Translation((0.0, 0.0, 0.0)),
+        color="#8c5c38", smooth=True, cap_bottom=False, cap_top=False,
+    )
+
+    # 細分割なしの多面体 3 個（各 20 tris × 3 = 60 tris -> 合計 70 tris <= 90）
+    add_icosphere(bm, radius=1.08, subdivisions=1, center=(0.0, 0.05, 3.05),
+                  scale=(1.08, 1.02, 0.92), noise=0.05, rng=rng, color="#7ec252", smooth=True)
+    add_icosphere(bm, radius=0.88, subdivisions=1, center=(-0.78, -0.18, 2.42),
+                  scale=(1.05, 1.0, 0.88), noise=0.05, rng=rng, color="#4d8a3f", smooth=True)
+    add_icosphere(bm, radius=0.84, subdivisions=1, center=(0.74, 0.22, 2.38),
+                  scale=(1.04, 1.0, 0.86), noise=0.05, rng=rng, color="#4d8a3f", smooth=True)
+
+    finalize_and_export(bm, "prop_tree_round_lod", target_height=4.0)
+
+
+# ───────────────────────── LOD 2. prop_tree_pine_lod (5.5m, <=60 tris) ─────────────────────────
+def build_tree_pine_lod():
+    reset_scene()
+    rng = random.Random(202)
+    bm = new_bmesh()
+
+    # 5 角形の幹（ふたなし 10 tris）
+    add_tapered_cylinder(
+        bm, 0.30, 0.16, 2.0, 5, Matrix.Translation((0.0, 0.0, 0.0)),
+        color="#7a4f30", smooth=True, cap_bottom=False, cap_top=False,
+    )
+
+    # 6 角形の円すい 3 段（底のふたなし: 下 2 段 12×2 + 上段 6 = 30 tris -> 合計 40 tris <= 60）
+    tiers = [
+        (1.25, 1.55, 0.28, 1.85, "#2f755e"),
+        (2.45, 1.25, 0.22, 1.75, "#3a8c70"),
+        (3.60, 0.92, 0.00, 1.90, "#49a384"),
+    ]
+    segs = 6
+    for idx, (zb, rb, rt, h, col) in enumerate(tiers):
+        ret = bmesh.ops.create_cone(
+            bm, cap_ends=False, cap_tris=False, segments=segs,
+            radius1=rb, radius2=rt, depth=h,
+        )
+        verts = ret["verts"]
+        vset = set(verts)
+        faces = [f for f in bm.faces if all(v in vset for v in f.verts)]
+        rot_z = idx * (math.pi / segs)
+        for v in verts:
+            if v.co.z < 0.0:
+                ang = math.atan2(v.co.y, v.co.x)
+                r_jit = 1.0 + 0.05 * math.sin(ang * 3.0 + idx) + rng.uniform(-0.02, 0.02)
+                v.co.x *= r_jit
+                v.co.y *= r_jit
+            x, y = v.co.x, v.co.y
+            v.co.x = x * math.cos(rot_z) - y * math.sin(rot_z)
+            v.co.y = x * math.sin(rot_z) + y * math.cos(rot_z)
+            v.co.z += zb + h * 0.5
+        bmesh.ops.recalc_face_normals(bm, faces=faces)
+        for f in faces:
+            f.smooth = True
+        paint_faces(bm, faces, col)
+
+    finalize_and_export(bm, "prop_tree_pine_lod", target_height=5.5)
+
+
+# ───────────────────────── LOD 3. prop_rock_large_lod (1.8m, <=60 tris) ─────────────────────────
+def build_rock_large_lod():
+    reset_scene()
+    rng = random.Random(404)
+    bm = new_bmesh()
+
+    # 岩 2 個の重なり（細分割なし 各 20 tris × 2 = 40 tris <= 60）。幅・高さ・苔を近景とそろえる
+    rocks = [
+        (0.98, (-0.18, 0.04, 0.85), (1.20, 1.00, 1.04), 0.10),
+        (0.74, (0.68, -0.22, 0.52), (1.08, 1.12, 0.84), 0.10),
+    ]
+    for rad, ctr, scl, ns in rocks:
+        add_icosphere(
+            bm, radius=rad, subdivisions=1, center=ctr, scale=scl,
+            noise=ns, rng=rng, color="#737880", smooth=False,
+            top_color="#9ba0a7", top_thresh=0.52,
+        )
+
+    for v in bm.verts:
+        if v.co.z < 0.0:
+            v.co.z = 0.0
+
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    moss_faces = [
+        f for f in bm.faces
+        if f.calc_center_median().x > 0.12 and f.normal.z > 0.22 and f.calc_center_median().z > 0.30
+    ]
+    paint_faces(bm, moss_faces, "#759c36")
+
+    finalize_and_export(bm, "prop_rock_large_lod", target_height=1.8)
+
+
 if __name__ == "__main__":
     build_tree_round()
     build_tree_pine()
@@ -541,4 +642,7 @@ if __name__ == "__main__":
     build_grass_tuft()
     build_signboard()
     build_campfire()
-    print("All 7 pilot props built successfully.")
+    build_tree_round_lod()
+    build_tree_pine_lod()
+    build_rock_large_lod()
+    print("All 7 pilot props and 3 LOD props built successfully.")
