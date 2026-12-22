@@ -11,7 +11,7 @@
 | 担当 | 受け持つもの |
 |---|---|
 | **Claude**（クラウド） | 種族と素材の設計書（発注書）、検品ツール、一覧ページ、ゲームへの組みこみ、材質（トゥーン・輪郭線）、コードで付ける動き |
-| **Antigravity**（お手元の PC） | 設定画、三面図、テクスチャ、UI、顔絵、エフェクト、Blender での造形・整形・部位分け・リグ、本物の GPU での見た目の確認 |
+| **Antigravity**（クラウドの GPU 付きマシン。Blender あり。Google AI Ultra） | 設定画、三面図、テクスチャ、UI、顔絵、エフェクト、Blender での造形・整形・部位分け・リグ、本物の GPU での見た目の確認 |
 | **ユーザー** | Antigravity への依頼の起動、iPad・iPhone での採否の判断 |
 
 - Claude の環境はソフトウェア描画なので、色味と質感の最終確認には向かない。見た目の判断は Antigravity の確認とユーザーの実機で行う。
@@ -57,13 +57,13 @@ tools/art/                検品、撮影、変換
 id: watabo
 kind: monster
 name: ワタボウシ
-types: [くさ]
-source_art: Samplegame/art/monsters/raw/mon_....webp   # 前作の元画像（あれば）
+types: [grass]                  # 英語の id（src/sim/types.ts と同じ）
+source_art: art/ref/watabo_line.webp   # 元画像（前作の絵を art/ref/ に写した物。あれば）
 motif: 綿毛をかぶった小さな精。丸いシルエット、大きな目
 style: cute                     # cute | cool
 palette: ["#f4f1e6", "#7fb069", "#3d5a3a"]   # 主な 3〜5 色
-size_class: S                   # XS / S / M / L / XL / XXL（§5.2）
-height_m: 0.5                   # ゲーム内の高さ
+size_class: XS                  # XS / S / M / L / XL / XXL（§5.2）
+height_m: 0.4                   # 図鑑の高さ（モデルのいちばん下からいちばん上まで）。ゲーム内の表示はサイズクラスに合わせて拡大する
 archetype: biped                # biped / quadruped / bird / serpent / floater / blob（§5.4）
 attack_style: melee             # melee | ranged（通常攻撃の形）
 parts: [body, head, arm_L, arm_R, tuft]      # 分けてほしい部位（§5.5）
@@ -140,7 +140,11 @@ accept:
 - Y の「外部の 3D 生成」は未決（Higgsfield の残高は 33.94 クレジット。Blender MCP には外部の 3D 生成と連携するものがある。料金は未確認）。
 - 自動リグは人型の骨が前提で、二足でない体型はうまくいかないことがある（Higgsfield の説明に明記）。そのため、**骨がなくても動かせる部位分け** を最低限の納品の形にし、骨は「入れば使う」あつかいにする。
 
-## 7. 検品（`npm run art:check`。P0-3 で作る）
+## 7. 検品（`npm run art:check`）
+
+> 道具は P0-3 で作った：`tools/art/check.mjs`（検品）、`gallery.html`（一覧ページ）。検品は CI でも走る。
+> 検品は、形式・データの長さのつじつま・ファイルの大きさ・三角形の数・面の向き（裏返り）・テクスチャ・原点・高さ・向き・変換の適用・名前・部位・目印を見る。
+> 納品された `public/models/monster/<種族の id>.glb` は、ゲームの中でも仮モデルと自動で差しかわる。
 
 機械で調べること：
 - 形式（.glb）、ファイルの大きさ、三角形の数、テクスチャの枚数と大きさ（§5.2）。
@@ -163,7 +167,7 @@ accept:
 6. かかった費用と手間を台帳から読み、60〜100 種の見通しを本書と `DESIGN.md` §13 に書く。
 
 ## 9. 未決事項
-- Antigravity を動かす PC（Mac か Windows か、GPU、Blender）と利用のプラン。
+- ~~Antigravity を動かす PC~~ → 決定：クラウドの GPU 付きマシン、Blender あり、Google AI Ultra。残りは、マシンの種類と料金、Blender をつなぐ方法（Blender MCP か、`blender --background --python`）。
 - Antigravity のルールを置くフォルダ名（`.agent` か `.agents` か。お使いの版で確かめる）。
 - ルート Y の 3D 生成に使うサービスと費用。
 - 大きな元データ（`.blend`、高解像度の画像）をリポジトリに入れるか、別に置くか。
