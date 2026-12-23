@@ -1,0 +1,24 @@
+{
+  "height": 3.20,
+  "tris": 7900,
+  "tex_size": 1024,
+  "keep_min_frac": 0.02,
+  "bones": [
+    { "name": "body",        "head": [0.000, 1.150, -1.050], "tail": [0.000, 1.350, 0.850] },
+    { "name": "head",        "parent": "body",    "head": [0.000, 1.250, 0.880],  "tail": [0.000, 1.100, 1.920] },
+    { "name": "volcano",     "parent": "body",    "head": [0.000, 1.800, -0.050], "tail": [0.000, 2.430, -0.050] },
+    { "name": "flame_back",  "parent": "volcano", "head": [0.000, 2.470, -0.050], "tail": [0.000, 3.190, -0.150] },
+    { "name": "tail_01",     "parent": "body",    "head": [0.000, 1.150, -1.240], "tail": [0.000, 0.960, -1.720] },
+    { "name": "flame_tail",  "parent": "tail_01", "head": [0.000, 0.960, -1.740], "tail": [0.000, 1.150, -1.970] },
+    { "name": "leg_front_L", "parent": "body",    "head": [0.520, 1.050, 0.560],  "tail": [0.500, 0.060, 0.560] },
+    { "name": "leg_front_R", "parent": "body",    "head": [-0.520, 1.050, 0.560], "tail": [-0.500, 0.060, 0.560] },
+    { "name": "leg_back_L",  "parent": "body",    "head": [0.500, 0.980, -0.960], "tail": [0.480, 0.060, -0.960] },
+    { "name": "leg_back_R",  "parent": "body",    "head": [-0.500, 0.980, -0.960],"tail": [-0.480, 0.060, -0.960] }
+  ],
+  "sockets": {
+    "mouth": [0.000, 0.880, 1.720],
+    "overhead": [0.000, 3.400, 0.000],
+    "hit_center": [0.000, 1.250, 0.000],
+    "ground": [0.000, 0.000, 0.000]
+  }
+}

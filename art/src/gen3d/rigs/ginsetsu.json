@@ -1,0 +1,24 @@
+{
+  "height": 2.00,
+  "tris": 7900,
+  "tex_size": 1024,
+  "keep_min_frac": 0.02,
+  "bones": [
+    { "name": "body",        "head": [0.000, 0.850, -0.480], "tail": [0.000, 0.960, 0.360] },
+    { "name": "neck",        "parent": "body", "head": [0.000, 0.960, 0.360],  "tail": [0.000, 1.380, 0.430] },
+    { "name": "head",        "parent": "neck", "head": [0.000, 1.380, 0.430],  "tail": [0.000, 1.320, 0.700] },
+    { "name": "antler_L",    "parent": "head", "head": [0.060, 1.500, 0.400],  "tail": [0.350, 1.980, 0.160] },
+    { "name": "antler_R",    "parent": "head", "head": [-0.060, 1.500, 0.400], "tail": [-0.350, 1.980, 0.160] },
+    { "name": "leg_front_L", "parent": "body", "head": [0.120, 0.760, 0.270],  "tail": [0.115, 0.020, 0.290] },
+    { "name": "leg_front_R", "parent": "body", "head": [-0.120, 0.760, 0.270], "tail": [-0.115, 0.020, 0.290] },
+    { "name": "leg_back_L",  "parent": "body", "head": [0.125, 0.760, -0.440], "tail": [0.115, 0.020, -0.490] },
+    { "name": "leg_back_R",  "parent": "body", "head": [-0.125, 0.760, -0.440],"tail": [-0.115, 0.020, -0.490] },
+    { "name": "tail_01",     "parent": "body", "head": [0.000, 0.900, -0.520], "tail": [0.000, 0.850, -0.720] }
+  ],
+  "sockets": {
+    "mouth": [0.000, 1.240, 0.720],
+    "overhead": [0.000, 2.150, 0.250],
+    "hit_center": [0.000, 0.960, 0.000],
+    "ground": [0.000, 0.000, 0.000]
+  }
+}

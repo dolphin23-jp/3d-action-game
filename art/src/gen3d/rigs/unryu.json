@@ -1,0 +1,24 @@
+{
+  "height": 2.80,
+  "tris": 7900,
+  "tex_size": 1024,
+  "keep_min_frac": 0.02,
+  "bones": [
+    { "name": "body",        "head": [0.000, 0.900, -0.450], "tail": [0.000, 0.850, 0.720] },
+    { "name": "neck",        "parent": "body",    "head": [0.000, 0.880, 0.760],  "tail": [0.000, 1.980, 0.850] },
+    { "name": "head",        "parent": "neck",    "head": [0.000, 2.000, 0.880],  "tail": [0.000, 1.720, 1.500] },
+    { "name": "mane_fx",     "parent": "neck",    "head": [0.000, 1.960, 0.650],  "tail": [0.000, 1.480, 0.480] },
+    { "name": "tail_01",     "parent": "body",    "head": [0.000, 0.860, -0.520], "tail": [0.000, 0.800, -1.240] },
+    { "name": "tail_cloud",  "parent": "tail_01", "head": [0.000, 0.860, -1.240], "tail": [0.000, 2.080, -1.350] },
+    { "name": "leg_front_L", "parent": "body",    "head": [0.240, 0.720, 0.720],  "tail": [0.320, 0.040, 0.960] },
+    { "name": "leg_front_R", "parent": "body",    "head": [-0.240, 0.720, 0.720], "tail": [-0.320, 0.040, 0.960] },
+    { "name": "leg_back_L",  "parent": "body",    "head": [0.240, 0.740, -0.360], "tail": [0.320, 0.040, -0.140] },
+    { "name": "leg_back_R",  "parent": "body",    "head": [-0.240, 0.740, -0.360],"tail": [-0.320, 0.040, -0.140] }
+  ],
+  "sockets": {
+    "mouth": [0.000, 1.660, 1.530],
+    "overhead": [0.000, 3.000, 0.800],
+    "hit_center": [0.000, 1.050, 0.150],
+    "ground": [0.000, 0.000, 0.000]
+  }
+}
