@@ -34,4 +34,33 @@ GEN3D_WORK=~/gen3d tools/gen3d/make.sh hiitachi art/concept/hiitachi/hiitachi_tu
 | `gen_shape.py` | 3 枚から形を生成する（CPU で 5〜6 分） |
 | `finish.py` | Blender で仕上げる（面をへらす、色を写す、骨と重み、書き出し） |
 | `render.py` | 生成した形を 4 方向から描画する |
+| `rebake.py` | できあがった .glb の色だけを、三面図から写しなおす（下の節） |
 | `rigs/` | 種族ごとの骨の置き場所 |
+
+## 色を写しなおす（`rebake.py`）
+
+形・UV・骨はそのままに、テクスチャだけを作りなおす。Blender も生成モデルも要らない（numpy・Pillow・scipy）。1 体 10〜20 秒。
+
+```
+pip install numpy pillow scipy
+python3 tools/gen3d/rebake.py public/models/monster/hiitachi.glb     # 絵は art/concept/<id>/<id>_turnaround.png
+python3 tools/gen3d/rebake.py public/models/monster/*.glb public/models/character/*.glb
+python3 tools/gen3d/rebake.py --out /tmp/x --lines keep public/models/monster/naridaiko.glb
+REBAKE_DEBUG=/tmp/dbg python3 tools/gen3d/rebake.py --out /tmp/x public/models/monster/watabo.glb   # 絵と形の重なりを画像で出す
+```
+
+`finish.py` の写し方とのちがい：
+
+| こと | 前（finish.py） | いま（rebake.py） |
+|---|---|---|
+| かくれた面 | 手前の色が奥まで突きぬける | 図ごとに奥行きを調べ、見えている面だけに写す。見えない面は近くの色でうめる |
+| 図の重ね方 | 面の向きだけで 3 枚をまぜる（目やもようが二重になる） | 正面を優先し、まざる幅をせまくする。頭は、ななめの面まで正面の絵を使う |
+| ななめの面 | そのまま写す（色が引きのばされて、すじになる） | 図の正面から約 60 度より寝た面は写さず、近くの色でうめる |
+| 位置合わせ | 高さと脚の中心だけ | 絵と形のりんかくの重なりが最大になる大きさ・位置を、図ごとに探す |
+| 絵の細い線 | 暗い線を一律に消す | 線の少ない絵は顔だけに残す。線で形を見せる絵（よろい・羽など。線が 11.5% より多い）は、りんかく・段差の所だけ消す |
+| 絵の大きさ | 1 体 330 画素ほどのまま | 3 倍に大きくしてから写す |
+| うすい板 | 頂点の向きを使う（板の面に沿ってしまう） | 面の向きを使う |
+| 後から付けた部位 | — | テクスチャのすみの色見本を指す三角形は、元の色のまま残す |
+
+出力の「重なり」は、絵と形のりんかくの重なり（1 が完全）。0.7 を下回る図は、三面図と形が合っていない（しっぽの向きなど）。そこは絵の外の色になりやすい。
+
