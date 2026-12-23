@@ -8,6 +8,7 @@ import { TYPE_COLORS, type TypeId } from '../sim/types';
 import type { World } from '../sim/world';
 import type { Zone } from '../world/zone';
 import { ModelView } from './actors';
+import { Environment } from './env';
 import { buildTerrain, mergeColored, type PropGeos, type TerrainView } from './terrain';
 
 const DECAL_N = 9;
@@ -57,9 +58,14 @@ interface Spark { mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial; t: number; dur
 export interface ViewOptions {
   /** 解像度の 上限（端末の 画素比に かける） */
   quality: 'auto' | 'high' | 'mid' | 'low';
+  /** 草の 量（0 = なし、1 = ふつう、2 = 多い） */
   grass: number;
+  shadows: boolean;
   camAssist: boolean;
 }
+
+/** これより 遠い モンスターは、軽い 形で 描く（m） */
+const LOD_DIST = 22;
 
 export class SceneView {
   renderer: THREE.WebGLRenderer;
@@ -70,15 +76,23 @@ export class SceneView {
   dist = 7.5;
   /** 解像度の 倍率（自動で 上下する） */
   scale = 1;
-  opts: ViewOptions = { quality: 'auto', grass: 46, camAssist: true };
+  opts: ViewOptions = { quality: 'auto', grass: 1, shadows: true, camAssist: true };
   lost = false;
+  env: Environment;
 
-  private zone: Zone;
-  private terrain: TerrainView;
+  private zone!: Zone;
+  private terrain: TerrainView | null = null;
+  private geos: PropGeos = {};
   private focus = new THREE.Vector3();
   private views = new Map<number, ModelView>();
   private trainerView: ModelView;
-  private npcViews: ModelView[] = [];
+  private peopleViews: ModelView[] = [];
+  private zoneGroup = new THREE.Group();
+  private balls: THREE.Mesh[] = [];
+  private exitArrows: THREE.Mesh[] = [];
+  private hint: THREE.Mesh;
+  /** 話しかけられる 相手の 上に 出す しるしの 位置（なければ null） */
+  hintAt: { x: number; y: number; z: number } | null = null;
   private blobs: THREE.InstancedMesh;
   private decals: Decal[] = [];
   private flashes: Flash[] = [];
@@ -86,7 +100,7 @@ export class SceneView {
   private sparks: Spark[] = [];
   private flame: THREE.Mesh;
   private campfire: THREE.Mesh;
-  private sign: THREE.Mesh | null = null;
+  private campLight = new THREE.PointLight(0xffa040, 0, 16, 1.6);
   private marker: THREE.Mesh;
   private typeColor = new Map<TypeId, THREE.Color>();
   private time = 0;
@@ -102,26 +116,18 @@ export class SceneView {
   private msAvg = 16.7;
   private holdT = 0;
 
-  constructor(canvas: HTMLCanvasElement, zone: Zone, world: World) {
-    this.zone = zone;
+  constructor(canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.info.autoReset = true;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
     canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; });
     canvas.addEventListener('webglcontextrestored', () => { this.lost = false; });
 
-    const sky = 0xa9d4f2;
-    this.scene.background = new THREE.Color(sky);
-    this.scene.fog = new THREE.Fog(sky, 95, 250);
-    this.scene.add(new THREE.HemisphereLight(0xdff0ff, 0x8a9a6a, 1.55));
-    const sun = new THREE.DirectionalLight(0xfff2d8, 2.0);
-    sun.position.set(0.5, 1, 0.35);
-    this.scene.add(sun);
+    this.env = new Environment(this.scene, this.opts.shadows);
+    this.scene.add(this.zoneGroup);
 
-    this.terrain = buildTerrain(zone);
-    this.scene.add(this.terrain.group);
-
-    // たき火
-    const camp = zone.field.camp;
+    // たき火（フィールドに ある ときだけ 出す）
     const fire = new THREE.Mesh(
       mergeColored([
         [new THREE.CylinderGeometry(0.12, 0.12, 1.1, 6).rotateZ(Math.PI / 2).translate(0, 0.12, 0), 0x6a4a30],
@@ -130,23 +136,39 @@ export class SceneView {
       ]),
       new THREE.MeshLambertMaterial({ vertexColors: true }),
     );
-    fire.position.set(camp.x, zone.heightAt(camp.x, camp.z), camp.z);
     // 炎（外が 橙、内が 黄）。根もとは、納品の たき火の 目印 fx（高さ 0.28m）に 合わせる
     this.flame = new THREE.Mesh(new THREE.ConeGeometry(0.25, 0.8, 7).translate(0, 0.62, 0), new THREE.MeshBasicMaterial({ color: 0xff9a2e }));
     this.flame.add(new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.5, 6).translate(0, 0.5, 0.02), new THREE.MeshBasicMaterial({ color: 0xffe27a })));
     fire.add(this.flame);
+    this.campLight.position.set(0, 1.1, 0);
+    fire.add(this.campLight);
+    fire.visible = false;
     this.campfire = fire;
     this.scene.add(fire);
 
-    // 人
+    // 主人公
     this.trainerView = ModelView.forHuman('chr_player', 0xd8484a, 0xf2f2f2, 1.8);
     this.scene.add(this.trainerView.group);
-    for (const n of world.npcs) {
-      const v = ModelView.forHuman('chr_trainer_boy', 0x3a78d8, 0x2a3a58, 1.8);
-      v.place(n.x, zone.heightAt(n.x, n.z), n.z, 0, 1, 1);
-      this.scene.add(v.group);
-      this.npcViews.push(v);
+
+    // カプセル（上が 青緑、下が 白、まんなかに 帯）
+    const ballGeo = mergeColored([
+      [new THREE.SphereGeometry(0.3, 14, 7, 0, Math.PI * 2, 0, Math.PI / 2), 0x25b7a6],
+      [new THREE.SphereGeometry(0.3, 14, 7, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), 0xf4f1e6],
+      [new THREE.CylinderGeometry(0.31, 0.31, 0.06, 14), 0x23262e],
+      [new THREE.SphereGeometry(0.075, 8, 6).translate(0, 0, 0.3), 0xffd24a],
+    ]);
+    const ballMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    for (let k = 0; k < 2; k++) {
+      const m = new THREE.Mesh(ballGeo, ballMat);
+      m.visible = false; m.castShadow = true;
+      this.scene.add(m);
+      this.balls.push(m);
     }
+
+    // 話しかけられる 相手の しるし
+    this.hint = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), new THREE.MeshBasicMaterial({ color: 0xfff2a0 }));
+    this.hint.visible = false;
+    this.scene.add(this.hint);
 
     // 足もとの 影（まるい 影を まとめて 描く）
     this.blobs = new THREE.InstancedMesh(
@@ -204,9 +226,67 @@ export class SceneView {
     this.scene.add(this.marker);
 
     for (const [k, v] of Object.entries(TYPE_COLORS)) this.typeColor.set(k as TypeId, new THREE.Color(v));
+    this.resize();
+  }
+
+  /** ゾーンを 切りかえる：地形・草木・建物・人を つくり直す */
+  setZone(zone: Zone, world: World): void {
+    this.zone = zone;
+    this.terrain?.dispose();
+    for (const v of this.views.values()) this.scene.remove(v.group);
+    this.views.clear(); this.speciesOf.clear();
+    this.flashes.length = 0;
+    for (const s of this.sparks) { s.t = s.dur; s.mesh.visible = false; }
+    this.terrain = buildTerrain(zone);
+    this.zoneGroup.add(this.terrain.group);
+    this.terrain.setGrass(this.autoCut >= 2 ? 0 : this.opts.grass);
+    this.terrain.setProps(this.geos);
+    this.terrain.setPlaced(this.geos);
+
+    const camp = zone.field.camp;
+    this.campfire.visible = !!camp;
+    if (camp) this.campfire.position.set(camp.x, zone.heightAt(camp.x, camp.z), camp.z);
+
+    for (const a of this.exitArrows) { this.scene.remove(a); }
+    this.exitArrows = zone.exits.map((e) => {
+      const m = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.7, 4).rotateX(Math.PI), new THREE.MeshBasicMaterial({ color: 0x9fe8ff, transparent: true, opacity: 0.9 }));
+      m.position.set(e.x, zone.heightAt(e.x, e.z) + 2.6, e.z);
+      this.scene.add(m);
+      return m;
+    });
+    this.buildPeople();
 
     const tr = world.trainer;
-    if (tr) this.focus.set(tr.x, zone.heightAt(tr.x, tr.z), tr.z);
+    if (tr) {
+      this.focus.set(tr.x, zone.heightAt(tr.x, tr.z), tr.z);
+      this.yaw = Math.atan2(tr.fx, tr.fz);
+      this.trainerView.place(tr.x, this.focus.y, tr.z, tr.fx, tr.fz, 1);
+    }
+  }
+
+  private buildPeople(): void {
+    for (const v of this.peopleViews) this.scene.remove(v.group);
+    this.peopleViews = this.zone.people.map((p) => {
+      const v = ModelView.forHuman(p.model, 0x3a78d8, 0x2a3a58, 1.8, p.tint);
+      const a = (p.face * Math.PI) / 180;
+      v.place(p.x, p.y, p.z, Math.sin(a), Math.cos(a), 1);
+      this.scene.add(v.group);
+      return v;
+    });
+  }
+
+  /** 遅い 端末で、自動で 止めた 物の 数（1 = 影、2 = 影と 草） */
+  autoCut = 0;
+
+  /** 設定を 反映する */
+  applyOptions(): void {
+    if (this.opts.quality !== 'auto') this.autoCut = 0;
+    const shadows = this.opts.shadows && this.autoCut < 1;
+    this.env.setShadows(shadows, this.opts.quality === 'low' ? 1024 : 1536);
+    this.renderer.shadowMap.enabled = shadows;
+    (this.blobs.material as THREE.MeshBasicMaterial).opacity = shadows ? 0.14 : 0.28;
+    this.terrain?.setGrass(this.autoCut >= 2 ? 0 : this.opts.grass);
+    this.scene.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.Material | undefined; if (m && !Array.isArray(m)) m.needsUpdate = true; });
     this.resize();
   }
 
@@ -229,6 +309,8 @@ export class SceneView {
     this.holdT -= dt;
     if (this.holdT > 0) return;
     if (this.msAvg > 19.5 && this.scale > 0.5) { this.scale = Math.max(0.5, this.scale - 0.1); this.holdT = 1.5; this.resize(); }
+    // 解像度を 下げきっても 遅い ときは、影、草の 順に 止める（設定は 書きかえない。「自動」の ときだけ）
+    else if (this.msAvg > 22 && this.autoCut < 2) { this.autoCut++; this.holdT = 5; this.applyOptions(); }
     else if (this.msAvg < 17.2 && this.scale < 1) { this.scale = Math.min(1, this.scale + 0.05); this.holdT = 8; this.resize(); }
   }
 
@@ -257,38 +339,21 @@ export class SceneView {
     return v;
   }
 
-  /** その 種族の 表示を 作りなおす（納品された モデルに 差しかえる とき） */
-  /** 納品された 人物の モデルで、主人公と トレーナーを つくり直す（登録の あとに 呼ぶ） */
+  /** 納品された 人物の モデルで、主人公と 人を つくり直す（登録の あとに 呼ぶ） */
   refreshHumans(): void {
     this.scene.remove(this.trainerView.group);
     this.trainerView = ModelView.forHuman('chr_player', 0xd8484a, 0xf2f2f2, 1.8);
     this.scene.add(this.trainerView.group);
-    this.npcViews = this.npcViews.map((old) => {
-      this.scene.remove(old.group);
-      const v = ModelView.forHuman('chr_trainer_boy', 0x3a78d8, 0x2a3a58, 1.8);
-      this.scene.add(v.group);
-      return v;
-    });
+    if (this.zone) this.buildPeople();
   }
 
-  /** 納品された 小物で、仮の 木・岩・草・たき火を 置きかえ、看板を 立てる（P0-3） */
+  /** 納品された 小物・建物の 形を 渡す（木・岩・たき火・建物・手置きの 小物に 使う） */
   setProps(geos: PropGeos): void {
-    this.terrain.setProps(geos);
+    this.geos = geos;
+    this.terrain?.setProps(geos);
+    this.terrain?.setPlaced(geos);
     const fire = geos.prop_campfire;
-    if (fire) {
-      this.campfire.geometry.dispose();
-      this.campfire.geometry = fire;
-    }
-    const sign = geos.prop_signboard;
-    if (sign && !this.sign) {
-      // たき火の 南（始まりの 向きで 目に 入る 所）、道の わき。板の 表（+Z）が たき火の ほうを 向く
-      const camp = this.zone.field.camp;
-      const x = camp.x + 4.5, z = camp.z + 10;
-      this.sign = new THREE.Mesh(sign, this.campfire.material);
-      this.sign.position.set(x, this.zone.heightAt(x, z) - 0.03, z);
-      this.sign.rotation.y = Math.atan2(camp.x - x, camp.z - z);
-      this.scene.add(this.sign);
-    }
+    if (fire && this.campfire.geometry !== fire) this.campfire.geometry = fire;
   }
 
   dropViews(speciesId: string): void {
@@ -329,6 +394,44 @@ export class SceneView {
         case 'faint': {
           const a = world.actors[e.id];
           this.spark(a.x, this.zone.heightAt(a.x, a.z) + 0.6, a.z, this.col.set(0xffffff), 1.4, false);
+          break;
+        }
+        case 'ballIn': {
+          const a = world.actors[e.target];
+          this.flashes.push({ x: a.x, z: a.z, r: 2.6, color: this.col.set(0x9ff4e8).clone(), t: 0, dur: 0.35 });
+          this.spark(a.x, this.zone.heightAt(a.x, a.z) + 0.7, a.z, this.col.set(0x9ff4e8), 1.6, false);
+          break;
+        }
+        case 'ballBreak': {
+          const a = world.actors[e.target];
+          this.flashes.push({ x: a.x, z: a.z, r: 3.2, color: this.col.set(0xff9a70).clone(), t: 0, dur: 0.4 });
+          this.spark(a.x, this.zone.heightAt(a.x, a.z) + 0.7, a.z, this.col.set(0xffc090), 1.8, true);
+          break;
+        }
+        case 'caught': {
+          const b = this.lastBall;
+          this.flashes.push({ x: b.x, z: b.z, r: 4.5, color: this.col.set(0xfff2a0).clone(), t: 0, dur: 0.7 });
+          for (let k = 0; k < 5; k++) this.spark(b.x + Math.cos(k * 1.26) * 0.7, this.zone.heightAt(b.x, b.z) + 0.5 + (k % 2) * 0.5, b.z + Math.sin(k * 1.26) * 0.7, this.col.set(0xfff2a0), 0.9, true);
+          break;
+        }
+        case 'levelup': {
+          const a = world.actors[e.id];
+          if (a.onField) this.flashes.push({ x: a.x, z: a.z, r: 2.6, color: this.col.set(0xa8ff9a).clone(), t: 0, dur: 0.6 });
+          break;
+        }
+        case 'evolve': {
+          const a = world.actors[e.id];
+          const v = this.views.get(a.id);
+          if (v) { this.scene.remove(v.group); this.views.delete(a.id); }
+          if (a.onField) {
+            this.flashes.push({ x: a.x, z: a.z, r: 6, color: this.col.set(0xffffff).clone(), t: 0, dur: 0.9 });
+            for (let k = 0; k < 6; k++) this.spark(a.x + Math.cos(k * 1.05) * 0.9, this.zone.heightAt(a.x, a.z) + 0.4 + k * 0.25, a.z + Math.sin(k * 1.05) * 0.9, this.col.set(0xfff8d0), 1.3, true);
+          }
+          break;
+        }
+        case 'rest': {
+          const tr = world.trainer;
+          if (tr) this.flashes.push({ x: tr.x, z: tr.z, r: 4, color: this.col.set(0xa8ffd8).clone(), t: 0, dur: 0.7 });
           break;
         }
         default: break;
@@ -395,6 +498,7 @@ export class SceneView {
     }
   }
   private nrmColor = new THREE.Color(0xff4030);
+  private lastBall = { x: 0, z: 0 };
 
   /**
    * 描く。alpha は 固定ステップの あいだの 補間（0〜1）。prev は 1 つ前の ステップの 位置（x, z の 並び）。
@@ -424,8 +528,10 @@ export class SceneView {
       const px = prev[a.id * 2], pz = prev[a.id * 2 + 1];
       if (Math.abs(px - x) + Math.abs(pz - z) < 3) { x = px + (x - px) * alpha; z = pz + (z - pz) * alpha; }
       if (Math.abs(x - cam.x) + Math.abs(z - cam.z) > 190) { if (existing) existing.group.visible = false; continue; }
+      if (existing && this.speciesOf.get(a.id) !== a.species.id) { this.scene.remove(existing.group); this.views.delete(a.id); }
       const v = this.view(a);
       v.group.visible = true;
+      v.setFar((x - cam.x) * (x - cam.x) + (z - cam.z) * (z - cam.z) > LOD_DIST * LOD_DIST);
       const y = zone.heightAt(x, z);
       v.place(x, y, z, a.fx, a.fz, dt);
       v.animate(a, time, dt);
@@ -445,15 +551,55 @@ export class SceneView {
       this.trainerView.animateHuman(tr.moving, time);
       blob(x, y, z, 0.45);
     }
-    world.npcs.forEach((n, i) => {
-      const v = this.npcViews[i];
-      const y = zone.heightAt(n.x, n.z);
-      const fx = tr ? tr.x - n.x : 0, fz = tr ? tr.z - n.z : 1;
-      v.place(n.x, y, n.z, fx, fz, dt);
-      v.animateHuman(0, time + i);
-      blob(n.x, y, n.z, 0.45);
+    zone.people.forEach((p, i) => {
+      const v = this.peopleViews[i];
+      if (!v) return;
+      const far = Math.abs(p.x - cam.x) + Math.abs(p.z - cam.z) > 150;
+      v.group.visible = !far;
+      if (far) return;
+      // 近くに 来たら、こちらを 向く
+      const a = (p.face * Math.PI) / 180;
+      let fx = Math.sin(a), fz = Math.cos(a);
+      if (tr && (tr.x - p.x) * (tr.x - p.x) + (tr.z - p.z) * (tr.z - p.z) < 49) { fx = tr.x - p.x; fz = tr.z - p.z; }
+      v.setFar((p.x - cam.x) * (p.x - cam.x) + (p.z - cam.z) * (p.z - cam.z) > LOD_DIST * LOD_DIST);
+      v.place(p.x, p.y, p.z, fx, fz, dt * 0.35);
+      v.animateHuman(0, time + i * 1.7);
+      blob(p.x, p.y, p.z, 0.45);
     });
     this.blobs.count = blobN;
+
+    // ── カプセル ──
+    this.balls.forEach((m, i) => {
+      const b = world.balls[i];
+      if (!b) { m.visible = false; return; }
+      m.visible = true;
+      const t = world.actors[b.target];
+      if (b.phase === 'fly') {
+        const k = Math.min(1, (b.t + alpha) / b.dur);
+        const x = b.sx + (t.x - b.sx) * k, z = b.sz + (t.z - b.sz) * k;
+        m.position.set(x, zone.heightAt(x, z) + 1.1 + Math.sin(k * Math.PI) * 2.4 - k * 0.5, z);
+        m.rotation.set(time * 14, time * 5, 0);
+      } else {
+        // 地面で ゆれる（ゆれと ゆれの あいだは 止まる）
+        const k = b.t / 34;
+        const wob = k < 0.6 ? Math.sin(k * Math.PI * 5) * 0.42 * (1 - k / 0.6) : 0;
+        m.position.set(b.x, zone.heightAt(b.x, b.z) + 0.3 + (b.shakes === 0 && b.t < 10 ? (1 - b.t / 10) * 0.5 : 0), b.z);
+        m.rotation.set(0, this.yaw + Math.PI, wob);
+      }
+      this.lastBall.x = b.x; this.lastBall.z = b.z;
+    });
+
+    // ── 出入口と、話しかけられる 相手の しるし ──
+    zone.exits.forEach((e, i) => {
+      this.decal(0, e.x, e.z, 0, 1, e.r * 0.8, e.r * 0.8, 0.5 + 0.5 * Math.sin(time * 2.2), 0, this.col.set(0x9fe8ff), 0.55);
+      const a = this.exitArrows[i];
+      if (a) { a.position.y = zone.heightAt(e.x, e.z) + 2.5 + Math.sin(time * 3) * 0.18; a.rotation.y = time * 2; }
+    });
+    if (this.hintAt) {
+      this.hint.visible = true;
+      this.hint.position.set(this.hintAt.x, this.hintAt.y + 0.3 + Math.sin(time * 4) * 0.07, this.hintAt.z);
+      this.hint.rotation.y = time * 3;
+    } else this.hint.visible = false;
     this.blobs.instanceMatrix.needsUpdate = true;
 
     // ── 弾 ──
@@ -487,6 +633,8 @@ export class SceneView {
     }
     const fl = 0.85 + 0.2 * Math.sin(time * 13) + 0.1 * Math.sin(time * 29);
     this.flame.scale.set(fl, 0.85 + 0.3 * Math.abs(Math.sin(time * 9)), fl);
+    // たき火の 明かり（夜ほど 強い）
+    this.campLight.intensity = this.campfire.visible ? (6 + this.env.night * 26) * fl : 0;
 
     // ── 狙いの しるし ──
     const tg = targetId >= 0 ? world.actors[targetId] : null;
@@ -540,7 +688,9 @@ export class SceneView {
     cam.set(cx, cy, cz);
     this.camera.lookAt(this.focus.x, this.focus.y + 1.3, this.focus.z);
 
-    this.terrain.update(this.focus.x, this.focus.z, this.opts.grass);
+    this.env.update(dt, this.focus.x, this.focus.y, this.focus.z, zone.def.kind === 'town' ? 200 : 250);
+    const pusher = battle ? act : tr;
+    this.terrain?.update(this.focus.x, this.focus.z, time, this.env, pusher ? pusher.x : -999, pusher ? pusher.z : -999);
     this.renderer.render(this.scene, this.camera);
   }
   private white = new THREE.Color(0xffffff);
