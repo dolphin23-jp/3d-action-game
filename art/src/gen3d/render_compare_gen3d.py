@@ -23,7 +23,10 @@ def render_compare():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=GLB_PATH)
 
-    mesh_objs = [o for o in bpy.context.scene.objects if o.type == "MESH"]
+    mesh_objs = [
+        o for o in bpy.context.scene.objects
+        if o.type == "MESH" and not o.hide_viewport and not o.hide_render and not o.name.startswith("Icosphere")
+    ]
     if not mesh_objs:
         raise RuntimeError(f"No mesh objects in {GLB_PATH}")
 
@@ -40,9 +43,10 @@ def render_compare():
 
     mn = Vector((1e9, 1e9, 1e9))
     mx = Vector((-1e9, -1e9, -1e9))
+    bpy.context.view_layer.update()
     for o in mesh_objs:
-        for c in o.bound_box:
-            w = o.matrix_world @ Vector(c)
+        for v in o.data.vertices:
+            w = o.matrix_world @ v.co
             mn.x, mn.y, mn.z = min(mn.x, w.x), min(mn.y, w.y), min(mn.z, w.z)
             mx.x, mx.y, mx.z = max(mx.x, w.x), max(mx.y, w.y), max(mx.z, w.z)
     ctr = (mn + mx) * 0.5

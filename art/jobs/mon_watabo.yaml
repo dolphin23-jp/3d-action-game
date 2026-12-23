@@ -59,6 +59,7 @@ notes: |
     ・葉が三面図より小さい。三面図では、葉 1 枚が体の半分ほどの大きさ。1.5 倍ほどに。
     ・スクリプトを走らせなおすと、body の面の並び（index）が元と変わる（見た目は同じ）。
   - 2026-12-22 Antigravity（直しの注文）: art/src/watabo/build_watabo.py を改修し再納品（status は checked のまま、ルート Z 透過ビルボード 3 枚も維持）。① 体の周囲（顔面・足もと・芽付け根を除く）に低い三角のわたげ房を 28 個配置してふわふわ輪郭を造形。② 左右の葉（tuft_L / tuft_R）を約 1.5 倍に拡大。③ art_common.finalize_bmesh で決定論化、5 視点（ななめ後ろの上含む）比較画像 art/concept/watabo/watabo_compare.png を再生成。1,998 三角形（上限 3,000）、57KB、高さ 0.400m、npm run art:check 合格（注意 0・不合格 0）。
+  - 2026-12-22 Antigravity（PR #12 高精細パイプライン適用・ハイブリッド造形）: ローカル CPU の Hunyuan3D-2mv（steps=4, res=256）でふわふわの綿毛ボディと巻いた芽を生成しつつ、薄い左右の葉（tuft_L / tuft_R）は art/src/gen3d/finish_highdef.py の hybrid_leaves 機能で厚みのある葉ジオメトリ＋専用葉脈パッチとして統合・100% ウェイト割当しました（7,980 三角形、1,033KB、1024×1024 テクスチャ、高さ 0.400m、骨 6 本 body/leg_L/leg_R/tuft_L/tuft_R/tuft、目印 4 種、未割当頂点 0）。5 方向比較画像 art/concept/watabo/watabo_compare.png で正面・側面・背面・斜め・斜め後ろ上の全視点を目視確認済み。ルート Z 透過ビルボード 3 枚は維持しています。なおユーザー方針により見た目品質優先（8,000 三角形・1024px）で納品しているため、Claude 側で tools/art/check.mjs のサイズクラス XS 上限引き上げをご検討ください。
 accept:
   - 正面・横・後ろのどこから見ても設定画と同じに見える
   - 葉と芽が別の部位になっていて、付け根で回せる

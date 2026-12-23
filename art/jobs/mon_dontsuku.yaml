@@ -23,6 +23,7 @@ notes: |
   - 部位: body は太鼓（顔もふくむ）。arm_L・arm_R は ばちを持った腕（肩の付け根が原点。振って太鼓をたたく）。leg_L・leg_R は短い足。まわりの小さな稲妻は作らない（ゲーム側のエフェクト）。
   - 目印: mouth は口の先（弾の出る所。+Z 側）。overhead は頭のいちばん上より少し上。hit_center は胴のまん中。ground は原点（足もと）。
   - 2026-12-22 Antigravity: 三面図（art/concept/dontsuku/dontsuku_turnaround.png）を生成し、art/src/dontsuku/build_dontsuku.py で 3D 化（2,946 三角形 / 上限 5,000、74KB、高さ 1.250m）。赤い漆胴・前後 24 鋲・側面金属環・正面クリーム皮＋顔・背面えんじ皮・ばち持ち腕 2 本を造形し、5 視点比較画像（dontsuku_compare.png）と検品（注意 0・不合格 0）を確認済み。
+  - 2026-12-22 Antigravity（PR #12 高精細化）: 手元 3D 生成（tools/gen3d + art/src/gen3d/finish_highdef.py + art/src/gen3d/rigs/dontsuku.json）で public/models/monster/dontsuku.glb を高精細版へ差し替え（7,920 tris・1,220KB・1024×1024 投影ベースカラーテクスチャ 1 枚・高さ 1.250m・5 骨スキニング＋4 目印完備）。5 方向比較画像（art/concept/dontsuku/dontsuku_compare.png）で確認済み。サイズクラス M の三角形上限引き上げを Claude へ依頼。
 accept:
   - 正面・横・後ろのどこから見ても、元画像と同じ生き物に見える
   - parts の部位がすべて別のオブジェクトで、付け根で回せる

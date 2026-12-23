@@ -430,6 +430,100 @@ def main():
         cov |= fill
 
     # sRGB のまま PNG へ直接保存（Blender の二重ガンマ変換を回避）
+    # ハイブリッド追加パーツ（薄い葉など）があれば、テクスチャ右下隅に専用パッチを書き込む
+    hybrid_leaves = rig.get("hybrid_leaves", []) if rig else []
+    if hybrid_leaves:
+        # 葉のベース色（上側）と葉脈色（下側）を 48x48 の小パッチとして右上隅に焼く（スマート UV と干渉しにくいよう後で生成）
+        def hex_f(h):
+            h = h.lstrip("#")
+            return np.array([int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)], dtype=np.float32) / 255.0
+        c_leaf = hex_f(hybrid_leaves[0].get("color", "#99c75a"))
+        c_vein = hex_f(hybrid_leaves[0].get("vein_color", "#6c974a"))
+        # UV (u=0.96..0.995, v=0.005..0.04) -> tex rows [5..42], cols [983..1019]
+        tex[4:44, 980:1020] = c_leaf
+        tex[4:44, 998:1002] = c_vein
+        # ハイブリッド葉ジオメトリを BMesh で追加し、専用 UV と骨グループ割り当てを記録
+        hybrid_vert_bones = {}  # vert_index -> bone_name
+        bm = bmesh.new()
+        bm.from_mesh(me)
+        uv_layer = bm.loops.layers.uv.active
+        for lf in hybrid_leaves:
+            base = game_to_blender(lf["base"])
+            tip = game_to_blender(lf["tip"])
+            width = float(lf.get("width", 0.085))
+            thick = float(lf.get("thick", 0.016))
+            bname = lf["bone"]
+            axis = tip - base
+            L = axis.length
+            fwd = axis.normalized()
+            # 横幅方向（正面 -Y に約 30° 外向きに傾けて左右対称に配置）
+            x_sign = 1.0 if (tip.x - base.x) >= 0.0 else -1.0
+            up_ref = Vector((0.50 * x_sign, -0.85, 0.12)).normalized()
+            side = fwd.cross(up_ref)
+            if side.length < 1e-4:
+                side = Vector((1.0, 0.0, 0.0))
+            side.normalize()
+            nrm = side.cross(fwd).normalized()
+            if nrm.y > 0.0:
+                nrm = -nrm
+                side = -side
+            # 葉の断面リング（付け根→広がり→先端）
+            rings = [
+                (0.00, 0.20, 0.70, 0.000),
+                (0.22, 0.76, 1.00, 0.005),
+                (0.50, 1.00, 0.96, 0.008),
+                (0.76, 0.78, 0.76, 0.005),
+                (0.93, 0.34, 0.48, 0.002),
+            ]
+            seg_u = 8
+            ring_verts = []
+            for t, wf, tf, arch in rings:
+                ctr = base + fwd * (L * t) + nrm * arch
+                rv = []
+                for k in range(seg_u):
+                    ang = 2.0 * math.pi * k / seg_u
+                    # 葉のふちは広く、厚みは適度に丸く（葉脈でわずかに膨らむ）
+                    ca, sa = math.cos(ang), math.sin(ang)
+                    p = ctr + side * (width * 0.5 * wf * ca) + nrm * (thick * 0.5 * tf * sa)
+                    v = bm.verts.new(p)
+                    rv.append(v)
+                ring_verts.append(rv)
+            tip_v = bm.verts.new(tip)
+            base_v = bm.verts.new(base - fwd * 0.006)
+            created_verts = [tip_v, base_v] + [v for rv in ring_verts for v in rv]
+            # 側面クワッド
+            for i in range(len(ring_verts) - 1):
+                r0, r1 = ring_verts[i], ring_verts[i + 1]
+                for k in range(seg_u):
+                    kn = (k + 1) % seg_u
+                    f = bm.faces.new((r0[k], r0[kn], r1[kn], r1[k]))
+                    f.smooth = True
+                    for loop in f.loops:
+                        # 中央（葉脈付近）かそれ以外かで UV パッチを割り当て
+                        u_val = 0.9765 if k in (1, 2, 5, 6) else 0.968
+                        loop[uv_layer].uv = (u_val, 0.022)
+            # 先端・付け根キャップ
+            for k in range(seg_u):
+                kn = (k + 1) % seg_u
+                f1 = bm.faces.new((ring_verts[-1][k], ring_verts[-1][kn], tip_v))
+                f1.smooth = True
+                for loop in f1.loops:
+                    loop[uv_layer].uv = (0.968, 0.022)
+                f2 = bm.faces.new((ring_verts[0][kn], ring_verts[0][k], base_v))
+                f2.smooth = True
+                for loop in f2.loops:
+                    loop[uv_layer].uv = (0.968, 0.022)
+            bm.verts.index_update()
+            for v in created_verts:
+                hybrid_vert_bones[v.index] = bname
+        bmesh.ops.triangulate(bm, faces=bm.faces[:])
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+        bm.to_mesh(me)
+        bm.free()
+        me.update()
+    else:
+        hybrid_vert_bones = {}
+
     from PIL import Image as PILImage
     tex_path = f"out/{NAME}_color.png"
     tex_u8 = np.clip(np.round(tex[::-1] * 255.0), 0, 255).astype(np.uint8)
@@ -498,6 +592,14 @@ def main():
         for bname, _, _ in bone_segs:
             if bname not in vgs:
                 vgs[bname] = ob.vertex_groups.new(name=bname)
+
+        # ハイブリッド追加パーツは指定された骨に 100% バインド
+        if hybrid_vert_bones:
+            for g in ob.vertex_groups:
+                g.remove(list(hybrid_vert_bones.keys()))
+            for vidx, bname in hybrid_vert_bones.items():
+                if bname in vgs:
+                    vgs[bname].add([vidx], 1.0, "REPLACE")
 
         fixed_unweighted = 0
         for v in me.vertices:
