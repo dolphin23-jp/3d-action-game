@@ -17,6 +17,8 @@ export const BTN = {
   SWAP2: 128,
   /** 探索中: モンスターの 操作に 切りかえる／もどる */
   STANCE: 256,
+  /** カプセルを 投げる */
+  BALL: 512,
 } as const;
 
 export const MOVE_BTNS = [BTN.M1, BTN.M2, BTN.M3, BTN.M4] as const;
@@ -74,6 +76,8 @@ export interface Actor {
   slot: number;
   species: SpeciesDef;
   level: number;
+  /** 累計の 経験値（主人公の 手持ちだけ 意味を もつ） */
+  exp: number;
   stats: Stats;
   types: readonly TypeId[];
   moves: ActionMove[];
@@ -172,6 +176,27 @@ export interface Shot {
   left: number;
 }
 
+/** 投げた カプセル（飛んでいる → ゆれている → 捕まえた／出てきた） */
+export interface Ball {
+  id: number;
+  target: number;
+  x: number;
+  z: number;
+  phase: 'fly' | 'shake';
+  /** いまの 段階に なってからの フレーム */
+  t: number;
+  /** 飛ぶ フレーム数 */
+  dur: number;
+  /** 始まりの 位置（描画用） */
+  sx: number;
+  sz: number;
+  /** ゆれた 回数 */
+  shakes: number;
+  /** 1 回の ゆれを 通る 見こみ */
+  chance: number;
+  bonus: number;
+}
+
 export interface Trainer {
   x: number;
   z: number;
@@ -187,6 +212,9 @@ export interface Npc {
   z: number;
   side: number;
   defeated: boolean;
+  /** 近づくと 勝負を しかけてくる（false なら 話しかけて 始める） */
+  auto: boolean;
+  key: string;
 }
 
 /** 当たりそうな 攻撃（ジャスト交代の 判定と、AI の 回避に 使う） */
@@ -218,6 +246,16 @@ export type SimEvent =
   | { t: 'npcWin'; npc: number }
   | { t: 'whiteout' }
   | { t: 'rest' }
+  | { t: 'exp'; id: number; amount: number }
+  | { t: 'levelup'; id: number; level: number }
+  | { t: 'learn'; id: number; move: string; equipped: boolean }
+  | { t: 'evolve'; id: number; from: string; to: string }
+  | { t: 'ballThrow'; ball: number; target: number }
+  | { t: 'ballIn'; ball: number; target: number }
+  | { t: 'ballShake'; ball: number; n: number }
+  | { t: 'ballBreak'; ball: number; target: number }
+  | { t: 'ballRefuse'; reason: 'none' | 'trainer' | 'boss' | 'far' }
+  | { t: 'caught'; id: number; species: string; level: number; boxed: boolean }
   | { t: 'over'; winner: number };
 
 /** 地面（歩ける 場所と 障害物）。地形の 生成は src/world/ */
@@ -230,6 +268,14 @@ export interface Ground {
 export interface PartyMember {
   species: string;
   level: number;
+  /** 累計の 経験値（なければ、その レベルに ちょうど なった ところ） */
+  exp?: number;
+  /** 使う 技（なければ、レベルで 覚えた 新しい 4 つ） */
+  moves?: string[];
+  /** 残りの HP の 割合（0〜1。なければ 満タン） */
+  hpFrac?: number;
+  /** ヌシ（HP と 体勢が 多く、のけぞらない） */
+  boss?: boolean;
 }
 
 export interface WildSpawn {
@@ -239,6 +285,8 @@ export interface WildSpawn {
   z: number;
   group: number;
   behavior: 'territorial' | 'docile';
+  boss?: boolean;
+  moves?: string[];
 }
 
 export interface NpcDef {
@@ -247,10 +295,21 @@ export interface NpcDef {
   z: number;
   party: PartyMember[];
   aiLevel: number;
+  /** セーブで 見分ける 名前（ゾーンの 中で 重ならない） */
+  key?: string;
+  /** false なら、近づいても 勝負に ならない（話しかけて 始める） */
+  auto?: boolean;
+  /** すでに 勝っている */
+  defeated?: boolean;
 }
 
 export interface FieldConfig {
-  camp: { x: number; z: number };
+  /** たき火（近づくと 休む）。町には ない */
+  camp?: { x: number; z: number };
+  /** 始まる 場所（なければ たき火の そば） */
+  start?: { x: number; z: number; fx?: number; fz?: number };
+  /** 手持ちが 全滅した ときに もどる 場所（なければ たき火、それも なければ 始まる 場所） */
+  home?: { x: number; z: number };
   wild: WildSpawn[];
   npcs: NpcDef[];
 }
@@ -263,6 +322,9 @@ export interface WorldConfig {
   playerCtrl: 'player' | number;
   /** フィールド（探索つき） */
   field?: FieldConfig;
+  /** カプセルの 数と、捕まえやすさの 倍率 */
+  balls?: number;
+  ballBonus?: number;
   /** 1 対 1 の 試合（画面なしの 計測など） */
   foe?: { party: PartyMember[]; aiLevel: number };
 }

@@ -1,19 +1,45 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { MOVES, SPECIES } from '../src/sim/defs';
+import { MOVES, SPECIES, expForLevel, expGain, knownMoves, movesAtLevel, shakeChance, catchValue } from '../src/sim/defs';
 import { simulateBattle } from '../src/sim/headless';
 import { BTN, type InputFrame, type PartyMember, type SimEvent } from '../src/sim/state';
 import { TUNE } from '../src/sim/tuning';
 import { effectiveness, typeMultiplier } from '../src/sim/types';
 import { World, arenaGround } from '../src/sim/world';
 import { buildZone } from '../src/world/zone';
-import { PLAYER_PARTY, ZONE_PILOT } from '../src/world/zonePilot';
+import { TEST_PARTY, ZONE_FIELD } from '../src/world/zones';
 
 const team = (...ids: string[]): PartyMember[] => ids.map((species) => ({ species, level: 20 }));
 
 describe('データ', () => {
   it('種族の 技は すべて 定義されている', () => {
-    for (const sp of Object.values(SPECIES)) for (const m of sp.moves) expect(MOVES[m], `${sp.id} の ${m}`).toBeDefined();
+    expect(Object.keys(SPECIES).length).toBe(31);
+    for (const sp of Object.values(SPECIES)) {
+      for (const [, m] of sp.learn) expect(MOVES[m], `${sp.id} の ${m}`).toBeDefined();
+      expect(movesAtLevel(sp, 1).length, `${sp.id} は レベル 1 で 技を 持つ`).toBeGreaterThan(0);
+      expect(movesAtLevel(sp, 50).length).toBeLessThanOrEqual(4);
+      if (sp.evo) expect(SPECIES[sp.evo.to], `${sp.id} の 進化先`).toBeDefined();
+    }
+    expect(knownMoves(SPECIES.ponha, 13)).toEqual(['happa_tobashi', 'tsuru_nagi', 'komorebi']);
+  });
+  it('成長と 捕獲の 式', () => {
+    expect(expForLevel('medium_fast', 10)).toBe(1000);
+    expect(expForLevel('medium_slow', 5)).toBe(135);
+    for (const g of ['fast', 'medium_fast', 'medium_slow', 'slow', 'erratic'] as const) {
+      for (let n = 2; n <= 100; n++) expect(expForLevel(g, n), `${g} ${n}`).toBeGreaterThan(expForLevel(g, n - 1));
+    }
+    // 格上を 倒すと 多く、格下だと 少ない
+    expect(expGain(56, 10, 5, 1)).toBeGreaterThan(expGain(56, 10, 10, 1));
+    expect(expGain(56, 10, 20, 1)).toBeLessThan(expGain(56, 10, 10, 1));
+    expect(expGain(56, 10, 10, 0.5)).toBe(Math.floor(expGain(56, 10, 10, 1) / 2));
+    // 弱らせる・体勢を くずすと 捕まえやすい
+    const full = shakeChance(catchValue(190, 100, 100, 1, false, false, false));
+    const weak = shakeChance(catchValue(190, 10, 100, 1, false, false, false));
+    const broken = shakeChance(catchValue(190, 10, 100, 1, false, true, false));
+    expect(weak).toBeGreaterThan(full);
+    expect(broken).toBeGreaterThan(weak);
+    expect(shakeChance(255)).toBe(1);
+    expect(shakeChance(catchValue(45, 100, 100, 1, false, false, false))).toBeCloseTo((15 / 255) ** 0.1875, 6);
   });
   it('タイプの 相性（前作と 同じ 表）', () => {
     expect(typeMultiplier('water', 'fire')).toBe(2);
@@ -51,7 +77,7 @@ describe('決まった 結果に なる（DESIGN §5）', () => {
 
 describe('画面なしの 対戦', () => {
   it('どの 組み合わせでも 時間内に 決着し、数値が こわれない', () => {
-    const ids = Object.keys(SPECIES).filter((k) => !SPECIES[k].boss);
+    const ids = Object.keys(SPECIES);
     for (let i = 0; i < ids.length; i++) {
       const r = simulateBattle(team(ids[i]), team(ids[(i + 3) % ids.length]), 2, 2, 900 + i, 400);
       expect(Number.isFinite(r.hpLeft[0]) && Number.isFinite(r.hpLeft[1]), ids[i]).toBe(true);
@@ -130,9 +156,9 @@ describe('ジャスト交代（DESIGN §4.10）', () => {
 });
 
 describe('フィールド（探索と 戦闘が 切れ目なく つながる）', () => {
-  const zone = buildZone(ZONE_PILOT);
+  const zone = buildZone(ZONE_FIELD);
   function play(seed: number): { hash: number; sawBattle: boolean; sawEngage: boolean; bad: boolean } {
-    const w = new World({ seed, ground: zone.ground, player: PLAYER_PARTY, playerCtrl: 'player', field: zone.field });
+    const w = new World({ seed, ground: zone.ground, player: TEST_PARTY, playerCtrl: 'player', field: zone.field });
     const herd = zone.field.wild.find((s) => s.behavior === 'territorial')!;
     const inp: InputFrame = { mx: 0, mz: 0, buttons: 0, target: -1 };
     let sawBattle = false, sawEngage = false, bad = false;
@@ -161,5 +187,141 @@ describe('フィールド（探索と 戦闘が 切れ目なく つながる）'
     expect(a.sawBattle).toBe(true);
     expect(a.bad).toBe(false);
     expect(b.hash).toBe(a.hash);
+  });
+});
+
+describe('育成と 捕獲（DESIGN §4.21・§4.22）', () => {
+  const zone = buildZone(ZONE_FIELD);
+  const mk = (party: PartyMember[], seed = 5, balls = 0): World => new World({ seed, ground: zone.ground, player: party, playerCtrl: 'player', field: zone.field, balls });
+  const idle: InputFrame = { mx: 0, mz: 0, buttons: 0, target: -1 };
+
+  it('経験値で レベルが 上がり、能力が 増え、技を 覚える', () => {
+    const w = mk([{ species: 'ponha', level: 6 }]);
+    const a = w.playerActive()!;
+    const hp0 = a.maxHp, atk0 = a.stats.atk;
+    expect(a.moves.map((m) => m.id)).toEqual(['happa_tobashi']);
+    w.addExp(a, expForLevel('medium_slow', 7) - a.exp);
+    expect(a.level).toBe(7);
+    expect(a.maxHp).toBeGreaterThan(hp0);
+    expect(a.stats.atk).toBeGreaterThanOrEqual(atk0);
+    expect(a.hp).toBe(a.maxHp);
+    expect(a.moves.map((m) => m.id)).toEqual(['happa_tobashi', 'tsuru_nagi']);
+    expect(w.events.some((e) => e.t === 'levelup')).toBe(true);
+    expect(w.events.some((e) => e.t === 'learn' && e.move === 'tsuru_nagi' && e.equipped)).toBe(true);
+  });
+
+  it('決まった レベルに なると、戦いの あとで 進化する', () => {
+    const w = mk([{ species: 'ponha', level: 15 }]);
+    const a = w.playerActive()!;
+    w.addExp(a, expForLevel('medium_slow', 16) - a.exp);
+    expect(a.species.id).toBe('ponha');
+    let evolved = false;
+    for (let f = 0; f < 120 && !evolved; f++) { w.step(idle); evolved = w.events.some((e) => e.t === 'evolve'); }
+    expect(evolved).toBe(true);
+    expect(a.species.id).toBe('bakedanu');
+    expect(a.hp).toBe(a.maxHp);
+  });
+
+  it('カプセルで 野生を 捕まえると 手持ちに 入り、経験値も もらえる', () => {
+    let caught = 0, broke = 0, used = 0;
+    for (let seed = 1; seed <= 12; seed++) {
+      const w = mk([{ species: 'bakedanu', level: 20 }], seed, 10);
+      const foe = w.actors.find((e) => e.side !== 0 && e.species.id === 'kororin')!;
+      const tr = w.trainer!;
+      tr.x = foe.x + 6; tr.z = foe.z;
+      foe.hp = 1;
+      const exp0 = w.playerActive()!.exp;
+      let done = false;
+      for (let f = 0; f < 600 && !done; f++) {
+        w.step({ mx: 0, mz: 0, buttons: f % 30 < 2 ? BTN.BALL : 0, target: foe.id });
+        for (const e of w.events) {
+          if (e.t === 'ballBreak') broke++;
+          if (e.t === 'caught') {
+            caught++; done = true;
+            expect(e.species).toBe('kororin');
+            expect(w.sides[0].party.length).toBe(2);
+            expect(w.actors[e.id].side).toBe(0);
+            expect(w.playerActive()!.exp).toBeGreaterThan(exp0);
+            expect(foe.onField).toBe(false);
+          }
+        }
+      }
+      used += 10 - w.ballCount;
+    }
+    // 弱った コロリン（捕まえやすさ 255）は、ほぼ 1 個で 入る
+    expect(caught).toBe(12);
+    expect(used).toBeLessThanOrEqual(14);
+    expect(broke).toBeLessThanOrEqual(2);
+  });
+
+  it('カプセルが ない・ヌシが 元気・トレーナーの 手持ち には 投げられない', () => {
+    const w = mk([{ species: 'bakedanu', level: 20 }], 3, 0);
+    const foe = w.actors.find((e) => e.side !== 0 && e.species.id === 'kororin')!;
+    w.trainer!.x = foe.x + 5; w.trainer!.z = foe.z;
+    w.step({ mx: 0, mz: 0, buttons: BTN.BALL, target: foe.id });
+    expect(w.events).toContainEqual({ t: 'ballRefuse', reason: 'none' });
+    const w2 = mk([{ species: 'bakedanu', level: 20 }], 3, 5);
+    const boss = w2.actors.find((e) => e.boss)!;
+    expect(boss.species.id).toBe('moushishi');
+    w2.trainer!.x = boss.x + 8; w2.trainer!.z = boss.z;
+    w2.step({ mx: 0, mz: 0, buttons: BTN.BALL, target: boss.id });
+    expect(w2.events).toContainEqual({ t: 'ballRefuse', reason: 'boss' });
+    expect(w2.ballCount).toBe(5);
+  });
+
+  it('手持ちが いっぱい なら 預かり所へ。並べかえ・出し入れ・技の 入れかえ', () => {
+    const six = ['ponha', 'hokuchi', 'pachahashi', 'kororin', 'watabo', 'urinbo'].map((species) => ({ species, level: 10 }));
+    const w = mk(six, 9, 5);
+    const foe = w.actors.find((e) => e.side !== 0 && e.species.id === 'kororin')!;
+    w.trainer!.x = foe.x + 5; w.trainer!.z = foe.z; foe.hp = 1;
+    let boxed = false;
+    for (let f = 0; f < 900 && !boxed; f++) {
+      w.step({ mx: 0, mz: 0, buttons: f % 30 < 2 ? BTN.BALL : 0, target: foe.id });
+      boxed = w.events.some((e) => e.t === 'caught' && e.boxed);
+    }
+    expect(boxed).toBe(true);
+    expect(w.sides[0].party.length).toBe(6);
+    expect(w.boxed.length).toBe(1);
+
+    const w2 = mk(six.slice(0, 4), 9);
+    w2.reorderParty([3, 0, 1, 2]);
+    expect(w2.exportParty().map((m) => m.species)).toEqual(['kororin', 'ponha', 'hokuchi', 'pachahashi']);
+    expect(w2.playerActive()!.species.id).toBe('kororin');
+    expect(w2.playerActive()!.onField).toBe(true);
+    expect(w2.actors.filter((a) => a.side === 0 && a.onField).length).toBe(1);
+    const out = w2.removeFromParty(0)!;
+    expect(out.species).toBe('kororin');
+    expect(w2.exportParty().map((m) => m.species)).toEqual(['ponha', 'hokuchi', 'pachahashi']);
+    expect(w2.playerActive()!.species.id).toBe('ponha');
+    expect(w2.actors.filter((a) => a.side === 0 && a.onField).length).toBe(1);
+    expect(w2.addToParty(out)).toBe(true);
+    expect(w2.exportParty().length).toBe(4);
+    for (let f = 0; f < 120; f++) w2.step(idle);
+    expect(w2.setMoves(0, ['tsuru_nagi'])).toBe(true);
+    expect(w2.setMoves(0, ['yami_uchi'])).toBe(false); // まだ 覚えていない
+    expect(w2.playerActive()!.moves.map((m) => m.id)).toEqual(['tsuru_nagi']);
+  });
+
+  it('レベル 5 の 1 匹で、門の 近くの 野生と 戦って 勝てる', () => {
+    let wins = 0;
+    for (let seed = 1; seed <= 6; seed++) {
+      const w = mk([{ species: ['ponha', 'hokuchi', 'pachahashi'][seed % 3], level: 5 }], seed);
+      const foe = w.actors.find((e) => e.side !== 0 && e.species.id === 'kororin')!;
+      w.trainer!.x = foe.x + 4; w.trainer!.z = foe.z;
+      const inp: InputFrame = { mx: 0, mz: 0, buttons: 0, target: foe.id };
+      for (let f = 0; f < 60 * 60; f++) {
+        const act = w.playerActive()!;
+        if (w.mode === 'battle') {
+          const dx = foe.x - act.x, dz = foe.z - act.z, d = Math.sqrt(dx * dx + dz * dz) || 1;
+          // 届く 距離まで 寄ってから 攻める（遠くから 撃つ 種族は、撃っている あいだ 動けない）
+          const reach = act.species.attackStyle === 'ranged' ? 7 : 2;
+          inp.mx = d > reach ? dx / d : 0; inp.mz = d > reach ? dz / d : 0;
+          inp.buttons = d > reach + 1 ? 0 : f % 40 < 20 ? BTN.ATTACK : f % 120 < 4 ? BTN.M1 : 0;
+        } else { inp.mx = 0; inp.mz = 0; inp.buttons = f < 5 ? BTN.STANCE : 0; }
+        w.step(inp);
+        if (foe.fainted) { wins++; break; }
+      }
+    }
+    expect(wins).toBeGreaterThanOrEqual(5);
   });
 });
