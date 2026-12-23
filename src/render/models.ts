@@ -6,7 +6,45 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptSimplifier } from 'meshoptimizer/simplifier';
 import { toonGradient } from './actors';
+
+/** トゥーンの 材質に、ふちの 光（リムライト）を 足す。体の 丸みが 出て、背景から 浮き立つ */
+export function applyRim(m: THREE.MeshToonMaterial): THREE.MeshToonMaterial {
+  m.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', [
+      'float rimK = pow(1.0 - saturate(dot(normalize(normal), normalize(vViewPosition))), 3.0);',
+      'outgoingLight += diffuseColor.rgb * rimK * 0.6 + vec3(rimK * 0.07);',
+      '#include <opaque_fragment>',
+    ].join('\n'));
+  };
+  m.customProgramCacheKey = () => 'toon-rim';
+  return m;
+}
+
+/**
+ * 遠くで 使う 軽い 形を 作る（頂点は そのまま、三角形だけを 約 3 割に 減らす）。
+ * 近くでは 元の 形と 輪郭線、遠くでは この 形だけを 描く（1 体 約 16,000 → 約 2,400 三角形）。
+ */
+async function simplified(g: THREE.BufferGeometry): Promise<THREE.BufferGeometry | null> {
+  const pos = g.getAttribute('position') as THREE.BufferAttribute;
+  if (!g.index || !pos || (pos as unknown as { isInterleavedBufferAttribute?: boolean }).isInterleavedBufferAttribute || !(pos.array instanceof Float32Array)) return null;
+  if (g.index.count < 3000 * 3) return null;
+  try {
+    await MeshoptSimplifier.ready;
+    const idx = Uint32Array.from(g.index.array);
+    const target = Math.floor((idx.length * 0.3) / 3) * 3;
+    const [out] = MeshoptSimplifier.simplify(idx, pos.array, 3, target, 0.06);
+    if (out.length < 300 || out.length > idx.length * 0.7) return null;
+    const lg = new THREE.BufferGeometry();
+    for (const k of Object.keys(g.attributes)) lg.setAttribute(k, g.getAttribute(k));
+    lg.setIndex(new THREE.BufferAttribute(out, 1));
+    lg.boundingSphere = g.boundingSphere; lg.boundingBox = g.boundingBox;
+    return lg;
+  } catch {
+    return null;
+  }
+}
 
 export interface ModelEntry { kind: string; id: string; path: string; bytes: number }
 export interface LoadedModel {
@@ -153,14 +191,16 @@ export async function loadModel(path: string): Promise<LoadedModel> {
   const mat = (m: THREE.Mesh): THREE.MeshStandardMaterial => (Array.isArray(m.material) ? m.material[0] : m.material) as THREE.MeshStandardMaterial;
   // 部位つきで、色が 頂点の 色だけの モデルは、1 つの 骨つき メッシュに まとめる
   const canMerge = !skinned && meshes.length >= 2 && meshes.every((m) => !mat(m).map && !!m.geometry.getAttribute('color'));
-  if (canMerge && mergeParts(root, meshes, new THREE.MeshToonMaterial({ gradientMap: toonGradient(), vertexColors: true }), outline)) {
+  if (canMerge && mergeParts(root, meshes, applyRim(new THREE.MeshToonMaterial({ gradientMap: toonGradient(), vertexColors: true })), outline)) {
     return { root, height, hover, triangles: Math.round(triangles), nodes, animations: gltf.animations.map((a) => a.name), skinned: false };
   }
   for (const m of meshes) {
     const g = m.geometry;
     const old = mat(m);
-    const toon = new THREE.MeshToonMaterial({ gradientMap: toonGradient(), map: old.map ?? null, color: old.map ? 0xffffff : old.color, vertexColors: !!g.getAttribute('color') });
+    const toon = applyRim(new THREE.MeshToonMaterial({ gradientMap: toonGradient(), map: old.map ?? null, color: old.map ? 0xffffff : old.color, vertexColors: !!g.getAttribute('color') }));
+    if (old.map) old.map.anisotropy = 4;
     m.material = toon;
+    m.castShadow = true;
     if (!g.getAttribute('normal')) g.computeVertexNormals();
     if ((m as THREE.SkinnedMesh).isSkinnedMesh) {
       // 骨つきの モデル：輪郭線も 同じ 骨で 動かす
@@ -169,6 +209,18 @@ export async function loadModel(path: string): Promise<LoadedModel> {
       sl.userData.outline = true;
       sm.add(sl);
       sl.bind(sm.skeleton, sm.bindMatrix);
+      // 遠くで 使う 軽い 形（同じ 骨で 動く。輪郭線は 付けない）
+      const lg = await simplified(g);
+      if (lg && sm.parent) {
+        const low = new THREE.SkinnedMesh(lg, toon);
+        low.name = '';
+        low.userData.lod = true;
+        low.visible = false;
+        low.castShadow = true;
+        low.position.copy(sm.position); low.quaternion.copy(sm.quaternion); low.scale.copy(sm.scale);
+        sm.parent.add(low);
+        low.bind(sm.skeleton, sm.bindMatrix);
+      }
       continue;
     }
     const line = new THREE.Mesh(g, outline);

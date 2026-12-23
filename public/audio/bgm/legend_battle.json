@@ -1,0 +1,12 @@
+{
+  "loopStart": 5.410249,
+  "loopEnd": 69.410658,
+  "sampleRate": 44100,
+  "loopStartSample": 238592,
+  "loopEndSample": 3061010,
+  "matchScore": 0.9732,
+  "waveCorr": 0.2149,
+  "source": "legend_battle.mp3",
+  "model": "lyria-3.5",
+  "loudnessTarget": -15.0
+}

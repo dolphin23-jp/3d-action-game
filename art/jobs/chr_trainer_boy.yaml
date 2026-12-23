@@ -13,7 +13,7 @@ height_m: 1.4                   # 帽子や髪のてっぺんまで
 parts: [body, head, arm_L, arm_R, leg_L, leg_R]
 sockets: [overhead, ground]
 route: X
-tri_max: 3000
+tri_max: 8000
 notes: |
   - 作り方は art/jobs/QUEUE.md の「モンスターの作り方」と同じ（三面図 → 止まらずに Blender でコードから造形 → 検品 → 比較画像）。
   - 頭身: 3 頭身ほど（頭が大きく、手足は短め。前作のドット絵より少しだけ すらりとさせる）。モンスター（高さ 0.8〜1.25m）と並んで、子どもに見える大きさ。

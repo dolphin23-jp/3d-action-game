@@ -114,12 +114,12 @@ describe('合格する例と、不合格にした例', () => {
     expect(many.stats?.triangles).toBe(12 * 20 * 20 + 4 * 12);
   });
 
-  it('サイズクラスで上限が変わる（同じモデルでも M なら三角形は合格）', () => {
-    const glb = buildFixtureGlb({ bodySubdiv: 20 }); // 4,848
-    expect(codes(checkModel(glb, { ...FIXTURE_JOB, size_class: 'S' }).items, 'fail')).toEqual(['triangles']);
-    expect(codes(checkModel(glb, { ...FIXTURE_JOB, size_class: 'M' }).items, 'fail')).toEqual([]);
-    expect(LIMITS.monster.S.tris).toBe(3000);
-    expect(LIMITS.monster.M.tris).toBe(5000);
+  it('サイズクラスで上限が変わる（同じモデルでも L なら三角形は合格）', () => {
+    const glb = buildFixtureGlb({ bodySubdiv: 27 }); // 8,796
+    expect(codes(checkModel(glb, { ...FIXTURE_JOB, size_class: 'M' }).items, 'fail')).toEqual(['triangles']);
+    expect(codes(checkModel(glb, { ...FIXTURE_JOB, size_class: 'L' }).items, 'fail')).toEqual([]);
+    expect(LIMITS.monster.M.tris).toBe(8000);
+    expect(LIMITS.monster.L.tris).toBe(10000);
   });
 
   it('高さは ±10% まで合格', () => {

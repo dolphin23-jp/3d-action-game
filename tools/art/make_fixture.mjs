@@ -292,7 +292,7 @@ export function buildFixtureGlb(o = {}) {
 export const FIXTURES = [
   { name: 'ok_biped', about: '合格する二足の模型', job: 'biped', opts: {}, fail: [], warn: [] },
   { name: 'ok_floater', about: '合格する浮遊の模型（地面から 0.3m）', job: 'floater', opts: { hover: 0.3 }, fail: [], warn: [] },
-  { name: 'fail_too_many_tris', about: '三角形が多すぎ（胴を細かく割った。S の上限は 3,000）', job: 'biped', opts: { bodySubdiv: 20 }, fail: ['triangles'], warn: [] },
+  { name: 'fail_too_many_tris', about: '三角形が多すぎ（胴を細かく割った。S の上限は 8,000）', job: 'biped', opts: { bodySubdiv: 27 }, fail: ['triangles'], warn: [] },
   { name: 'fail_origin_side', about: '原点ずれ（横に 0.5m）', job: 'biped', opts: { rootTranslation: [0.5, 0, 0] }, fail: ['center'], warn: ['sockets'] },
   { name: 'fail_origin_floating', about: '原点ずれ（二足なのに 0.2m 浮いている）', job: 'biped', opts: { rootTranslation: [0, 0.2, 0] }, fail: ['foot'], warn: ['sockets'] },
   { name: 'fail_origin_sunk', about: '原点ずれ（体のまん中が原点。地面にめりこむ）', job: 'biped', opts: { rootTranslation: [0, -0.25, 0] }, fail: ['foot'], warn: ['sockets'] },
@@ -300,7 +300,7 @@ export const FIXTURES = [
   { name: 'fail_missing_socket', about: '目印が足りない（overhead がない）', job: 'biped', opts: { omit: ['overhead'] }, fail: ['sockets'], warn: [] },
   { name: 'fail_normal_map', about: '法線マップ付き（テクスチャも 2 枚になる）', job: 'biped', opts: { normalMap: true }, fail: ['material', 'textures'], warn: [] },
   { name: 'fail_metal_rough_map', about: '金属・粗さの地図付き', job: 'biped', opts: { metallicRoughnessMap: true }, fail: ['material', 'textures'], warn: [] },
-  { name: 'fail_big_texture', about: 'テクスチャが大きすぎ（1024。S の上限は 512）', job: 'biped', opts: { textureSize: 1024 }, fail: ['texture_size'], warn: [] },
+  { name: 'fail_big_texture', about: 'テクスチャが大きすぎ（2048。S の上限は 1024）', job: 'biped', opts: { textureSize: 2048 }, fail: ['texture_size'], warn: [] },
   { name: 'fail_too_tall', about: '高さが発注書と合わない（1.5 倍）', job: 'biped', opts: { geomScale: 1.5 }, fail: ['height'], warn: [] },
   { name: 'fail_root_scale', about: 'ルートの拡大縮小が適用されていない（100 倍の形に 0.01 倍）', job: 'biped', opts: { geomScale: 100, rootScale: [0.01, 0.01, 0.01] }, fail: ['root_transform'], warn: [] },
   { name: 'fail_root_rotation', about: 'ルートの回転が適用されていない（Y 軸に 180 度。後ろ向きにもなる）', job: 'biped', opts: { rootRotation: [0, 1, 0, 0] }, fail: ['root_transform', 'facing'], warn: [] },

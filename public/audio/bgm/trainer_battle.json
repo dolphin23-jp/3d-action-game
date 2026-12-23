@@ -1,0 +1,12 @@
+{
+  "loopStart": 3.157914,
+  "loopEnd": 71.285215,
+  "sampleRate": 44100,
+  "loopStartSample": 139264,
+  "loopEndSample": 3143678,
+  "matchScore": 0.9939,
+  "waveCorr": 0.3688,
+  "source": "trainer_battle.mp3",
+  "model": "elevenlabs_music_v2_5",
+  "loudnessTarget": -15.0
+}

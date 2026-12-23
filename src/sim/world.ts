@@ -4,13 +4,14 @@
  * 同じ シードと 同じ 入力の 列なら、結果は かならず 同じに なる。
  */
 import {
-  MOVES, SPECIES, SIZE_POISE, SIZE_RADIUS, basicMelee, basicRanged, calcStats, swapMoveOf,
-  type ActionMove, type BoostKey, type StatusId,
+  MAX_LEVEL, MOVES, SPECIES, SIZE_POISE, SIZE_RADIUS, basicMelee, basicRanged, calcStats, catchValue, expForLevel, expGain,
+  knownMoves, movesAtLevel, shakeChance, swapMoveOf,
+  type ActionMove, type BoostKey, type SpeciesDef, type StatusId,
 } from './defs';
 import { clamp, cosDeg, dist, len, mixHash, rngCreate, rngInt, rngNext, sinDeg, type Rng } from './math';
 import {
   BTN, MOVE_BTNS, ZERO_INPUT,
-  type Actor, type AttackInst, type FieldConfig, type Ground, type InputFrame, type Npc, type PartyMember,
+  type Actor, type AttackInst, type Ball, type FieldConfig, type Ground, type InputFrame, type Npc, type PartyMember,
   type Shot, type Side, type SimEvent, type Threat, type Trainer, type WorldConfig,
 } from './state';
 import { HZ, TUNE } from './tuning';
@@ -54,6 +55,15 @@ export class World {
   npcBattle = -1;
   calmT = 0;
 
+  // 捕獲
+  balls: Ball[] = [];
+  /** 残りの カプセル */
+  ballCount = 0;
+  ballBonus = 1;
+  /** 手持ちが いっぱいの ときに 捕まえた もの（画面の 側が 預かり所へ 移す） */
+  boxed: PartyMember[] = [];
+  private ballSeq = 0;
+
   private seq = 0;
   private shotSeq = 0;
 
@@ -63,29 +73,36 @@ export class World {
 
     const p = this.addSide('tag', cfg.playerCtrl === 'player' ? 'player' : 'ai', cfg.playerCtrl === 'player' ? 0 : cfg.playerCtrl);
     for (const m of cfg.player) this.addActor(p, m);
-    p.tag = p.party.slice(0, 3).map((_, i) => i);
+    this.resetTag(p);
+    this.ballCount = cfg.balls ?? 0;
+    this.ballBonus = cfg.ballBonus ?? 1;
 
     if (cfg.field) {
       this.field = cfg.field;
       this.mode = 'explore';
-      const c = cfg.field.camp;
-      this.trainer = { x: c.x, z: c.z + 2, fx: 0, fz: 1, moving: 0 };
-      const lead = this.active(p)!;
-      lead.onField = true; lead.state = 'idle';
-      lead.x = c.x + 1.5; lead.z = c.z + 1;
+      const st = this.startPoint();
+      this.trainer = { x: st.x, z: st.z, fx: st.fx ?? 0, fz: st.fz ?? 1, moving: 0 };
+      const lead = this.active(p);
+      if (lead) {
+        lead.onField = true; lead.state = 'idle';
+        lead.x = st.x + 1.5; lead.z = st.z - 1;
+        this.ground.pushOut(lead, lead.radius);
+      }
       const wild = this.addSide('herd', 'ai', 1);
       for (const w of cfg.field.wild) {
         const a = this.addActor(wild, w);
         a.x = w.x; a.z = w.z; a.group = w.group; a.behavior = w.behavior;
         a.onField = true; a.state = 'idle';
         a.ai!.homeX = w.x; a.ai!.homeZ = w.z; a.ai!.wanderX = w.x; a.ai!.wanderZ = w.z;
-        if (a.boss) a.ai!.level = 2;
+        // 野生の かしこさ：はじめの 相手は のんびり、ヌシは 手ごわい
+        a.ai!.level = a.boss ? 2 : w.level < 6 ? 0 : 1;
       }
       for (const n of cfg.field.npcs) {
         const s = this.addSide('tag', 'ai', n.aiLevel);
         for (const m of n.party) this.addActor(s, m);
         s.tag = s.party.slice(0, 3).map((_, i) => i);
-        this.npcs.push({ id: this.npcs.length, name: n.name, x: n.x, z: n.z, side: s.id, defeated: false });
+        s.defeated = !!n.defeated;
+        this.npcs.push({ id: this.npcs.length, name: n.name, x: n.x, z: n.z, side: s.id, defeated: !!n.defeated, auto: n.auto !== false, key: n.key ?? n.name });
       }
     } else if (cfg.foe) {
       const f = this.addSide('tag', 'ai', cfg.foe.aiLevel);
@@ -109,15 +126,17 @@ export class World {
     const sp = SPECIES[m.species];
     if (!sp) throw new Error(`種族が ない: ${m.species}`);
     const stats = calcStats(sp, m.level);
-    const boss = !!sp.boss;
-    const maxHp = Math.floor(stats.hp * TUNE.hpK * (boss ? TUNE.bossHpK : 1));
+    const boss = !!m.boss;
+    const wild = side.mode === 'herd' && !boss;
+    const maxHp = Math.floor(stats.hp * TUNE.hpK * (boss ? TUNE.bossHpK : wild ? TUNE.wildHpK : 1));
     const norm = clamp((sp.base[5] - 20) / 110, 0, 1);
     const maxPoise = Math.floor((SIZE_POISE[sp.size] + (sp.base[2] + sp.base[4]) / 6) * (boss ? 1.6 : 1));
     const cat = sp.base[1] >= sp.base[3] ? 'physical' : 'special';
     const id = this.actors.length;
     const a: Actor = {
-      id, side: side.id, slot: side.party.length, species: sp, level: m.level, stats, types: sp.types,
-      moves: sp.moves.map((k) => {
+      id, side: side.id, slot: side.party.length, species: sp, level: m.level,
+      exp: Math.max(m.exp ?? 0, expForLevel(sp.growth, m.level)), stats, types: sp.types,
+      moves: (m.moves ?? movesAtLevel(sp, m.level)).slice(0, 4).map((k) => {
         const mv = MOVES[k];
         if (!mv) throw new Error(`技が ない: ${k}`);
         return mv;
@@ -139,9 +158,35 @@ export class World {
       engaged: false, group: -1, behavior: 'territorial', returning: false, respawnT: 0,
       ai: side.ctrl === 'ai' ? aiCreate(rngInt(this.rng, 1, 0x7fffffff), side.aiLevel) : null,
     };
+    if (m.hpFrac !== undefined) {
+      a.hp = Math.floor(a.maxHp * clamp(m.hpFrac, 0, 1));
+      if (a.hp <= 0) { a.hp = 0; a.fainted = true; }
+    }
     this.actors.push(a);
     side.party.push(id);
     return a;
+  }
+
+  /** タッグ枠を、手持ちの 前から 元気な 3 体に する */
+  private resetTag(s: Side): void {
+    const tag: number[] = [];
+    for (let i = 0; i < s.party.length && tag.length < 3; i++) if (!this.actors[s.party[i]].fainted) tag.push(i);
+    for (let i = 0; i < s.party.length && tag.length < 3; i++) if (!tag.includes(i)) tag.push(i);
+    s.tag = tag; s.active = 0;
+  }
+
+  private startPoint(): { x: number; z: number; fx?: number; fz?: number } {
+    const f = this.field!;
+    if (f.start) return f.start;
+    if (f.camp) return { x: f.camp.x, z: f.camp.z + 2 };
+    return { x: 0, z: 0 };
+  }
+
+  private homePoint(): { x: number; z: number } {
+    const f = this.field!;
+    if (f.home) return f.home;
+    if (f.camp) return { x: f.camp.x, z: f.camp.z + 2 };
+    return this.startPoint();
   }
 
   // ── しらべる ──
@@ -186,6 +231,8 @@ export class World {
   engagedCount(): number {
     let n = 0;
     for (const e of this.actors) if (e.side !== 0 && this.alive(e) && this.isEngaged(e)) n++;
+    // カプセルの 中で ゆれている 相手も、まだ 戦いの うち
+    for (const b of this.balls) if (b.phase === 'shake') n++;
     return n;
   }
 
@@ -205,6 +252,7 @@ export class World {
     for (const s of this.sides) if (s.mode === 'tag') this.stepSwap(s);
     for (const a of this.actors) if (a.onField) this.stepActor(a);
     this.stepShots();
+    this.stepBalls(input);
     this.separate();
     this.stepFaint();
   }
@@ -729,6 +777,263 @@ export class World {
     const s = this.sides[a.side];
     if (s.mode === 'tag') s.faintT = TUNE.faintSwapFrames;
     else a.respawnT = TUNE.respawnFrames;
+    if (a.side !== 0 && this.field) this.awardExp(a);
+  }
+
+  // ── 育成（経験値・レベル・技・進化。DESIGN §4.22） ──
+
+  /** 相手 1 体ぶんの 経験値を、元気な 手持ち ぜんぶに 配る（場に 出ていない 仲間は 半分） */
+  private awardExp(foe: Actor): void {
+    const ps = this.sides[0];
+    const act = this.active(ps);
+    for (const id of ps.party) {
+      const a = this.actors[id];
+      if (a.fainted) continue;
+      const share = a === act ? 1 : TUNE.expShare;
+      this.addExp(a, Math.floor(expGain(foe.species.expYield, foe.level, a.level, share) * TUNE.expK * (foe.boss ? 2 : 1)));
+    }
+  }
+
+  addExp(a: Actor, amount: number): void {
+    if (a.level >= MAX_LEVEL || amount <= 0) return;
+    a.exp += amount;
+    this.events.push({ t: 'exp', id: a.id, amount });
+    while (a.level < MAX_LEVEL && a.exp >= expForLevel(a.species.growth, a.level + 1)) {
+      a.level++;
+      this.refit(a, a.species);
+      this.events.push({ t: 'levelup', id: a.id, level: a.level });
+      for (const [lv, mid] of a.species.learn) {
+        if (lv !== a.level || a.moves.some((m) => m.id === mid)) continue;
+        const equipped = a.moves.length < 4;
+        if (equipped) a.moves.push(MOVES[mid]);
+        this.events.push({ t: 'learn', id: a.id, move: mid, equipped });
+      }
+    }
+  }
+
+  /** レベルや 種族が 変わった あと、能力を 計算しなおす（HP は 増えた ぶんだけ 増える） */
+  private refit(a: Actor, sp: SpeciesDef): void {
+    const stats = calcStats(sp, a.level);
+    const wild = this.sides[a.side].mode === 'herd' && !a.boss;
+    const maxHp = Math.floor(stats.hp * TUNE.hpK * (a.boss ? TUNE.bossHpK : wild ? TUNE.wildHpK : 1));
+    const norm = clamp((sp.base[5] - 20) / 110, 0, 1);
+    const cat = sp.base[1] >= sp.base[3] ? 'physical' : 'special';
+    if (!a.fainted) a.hp = Math.min(maxHp, a.hp + Math.max(0, maxHp - a.maxHp));
+    a.species = sp; a.stats = stats; a.types = sp.types; a.maxHp = maxHp;
+    a.maxPoise = Math.floor((SIZE_POISE[sp.size] + (sp.base[2] + sp.base[4]) / 6) * (a.boss ? 1.6 : 1));
+    a.poise = Math.min(a.poise, a.maxPoise);
+    a.basic = sp.attackStyle === 'melee' ? basicMelee(sp.types[0], cat) : basicRanged(sp.types[0], cat);
+    a.swapMove = swapMoveOf(sp);
+    a.radius = SIZE_RADIUS[sp.size];
+    a.speed = TUNE.baseSpeed * (TUNE.speedMin + (TUNE.speedMax - TUNE.speedMin) * norm);
+    a.cdRate = TUNE.cdRateMin + (TUNE.cdRateMax - TUNE.cdRateMin) * norm;
+  }
+
+  private checkEvolve(): void {
+    for (const id of this.sides[0].party) {
+      const a = this.actors[id];
+      const evo = a.species.evo;
+      if (!evo || a.fainted || a.level < evo.level) continue;
+      const to = SPECIES[evo.to];
+      if (!to) continue;
+      const from = a.species.id;
+      a.attack = null; a.combo = 0;
+      this.refit(a, to);
+      this.events.push({ t: 'evolve', id: a.id, from, to: to.id });
+      return;
+    }
+  }
+
+  // ── 捕獲（DESIGN §4.21） ──
+
+  private stepBalls(input: InputFrame): void {
+    const tr = this.trainer;
+    if (tr && (input.buttons & BTN.BALL) && !(this.lastBall & BTN.BALL)) this.throwBall(input.target);
+    this.lastBall = input.buttons;
+    for (let i = this.balls.length - 1; i >= 0; i--) {
+      const b = this.balls[i];
+      const t = this.actors[b.target];
+      b.t++;
+      if (b.phase === 'fly') {
+        if (!this.alive(t)) { this.balls.splice(i, 1); this.ballCount++; continue; }
+        const k = b.t / b.dur;
+        b.x = b.sx + (t.x - b.sx) * k; b.z = b.sz + (t.z - b.sz) * k;
+        if (b.t < b.dur) continue;
+        // 当たった：中へ 入る
+        const behind = (t.x - b.sx) * t.fx + (t.z - b.sz) * t.fz > 0.3 * dist(t.x, t.z, b.sx, b.sz);
+        const a = catchValue(t.species.catchRate, t.hp, t.maxHp, b.bonus, t.status !== null, t.state === 'break', behind);
+        b.chance = shakeChance(a);
+        b.phase = 'shake'; b.t = 0; b.shakes = 0; b.x = t.x; b.z = t.z;
+        t.onField = false; t.attack = null; t.combo = 0; t.moving = 0;
+        if (!t.engaged) this.engageGroup(t);
+        this.events.push({ t: 'ballIn', ball: b.id, target: t.id });
+        continue;
+      }
+      if (b.t < TUNE.ballShakeFrames) continue;
+      b.t = 0;
+      if (rngNext(this.rng) >= b.chance) {
+        // 出てきた
+        t.onField = true; t.state = 'idle'; t.t = 0; t.invul = TUNE.ballEscapeInvul; t.engaged = true; t.returning = false;
+        this.events.push({ t: 'ballBreak', ball: b.id, target: t.id });
+        this.balls.splice(i, 1);
+        continue;
+      }
+      b.shakes++;
+      this.events.push({ t: 'ballShake', ball: b.id, n: b.shakes });
+      if (b.shakes < TUNE.ballShakes) continue;
+      this.balls.splice(i, 1);
+      this.capture(t);
+    }
+  }
+
+  private lastBall = 0;
+
+  private throwBall(targetId: number): void {
+    const tr = this.trainer!;
+    // 1 度に 投げられるのは 1 個（ゆれている あいだは 次を 投げない）
+    if (this.balls.length > 0) return;
+    if (this.ballCount <= 0) { this.events.push({ t: 'ballRefuse', reason: 'none' }); return; }
+    let t: Actor | null = targetId >= 0 ? this.actors[targetId] ?? null : null;
+    if (t && (!this.alive(t) || t.side === 0)) t = null;
+    if (!t) {
+      let bd = 1e9;
+      for (const e of this.actors) {
+        if (e.side === 0 || !this.alive(e)) continue;
+        const d = dist(e.x, e.z, tr.x, tr.z);
+        if (d < bd) { bd = d; t = e; }
+      }
+    }
+    if (!t || dist(t.x, t.z, tr.x, tr.z) > TUNE.ballRange) { this.events.push({ t: 'ballRefuse', reason: 'far' }); return; }
+    if (this.sides[t.side].mode !== 'herd') { this.events.push({ t: 'ballRefuse', reason: 'trainer' }); return; }
+    // ヌシは、体勢を くずした ときだけ カプセルに 入る
+    if (t.boss && t.state !== 'break') { this.events.push({ t: 'ballRefuse', reason: 'boss' }); return; }
+    const d = dist(t.x, t.z, tr.x, tr.z);
+    const b: Ball = {
+      id: this.ballSeq++, target: t.id, x: tr.x, z: tr.z, sx: tr.x, sz: tr.z, phase: 'fly', t: 0,
+      dur: clamp(Math.floor((d / TUNE.ballSpeed) * HZ), 10, 44), shakes: 0, chance: 0, bonus: this.ballBonus,
+    };
+    this.balls.push(b);
+    this.ballCount--;
+    if (d > 0.01) { tr.fx = (t.x - tr.x) / d; tr.fz = (t.z - tr.z) / d; }
+    this.events.push({ t: 'ballThrow', ball: b.id, target: t.id });
+  }
+
+  private capture(t: Actor): void {
+    const ps = this.sides[0];
+    const hpFrac = t.hp / t.maxHp;
+    // 野から いなくなる（しばらくすると、同じ 場所に 別の 個体が 出る）
+    t.fainted = true; t.state = 'faint'; t.t = 40; t.hp = 0; t.onField = false; t.engaged = false;
+    t.respawnT = TUNE.respawnFrames; t.status = null;
+    this.awardExp(t);
+    const mon: PartyMember = { species: t.species.id, level: t.level, moves: t.moves.map((m) => m.id), hpFrac };
+    const boxed = ps.party.length >= TUNE.partyMax;
+    let id = -1;
+    if (boxed) this.boxed.push(mon);
+    else {
+      const a = this.addActor(ps, mon);
+      a.ai = null;
+      id = a.id;
+      if (ps.tag.length < 3) ps.tag.push(ps.party.length - 1);
+    }
+    this.events.push({ t: 'caught', id, species: t.species.id, level: t.level, boxed });
+  }
+
+  // ── 手持ちの 出し入れ（画面の 側から 呼ぶ。探索中だけ） ──
+
+  /** 手持ちの いまの 状態（セーブ用） */
+  exportParty(): PartyMember[] {
+    return this.sides[0].party.map((id) => {
+      const a = this.actors[id];
+      return { species: a.species.id, level: a.level, exp: a.exp, moves: a.moves.map((m) => m.id), hpFrac: a.fainted ? 0 : a.hp / a.maxHp };
+    });
+  }
+
+  /** 手持ちの 並びを 変える（order は、いまの 並びの 位置の 列） */
+  reorderParty(order: number[]): void {
+    const ps = this.sides[0];
+    if (order.length !== ps.party.length || this.mode !== 'explore') return;
+    const was = this.active(ps);
+    ps.party = order.map((i) => ps.party[i]);
+    ps.party.forEach((id, i) => { this.actors[id].slot = i; });
+    this.resetTag(ps);
+    this.showLead(was);
+  }
+
+  /** 手持ちに 加える（預かり所から 出す・もらう） */
+  addToParty(m: PartyMember): boolean {
+    const ps = this.sides[0];
+    if (ps.party.length >= TUNE.partyMax) return false;
+    const was = this.active(ps);
+    const a = this.addActor(ps, m);
+    a.ai = null;
+    this.resetTag(ps);
+    this.showLead(was);
+    return true;
+  }
+
+  /** 手持ちから 外す（預かり所へ）。外した 1 体の 状態を 返す。最後の 元気な 1 体は 外せない */
+  removeFromParty(index: number): PartyMember | null {
+    const ps = this.sides[0];
+    if (this.mode !== 'explore' || index < 0 || index >= ps.party.length) return null;
+    const a = this.actors[ps.party[index]];
+    const others = ps.party.filter((id) => id !== a.id && !this.actors[id].fainted).length;
+    if (others === 0) return null;
+    const was = this.active(ps);
+    const out = this.exportParty()[index];
+    ps.party.splice(index, 1);
+    ps.party.forEach((id, i) => { this.actors[id].slot = i; });
+    a.onField = false; a.state = 'bench'; a.fainted = true; a.hp = 0;
+    this.resetTag(ps);
+    this.showLead(was === a ? null : was);
+    return out;
+  }
+
+  private showLead(was: Actor | null): void {
+    const ps = this.sides[0], tr = this.trainer;
+    const lead = this.active(ps);
+    if (was && was !== lead) { was.onField = false; was.state = 'bench'; }
+    if (!lead || lead.fainted || !tr) return;
+    if (!lead.onField) {
+      lead.onField = true; lead.state = 'idle'; lead.t = 0; lead.attack = null;
+      lead.x = was ? was.x : tr.x + 1.2; lead.z = was ? was.z : tr.z;
+    }
+  }
+
+  /** 使う 技を 入れかえる（覚えている 技の 中から） */
+  setMoves(index: number, moves: string[]): boolean {
+    const a = this.actors[this.sides[0].party[index]];
+    if (!a || moves.length === 0 || moves.length > 4) return false;
+    const known = knownMoves(a.species, a.level);
+    for (const m of moves) if (!known.includes(m) || !MOVES[m]) return false;
+    a.moves = moves.map((m) => MOVES[m]);
+    for (let i = 0; i < a.cd.length; i++) a.cd[i] = 0;
+    return true;
+  }
+
+  /** 道具で 回復する。frac は 最大 HP に 対する 割合。revive なら 倒れた 仲間を 起こす。使えたら true */
+  useHeal(index: number, frac: number, revive: boolean): boolean {
+    const ps = this.sides[0];
+    const a = this.actors[ps.party[index]];
+    if (!a) return false;
+    if (revive) {
+      if (!a.fainted) return false;
+      a.fainted = false; a.hp = Math.max(1, Math.floor(a.maxHp * frac)); a.poise = a.maxPoise;
+      if (!a.onField) a.state = 'bench';
+      if (this.mode === 'explore') { const was = this.active(ps); this.resetTag(ps); this.showLead(was); }
+    } else {
+      if (a.fainted || a.hp >= a.maxHp) return false;
+      a.hp = Math.min(a.maxHp, a.hp + Math.ceil(a.maxHp * frac));
+    }
+    this.events.push({ t: 'heal', id: a.id, amount: 0 });
+    return true;
+  }
+
+  /** 話しかけて 始める 勝負（試練の主など） */
+  challenge(npcId: number): boolean {
+    const n = this.npcs[npcId];
+    if (!n || n.defeated || this.npcBattle >= 0 || this.mode !== 'explore') return false;
+    this.startNpcBattle(n);
+    return true;
   }
 
   /** 重なった モンスターを 押しはなす */
@@ -834,16 +1139,18 @@ export class World {
         if (l > 0.001) { tr.fx = fx / l; tr.fz = fz / l; }
         tr.moving = m;
       }
-      // 手持ちは 少しずつ 回復する（パイロットの 便宜）
+      // 元気な 手持ちは、歩いていると 少しずつ 回復する（倒れた 仲間は、休むか 道具で 起こす）
       if (this.frame % 30 === 0) {
         for (const id of ps.party) {
           const a = this.actors[id];
-          if (a.fainted) { a.fainted = false; a.hp = 1; if (!a.onField) a.state = 'bench'; }
+          if (a.fainted) continue;
           a.hp = Math.min(a.maxHp, a.hp + Math.ceil((a.maxHp * TUNE.regenOutOfBattlePerSec) / 2));
         }
       }
       // たき火で 休む
-      if (dist(tr.x, tr.z, f.camp.x, f.camp.z) < 2.2 && this.frame % 60 === 0) this.rest();
+      if (f.camp && dist(tr.x, tr.z, f.camp.x, f.camp.z) < 2.2 && this.frame % 60 === 0) this.rest();
+      // 進化（戦いが 終わってから、1 体ずつ）
+      if (this.frame % 45 === 0) this.checkEvolve();
       // なわばりに 入ると 向かってくる
       for (const e of this.actors) {
         if (e.side === 0 || !this.alive(e) || this.sides[e.side].mode !== 'herd') continue;
@@ -853,7 +1160,7 @@ export class World {
       }
       // トレーナーに 近づくと 勝負
       for (const n of this.npcs) {
-        if (n.defeated || dist(n.x, n.z, tr.x, tr.z) > 5.5) continue;
+        if (n.defeated || !n.auto || dist(n.x, n.z, tr.x, tr.z) > 5.5) continue;
         this.startNpcBattle(n);
         break;
       }
@@ -951,17 +1258,33 @@ export class World {
       if (a.hp < a.maxHp || a.fainted) changed = true;
       this.healFull(a);
     }
-    for (const n of this.npcs) {
-      if (!n.defeated) continue;
-      changed = true;
-      n.defeated = false;
-      const s = this.sides[n.side];
-      s.defeated = false; s.active = 0; s.swapCd = 0;
-      s.tag = s.party.slice(0, 3).map((_, i) => i);
-      for (const id of s.party) { this.healFull(this.actors[id]); this.actors[id].onField = false; this.actors[id].state = 'bench'; }
-    }
     for (const e of this.actors) if (e.side !== 0 && e.fainted && this.sides[e.side].mode === 'herd') { this.reviveWild(e); changed = true; }
-    if (changed) this.events.push({ t: 'rest' });
+    if (changed) {
+      // 先頭が 倒れていた なら、元気に なった 先頭を 出しなおす
+      const lead = this.active(ps);
+      if (lead && !lead.onField && this.trainer) {
+        lead.onField = true; lead.state = 'idle'; lead.t = 0;
+        lead.x = this.trainer.x + 1.2; lead.z = this.trainer.z;
+      }
+      this.events.push({ t: 'rest' });
+    }
+  }
+
+  /** 町の 回復所など：手持ちを 全回復する（画面の 側から 呼ぶ） */
+  healParty(): void {
+    const ps = this.sides[0];
+    for (const id of ps.party) this.healFull(this.actors[id]);
+    if (this.mode === 'explore') {
+      const was = this.active(ps);
+      this.resetTag(ps);
+      const lead = this.active(ps);
+      if (was && lead && was !== lead) { was.onField = false; was.state = 'bench'; }
+      if (lead && !lead.onField && this.trainer) {
+        lead.onField = true; lead.state = 'idle'; lead.t = 0;
+        lead.x = this.trainer.x + 1.2; lead.z = this.trainer.z;
+      }
+    }
+    this.events.push({ t: 'rest' });
   }
 
   private healFull(a: Actor): void {
@@ -974,15 +1297,19 @@ export class World {
 
   /** 手持ちが 全滅：たき火へ もどる */
   private whiteout(): void {
-    const f = this.field!, tr = this.trainer!, ps = this.sides[0];
-    ps.defeated = false; ps.active = 0; ps.swapCd = 0;
-    ps.tag = ps.party.slice(0, 3).map((_, i) => i);
+    const tr = this.trainer!, ps = this.sides[0];
+    const home = this.homePoint();
+    ps.defeated = false; ps.swapCd = 0;
     for (const id of ps.party) { const a = this.actors[id]; a.onField = false; this.healFull(a); a.state = 'bench'; }
+    this.resetTag(ps);
     const lead = this.active(ps)!;
     lead.onField = true; lead.state = 'idle'; lead.t = 0;
-    tr.x = f.camp.x; tr.z = f.camp.z + 2; tr.fx = 0; tr.fz = 1;
-    lead.x = f.camp.x + 1.5; lead.z = f.camp.z + 1;
+    tr.x = home.x; tr.z = home.z; tr.fx = 0; tr.fz = 1;
+    lead.x = home.x + 1.5; lead.z = home.z - 1;
     this.shots.length = 0;
+    // 飛んでいる カプセルは 消え、中の 相手は 外へ 出る
+    for (const b of this.balls) if (b.phase === 'shake') { const t = this.actors[b.target]; t.onField = true; t.state = 'idle'; t.t = 0; }
+    this.balls.length = 0;
     for (const e of this.actors) {
       if (e.side === 0) continue;
       const s = this.sides[e.side];
@@ -990,6 +1317,7 @@ export class World {
       else { e.onField = false; this.healFull(e); e.state = 'bench'; }
     }
     for (const n of this.npcs) {
+      if (n.defeated) continue;
       const s = this.sides[n.side];
       s.defeated = false; s.active = 0; s.tag = s.party.slice(0, 3).map((_, i) => i);
     }

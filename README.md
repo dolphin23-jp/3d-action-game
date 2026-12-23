@@ -4,7 +4,7 @@
 前作 [Samplegame](https://github.com/dolphin23-jp/Samplegame)（2D のコマンドバトル）の世界と仕組みを受け継ぐ。
 
 - 遊ぶ環境: iPad・iPhone（Safari、横持ち。GitHub Pages / PWA）
-- いまの段階: **P0 パイロット**（見た目は仮。手ざわりと性能を実機で確かめるための試作）
+- いまの段階: **P1 縦切り**（町 1・フィールド 1・ヌシ 1・試練 1 を 通しで 遊べる。物語と 文書は まだ）
 - 設計書: [docs/DESIGN.md](docs/DESIGN.md)（進み具合と、実機で見てほしいことは §12）
 - アートの作り方（Claude と Antigravity の分業）: [docs/ART_PIPELINE.md](docs/ART_PIPELINE.md)、共通ルール [AGENTS.md](AGENTS.md)
 
@@ -21,6 +21,8 @@
 | わざ 1〜4 | 右下のボタン | U I O P | △ ○ R1 R2 |
 | 交代 | 右の名前のボタン | Q ／ E | L1 ／ L2 |
 | いけ！・もどれ | 「いけ！」 | F | Share |
+| カプセルを 投げる | カプセルの ボタン | R | L3 |
+| はなす・会話を 送る | 人の 近くで「はなす」／会話の 窓を タップ | J ／ Enter | □ |
 | 狙いの切りかえ | ▼、または相手の名前をタップ | Tab | R3 |
 | メニュー | ≡ | Esc | Options |
 
@@ -41,6 +43,7 @@ npm run art:check  # アートの検品（発注書と納品された .glb）
 | `src/sim/` | 戦闘と探索の計算。描画にも DOM にも依存しない。1 秒 60 ステップの固定ステップで、同じシードと同じ入力なら同じ結果 |
 | `src/world/` | フィールドの地形をコードとデータから作る |
 | `src/render/` | three.js の描画（地形、仮モデル、予兆、納品されたモデルの読みこみ） |
-| `src/engine/` `src/ui/` `src/audio/` `src/game/` | 入力、画面の表示とボタン、効果音、全体の進行 |
-| `art/` `public/models/` | アートの発注書・台帳・参照画像と、納品されたモデル |
+| `src/engine/` `src/ui/` `src/audio/` `src/game/` | 入力、画面の表示とボタン・会話、効果音と曲、全体の進行（セーブ・ゾーンの切りかえ・町の機能・メニュー） |
+| `art/` `public/models/` `public/textures/` | アートの発注書・台帳・参照画像と、納品されたモデル・アイコン・顔の絵 |
+| `public/audio/bgm/` | 曲（前作から引き継いだもの。前奏のあと、決まった区間をくり返す） |
 | `tools/` `tests/` | 計測・画面確認・検品の道具と、テスト |

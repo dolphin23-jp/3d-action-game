@@ -44,17 +44,19 @@ export const LIMITS = {
   maxTextures: 1,
   /** モンスター: サイズクラスごとの三角形と、テクスチャの一辺 */
   monster: {
-    XS: { tris: 3000, tex: 512 },
-    S: { tris: 3000, tex: 512 },
-    M: { tris: 5000, tex: 1024 },
-    L: { tris: 6500, tex: 1024 },
-    XL: { tris: 8000, tex: 1024 },
-    XXL: { tris: 8000, tex: 1024 },
+    // 2026-12-23：三面図からの 生成（ルート Y′。約 8,000 三角形・1024）に 合わせて 引き上げた。
+    // 遠くの 個体は、ゲーム側が 読みこみ時に 作る 軽い 形（約 3 割）で 描く（src/render/models.ts）
+    XS: { tris: 8000, tex: 1024 },
+    S: { tris: 8000, tex: 1024 },
+    M: { tris: 8000, tex: 1024 },
+    L: { tris: 10000, tex: 1024 },
+    XL: { tris: 12000, tex: 1024 },
+    XXL: { tris: 12000, tex: 1024 },
   },
   /** ヌシの三角形 */
   bossTris: 15000,
   /** そのほかの種別（テクスチャの一辺は規格に数字がないので仮に決めた） */
-  character: { tris: 5000, tex: 1024 },
+  character: { tris: 8000, tex: 1024 },
   prop: { tris: 1500, tex: 512 },
   building: { tris: 4000, tex: 1024 },
   /** 発注書なしで 1 ファイルを調べるときの目安 */

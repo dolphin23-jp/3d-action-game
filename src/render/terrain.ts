@@ -6,9 +6,10 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { hash2 } from '../sim/math';
 import type { Prop, Zone } from '../world/zone';
+import { noiseTexture, type Environment } from './env';
 
 const CHUNK = 64;
-const PROP_CHUNK = 128;
+const PROP_CHUNK = 64;
 
 function paint(g: THREE.BufferGeometry, color: number): THREE.BufferGeometry {
   const ng = g.index ? g.toNonIndexed() : g;
@@ -29,8 +30,13 @@ export function mergeColored(parts: [THREE.BufferGeometry, number][]): THREE.Buf
 
 export interface TerrainView {
   group: THREE.Group;
-  /** カメラの 位置に 合わせて、近くの 草だけを 出す */
-  update(cx: number, cz: number, grassDist: number): void;
+  /** 見ている 場所に 合わせて、木の 遠近・草・水を 動かす。px・pz は 草を かき分ける 主人公の 位置 */
+  update(cx: number, cz: number, time: number, env: Environment, px: number, pz: number): void;
+  /** 草の 量（0 = なし、1 = ふつう、2 = 多い） */
+  setGrass(level: number): void;
+  /** 建物と 手置きの 小物を 置く（形が 読めた 物だけ） */
+  setPlaced(geos: PropGeos): void;
+  dispose(): void;
   /** 納品された 小物（id → 形）で、仮の 木・岩・草を 置きかえる。無い id は 仮の ままに する */
   setProps(geos: PropGeos): void;
 }
@@ -52,7 +58,36 @@ interface PropVariant {
 export function buildTerrain(zone: Zone): TerrainView {
   const group = new THREE.Group();
   const size = zone.size, cell = zone.cell;
+  /** 草木・岩・建物・小物（頂点の 色） */
   const landMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  // カメラの すぐ 前に 来た 木や 建物は、網目で 透かす（主人公が かくれて 見えなく ならない ように）
+  landMat.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <clipping_planes_fragment>', [
+      '#include <clipping_planes_fragment>',
+      'float nearD = length(vViewPosition);',
+      'if (nearD < 5.5) {',
+      '  float nearT = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));',
+      '  if (smoothstep(2.2, 5.5, nearD) < nearT) discard;',
+      '}',
+    ].join('\n'));
+  };
+  /** 地面：頂点の 色に、細かい 模様（土や 草の むら）を 重ねる */
+  const groundMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  groundMat.onBeforeCompile = (sh) => {
+    sh.uniforms.uNoise = { value: noiseTexture() };
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWp;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWp = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWp;\nuniform sampler2D uNoise;')
+      .replace('#include <color_fragment>', [
+        '#include <color_fragment>',
+        'float gn1 = texture2D(uNoise, vWp.xz * 0.043).g;',
+        'float gn2 = texture2D(uNoise, vWp.xz * 0.29).g;',
+        'float gn3 = texture2D(uNoise, vWp.xz * 0.0093).r;',
+        'diffuseColor.rgb *= 1.0 + 0.34 * (gn1 - 0.5) + 0.26 * (gn2 - 0.5) + 0.3 * (gn3 - 0.5);',
+      ].join('\n'));
+  };
 
   // ── 地面 ──
   const grassA = new THREE.Color(0x6fb04a), grassB = new THREE.Color(0x8cc45a), grassDark = new THREE.Color(0x4f8f3e);
@@ -105,20 +140,99 @@ export function buildTerrain(zone: Zone): TerrainView {
       g.setAttribute('color', new THREE.BufferAttribute(col, 3));
       g.setIndex(new THREE.BufferAttribute(idx, 1));
       g.computeBoundingSphere();
-      const mesh = new THREE.Mesh(g, landMat);
+      const mesh = new THREE.Mesh(g, groundMat);
       mesh.matrixAutoUpdate = false;
+      mesh.receiveShadow = true;
       group.add(mesh);
     }
   }
 
-  // ── 水 ──
-  const water = new THREE.Mesh(
-    new THREE.PlaneGeometry(size, size).rotateX(-Math.PI / 2),
-    new THREE.MeshBasicMaterial({ color: 0x4aa3d8, transparent: true, opacity: 0.72, depthWrite: false }),
-  );
-  water.position.set(size / 2, zone.sea - 0.15, size / 2);
-  water.renderOrder = 1;
-  group.add(water);
+  // ── 水（岸の 白い 波・深さで 変わる 色・空の 映りこみ・きらめき） ──
+  const seaY = zone.sea - 0.15;
+  const waterMat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false,
+    uniforms: {
+      uTime: { value: 0 }, uNoise: { value: noiseTexture() },
+      uShallow: { value: new THREE.Color(0x58c8d8) }, uDeep: { value: new THREE.Color(0x1f6fb4) },
+      uSky: { value: new THREE.Color() }, uSun: { value: new THREE.Color() }, uSunDir: { value: new THREE.Vector3(0, 1, 0) },
+      uLight: { value: new THREE.Color(1, 1, 1) }, uFog: { value: new THREE.Color() }, uFogNear: { value: 80 }, uFogFar: { value: 250 },
+    },
+    vertexShader: `
+      attribute float aDepth; uniform float uTime;
+      varying float vDepth; varying vec3 vWp; varying float vFog;
+      void main(){
+        vDepth = aDepth;
+        vec3 p = position;
+        p.y += (sin(uTime * 1.3 + p.x * 0.33) + sin(uTime * 0.9 + p.z * 0.27)) * 0.03;
+        vWp = p;
+        vec4 mv = viewMatrix * vec4(p, 1.0);
+        vFog = -mv.z;
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: `
+      precision highp float;
+      uniform float uTime; uniform sampler2D uNoise;
+      uniform vec3 uShallow; uniform vec3 uDeep; uniform vec3 uSky; uniform vec3 uSun; uniform vec3 uSunDir; uniform vec3 uLight; uniform vec3 uFog;
+      uniform float uFogNear; uniform float uFogFar;
+      varying float vDepth; varying vec3 vWp; varying float vFog;
+      void main(){
+        if (vDepth < -0.03) discard;
+        vec2 uv = vWp.xz * 0.055;
+        float n1 = texture2D(uNoise, uv + uTime * vec2(0.011, 0.006)).g;
+        float n2 = texture2D(uNoise, uv * 2.3 - uTime * vec2(0.009, 0.013)).g;
+        float w = (n1 + n2) * 0.5;
+        float d = clamp(vDepth / 3.2, 0.0, 1.0);
+        vec3 col = mix(uShallow, uDeep, smoothstep(0.0, 1.0, d)) * uLight;
+        vec3 V = normalize(cameraPosition - vWp);
+        vec3 N = normalize(vec3((n1 - 0.5) * 0.55, 1.0, (n2 - 0.5) * 0.55));
+        float fres = pow(1.0 - max(dot(N, V), 0.0), 3.0);
+        col = mix(col, uSky, fres * 0.7);
+        float spec = pow(max(dot(N, normalize(V + uSunDir)), 0.0), 140.0);
+        col += uSun * (spec * 0.9 + smoothstep(0.76, 0.8, w) * 0.07);
+        float foam = smoothstep(0.34, 0.0, vDepth + (w - 0.5) * 0.3 + sin(uTime * 1.5 + w * 11.0) * 0.07);
+        col = mix(col, uLight * 1.05, foam * 0.85);
+        float alpha = max(mix(0.5, 0.93, d), foam);
+        col = mix(col, uFog, smoothstep(uFogNear, uFogFar, vFog));
+        gl_FragColor = vec4(col, alpha);
+        #include <colorspace_fragment>
+      }`,
+  });
+  {
+    const W = 4, wn = size / W;
+    const wet = (x: number, z: number): boolean => zone.heightAt(x, z) < seaY + 0.35;
+    const vid = new Map<number, number>();
+    const wp: number[] = [], wd: number[] = [], wi: number[] = [];
+    const vert = (i: number, j: number): number => {
+      const key = j * (wn + 1) + i;
+      let v = vid.get(key);
+      if (v === undefined) {
+        v = wp.length / 3;
+        wp.push(i * W, seaY, j * W);
+        wd.push(seaY - zone.heightAt(i * W, j * W));
+        vid.set(key, v);
+      }
+      return v;
+    };
+    for (let j = 0; j < wn; j++) {
+      for (let i = 0; i < wn; i++) {
+        const x = i * W, z = j * W;
+        if (!wet(x, z) && !wet(x + W, z) && !wet(x, z + W) && !wet(x + W, z + W) && !wet(x + W / 2, z + W / 2)) continue;
+        const a = vert(i, j), b2 = vert(i + 1, j), c = vert(i, j + 1), d = vert(i + 1, j + 1);
+        wi.push(a, c, b2, b2, c, d);
+      }
+    }
+    if (wi.length) {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(wp), 3));
+      g.setAttribute('aDepth', new THREE.BufferAttribute(new Float32Array(wd), 1));
+      g.setIndex(wi);
+      g.computeBoundingSphere();
+      const water = new THREE.Mesh(g, waterMat);
+      water.renderOrder = 1;
+      water.matrixAutoUpdate = false;
+      group.add(water);
+    }
+  }
 
   // ── 草木と 岩（同じ 物を まとめて 描く） ──
   const treeGeo = mergeColored([
@@ -168,27 +282,47 @@ export function buildTerrain(zone: Zone): TerrainView {
   const propGroup = new THREE.Group();
   group.add(propGroup);
   /** 近くの 形と 遠くの 形の 組（かたまりごと）。update で、カメラからの 距離で 切りかえる */
-  let lods: { ci: number; cj: number; near: THREE.InstancedMesh; far: THREE.InstancedMesh }[] = [];
+  let lods: { ci: number; cj: number; near: THREE.InstancedMesh[]; far: THREE.Mesh }[] = [];
   const PROP_NEAR = 56;
+  const nrmMat = new THREE.Matrix3(), v3 = new THREE.Vector3();
   const buildProps = (g: PropGeos): void => {
-    for (const c of [...propGroup.children]) { propGroup.remove(c); (c as THREE.InstancedMesh).dispose(); }
+    for (const c of [...propGroup.children]) {
+      propGroup.remove(c);
+      if ((c as THREE.InstancedMesh).isInstancedMesh) (c as THREE.InstancedMesh).dispose(); else (c as THREE.Mesh).geometry.dispose();
+    }
     lods = [];
+    const place = (p: Prop, sc: number, tall: number): THREE.Matrix4 => {
+      quat.setFromAxisAngle(up, p.rot * Math.PI * 2);
+      // 斜面で 根もとが 浮かないよう、少し 埋める
+      p3.set(p.x, zone.heightAt(p.x, p.z) - 0.1 * sc, p.z);
+      s3.set(sc, sc * tall, sc);
+      return m4.compose(p3, quat, s3);
+    };
     const make = (geo: THREE.BufferGeometry, list: number[], scale: (p: Prop) => number, tall: (p: Prop) => number): THREE.InstancedMesh => {
       const im = new THREE.InstancedMesh(geo, landMat, list.length);
-      list.forEach((pi, k) => {
-        const p = zone.props[pi];
-        const sc = scale(p);
-        quat.setFromAxisAngle(up, p.rot * Math.PI * 2);
-        // 斜面で 根もとが 浮かないよう、少し 埋める
-        p3.set(p.x, zone.heightAt(p.x, p.z) - 0.1 * sc, p.z);
-        s3.set(sc, sc * tall(p), sc);
-        im.setMatrixAt(k, m4.compose(p3, quat, s3));
-      });
+      list.forEach((pi, k) => { const p = zone.props[pi]; im.setMatrixAt(k, place(p, scale(p), tall(p))); });
       im.instanceMatrix.needsUpdate = true;
       im.computeBoundingSphere();
       im.matrixAutoUpdate = false;
+      im.castShadow = true; im.receiveShadow = true;
       propGroup.add(im);
       return im;
+    };
+    // 遠くの 形は、かたまりごとに 1 つの メッシュへ 焼きこむ（種類ごとに 分けて 描くと、描画の 回数が 増える）
+    const cells = Array.from({ length: pn * pn }, () => ({ near: [] as THREE.InstancedMesh[], pos: [] as number[], nrm: [] as number[], col: [] as number[], idx: [] as number[] }));
+    const bake = (cell: (typeof cells)[number], geo: THREE.BufferGeometry, m: THREE.Matrix4): void => {
+      const pa = geo.getAttribute('position'), na = geo.getAttribute('normal'), ca = geo.getAttribute('color');
+      const v0 = cell.pos.length / 3;
+      nrmMat.getNormalMatrix(m);
+      for (let i = 0; i < pa.count; i++) {
+        v3.fromBufferAttribute(pa, i).applyMatrix4(m);
+        cell.pos.push(v3.x, v3.y, v3.z);
+        if (na) v3.fromBufferAttribute(na, i).applyMatrix3(nrmMat).normalize(); else v3.set(0, 1, 0);
+        cell.nrm.push(v3.x, v3.y, v3.z);
+        if (ca) cell.col.push(ca.getX(i), ca.getY(i), ca.getZ(i)); else cell.col.push(1, 1, 1);
+      }
+      if (geo.index) for (let i = 0; i < geo.index.count; i++) cell.idx.push(v0 + geo.index.getX(i));
+      else for (let i = 0; i < pa.count; i++) cell.idx.push(v0 + i);
     };
     for (const v of variants(g)) {
       const lists: number[][] = Array.from({ length: pn * pn }, () => []);
@@ -196,112 +330,219 @@ export function buildTerrain(zone: Zone): TerrainView {
       lists.forEach((list, k) => {
         if (!list.length) return;
         const near = make(v.geo, list, v.pick, v.tall);
-        if (!v.far) return;
-        const far = make(v.far.geo, list, v.far.scale, v.tall);
+        const far = v.far;
+        if (!far) return;
         near.visible = false;
-        lods.push({ ci: k % pn, cj: Math.floor(k / pn), near, far });
+        cells[k].near.push(near);
+        for (const pi of list) { const p = zone.props[pi]; bake(cells[k], far.geo, place(p, far.scale(p), v.tall(p))); }
       });
     }
+    cells.forEach((c, k) => {
+      if (c.near.length === 0) return;
+      const fg = new THREE.BufferGeometry();
+      fg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(c.pos), 3));
+      fg.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(c.nrm), 3));
+      fg.setAttribute('color', new THREE.BufferAttribute(new Float32Array(c.col), 3));
+      fg.setIndex(c.pos.length / 3 > 65535 ? new THREE.BufferAttribute(new Uint32Array(c.idx), 1) : new THREE.BufferAttribute(new Uint16Array(c.idx), 1));
+      fg.computeBoundingSphere();
+      // 影を 落とすのは、近くの 形だけ（遠くの 木の 影は、霧の むこうで 見えない）
+      const far = new THREE.Mesh(fg, landMat);
+      far.matrixAutoUpdate = false;
+      far.receiveShadow = true;
+      propGroup.add(far);
+      lods.push({ ci: k % pn, cj: Math.floor(k / pn), near: c.near, far });
+    });
   };
   buildProps({});
 
-  // ── 草（近くだけ。かたまりごとに、近づいた ときに つくる） ──
-  // 草の 1 かぶ：根もとが 暗く、先が 明るい 葉を 5 まい。光の 計算は しない（軽い）
-  const tuft = ((): THREE.BufferGeometry => {
-    const pos: number[] = [], col: number[] = [];
-    const base = new THREE.Color(0x5f9f42), tip = new THREE.Color(0xa6d86a);
-    for (let k = 0; k < 5; k++) {
-      const ang = k * 1.2566 + 0.3, c = Math.cos(ang), s = Math.sin(ang);
-      const w = 0.07, h = 0.3 + (k % 3) * 0.09, out = 0.1 + (k % 2) * 0.1;
-      const ox = c * 0.07, oz = s * 0.07;
-      pos.push(ox - s * w, 0, oz + c * w, ox + s * w, 0, oz - c * w, ox + c * out, h, oz + s * out);
-      col.push(base.r, base.g, base.b, base.r, base.g, base.b, tip.r, tip.g, tip.b);
+  // ── 建物と 手置きの 小物（同じ 形を まとめて 描く） ──
+  const placedGroup = new THREE.Group();
+  group.add(placedGroup);
+  const buildPlaced = (g: PropGeos): void => {
+    for (const c of [...placedGroup.children]) { placedGroup.remove(c); (c as THREE.InstancedMesh).dispose(); }
+    const by = new Map<string, number[]>();
+    zone.placed.forEach((q, i) => { if (g[q.model]) { const l = by.get(q.model) ?? []; l.push(i); by.set(q.model, l); } });
+    for (const [model, list] of by) {
+      const im = new THREE.InstancedMesh(g[model]!, landMat, list.length);
+      list.forEach((qi, k) => {
+        const q = zone.placed[qi];
+        quat.setFromAxisAngle(up, (q.rot * Math.PI) / 180);
+        im.setMatrixAt(k, m4.compose(p3.set(q.x, q.y, q.z), quat, s3.set(q.s, q.s, q.s)));
+      });
+      im.instanceMatrix.needsUpdate = true;
+      im.computeBoundingSphere();
+      im.matrixAutoUpdate = false;
+      // 低い 物（柵・花壇・箱）は、影を 落とさない（数が 多く、影は ほとんど 見えない）
+      im.castShadow = !/fence|flower|crate|lilypad|mushroom|reed|log|stump|grass|bush|mailbox|rock_small/.test(model);
+      im.receiveShadow = true;
+      placedGroup.add(im);
     }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
-    g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(col), 3));
-    g.computeBoundingSphere();
-    return g;
-  })();
-  const grassMat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
-  // 納品の 草むら（54 三角形）は、仮の 草（5 三角形）の 10 倍ほど 重い。一面には 敷かず、まばらな「目立つ 株」に 使う
-  const bushMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
-  const BUSH_RATE = 0.03;
-  let bushGeo: THREE.BufferGeometry | undefined;
-  const gn = size / CHUNK;
-  const grass: (THREE.Group | null | undefined)[] = new Array(gn * gn);
-  const instanced = (geo: THREE.BufferGeometry, mat: THREE.Material, ms: THREE.Matrix4[]): THREE.InstancedMesh => {
-    const im = new THREE.InstancedMesh(geo, mat, ms.length);
-    ms.forEach((m, k) => im.setMatrixAt(k, m));
-    im.instanceMatrix.needsUpdate = true;
-    im.computeBoundingSphere();
-    im.matrixAutoUpdate = false;
-    return im;
   };
-  const makeGrass = (ci: number, cj: number): THREE.Group | null => {
-    const mats: THREE.Matrix4[] = [], bushes: THREE.Matrix4[] = [];
-    const step = 1.25;
-    for (let j = 0; j < CHUNK / step; j++) {
-      for (let i = 0; i < CHUNK / step; i++) {
-        const gx = Math.floor((ci * CHUNK) / step) + i, gz = Math.floor((cj * CHUNK) / step) + j;
-        const r0 = hash2(gx, gz, 31) / 4294967295;
-        if (r0 > 0.62) continue;
-        const x = (gx + hash2(gx, gz, 32) / 4294967295) * step, z = (gz + hash2(gx, gz, 33) / 4294967295) * step;
-        if (!zone.ground.walkable(x, z) || zone.pathDist(x, z) < 3.2) continue;
-        const h = zone.heightAt(x, z);
-        if (h < 1.8 || h > 22 || zone.slopeAt(x, z) > 0.45) continue;
-        quat.setFromAxisAngle(up, r0 * 12.5);
-        if (bushGeo && r0 < BUSH_RATE) {
-          const sc = 1.0 + (r0 / BUSH_RATE) * 0.7;
-          bushes.push(new THREE.Matrix4().compose(p3.set(x, h - 0.04, z), quat, s3.set(sc, sc, sc)));
-          continue;
-        }
-        const sc = 0.8 + r0 * 1.1;
-        mats.push(new THREE.Matrix4().compose(p3.set(x, h - 0.03, z), quat, s3.set(sc, sc, sc)));
-      }
+
+  // ── 草（見ている 場所の まわりだけ。1 回の 描画で、風に ゆれる） ──
+  // 株の 位置は、まわりの 四角の 中で くり返す。高さと「生える 場所」は テクスチャから 読む。
+  // 光と 影は 地面と 同じ 計算（Lambert）に 乗せるので、木かげでは 草も 暗く なる。
+  const hn = zone.n;
+  const hdata = new Float32Array(hn * hn);
+  hdata.set(zone.heights);
+  const heightTex = new THREE.DataTexture(hdata, hn, hn, THREE.RedFormat, THREE.FloatType);
+  heightTex.minFilter = heightTex.magFilter = THREE.NearestFilter;
+  heightTex.needsUpdate = true;
+  const mask = new Uint8Array(size * size);
+  for (let j = 0; j < size; j++) {
+    for (let i = 0; i < size; i++) {
+      const x = i + 0.5, z = j + 0.5;
+      const h = zone.heightAt(x, z);
+      if (!zone.ground.walkable(x, z) || h < 1.5 || h > 23 || zone.slopeAt(x, z) > 0.5) continue;
+      const pd = zone.pathDist(x, z);
+      if (pd < 2.6) continue;
+      const q = { x, z };
+      zone.ground.pushOut(q, 0.3);
+      if (Math.abs(q.x - x) + Math.abs(q.z - z) > 0.01 && zone.def.kind === 'town') continue;
+      const n = hash2(Math.floor(x / 9), Math.floor(z / 9), 51) / 4294967295;
+      const patch = 0.55 + 0.45 * n;
+      mask[j * size + i] = Math.round(255 * Math.min(1, (pd - 2.6) / 1.6) * patch * Math.min(1, (h - 1.5) / 0.8));
     }
-    if (!mats.length && !bushes.length) return null;
-    const g = new THREE.Group();
-    if (mats.length) g.add(instanced(tuft, grassMat, mats));
-    if (bushes.length && bushGeo) g.add(instanced(bushGeo, bushMat, bushes));
-    g.matrixAutoUpdate = false;
-    group.add(g);
-    return g;
+  }
+  const maskTex = new THREE.DataTexture(mask, size, size, THREE.RedFormat, THREE.UnsignedByteType);
+  maskTex.minFilter = maskTex.magFilter = THREE.LinearFilter;
+  maskTex.needsUpdate = true;
+
+  const GRASS_S = 60;
+  const grassU = {
+    uCam: { value: new THREE.Vector2() }, uPush: { value: new THREE.Vector2() }, uTime: { value: 0 },
+    uHeight: { value: heightTex }, uMask: { value: maskTex }, uNoise: { value: noiseTexture() },
+    uZone: { value: new THREE.Vector3(size, cell, hn) },
   };
+  const grassMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  grassMat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, grassU);
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', [
+        '#include <common>',
+        'attribute vec2 aBase; attribute vec4 aRand;',
+        'uniform vec2 uCam; uniform vec2 uPush; uniform float uTime; uniform vec3 uZone;',
+        'uniform sampler2D uHeight; uniform sampler2D uMask; uniform sampler2D uNoise;',
+        'float gHeight(vec2 w){',
+        '  vec2 g = clamp(w / uZone.y, vec2(0.0), vec2(uZone.z - 1.001));',
+        '  vec2 i = floor(g), f = g - i;',
+        '  float a = texture2D(uHeight, (i + vec2(0.5, 0.5)) / uZone.z).r, b = texture2D(uHeight, (i + vec2(1.5, 0.5)) / uZone.z).r;',
+        '  float c = texture2D(uHeight, (i + vec2(0.5, 1.5)) / uZone.z).r, d = texture2D(uHeight, (i + vec2(1.5, 1.5)) / uZone.z).r;',
+        '  return f.x + f.y <= 1.0 ? a + (b - a) * f.x + (c - a) * f.y : d + (c - d) * (1.0 - f.x) + (b - d) * (1.0 - f.y);',
+        '}',
+      ].join('\n'))
+      .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0.0, 1.0, 0.0);')
+      .replace('#include <begin_vertex>', [
+        `vec2 gw = aBase + floor((uCam - aBase) / ${GRASS_S.toFixed(1)} + 0.5) * ${GRASS_S.toFixed(1)};`,
+        'float gm = texture2D(uMask, gw / uZone.x).r;',
+        `float gd = distance(gw, uCam);`,
+        `float gs = gm * (1.0 - smoothstep(${(GRASS_S * 0.33).toFixed(1)}, ${(GRASS_S * 0.47).toFixed(1)}, gd)) * (0.75 + 0.6 * aRand.x);`,
+        'gs *= step(aRand.z * 0.75, gm);',
+        'float ga = aRand.y * 6.2832; float gc = cos(ga), gsn = sin(ga);',
+        'vec3 gl = vec3(position.x * gc - position.z * gsn, position.y, position.x * gsn + position.z * gc) * gs;',
+        'float gy = position.y;',
+        'float gust = texture2D(uNoise, gw * 0.012 + uTime * vec2(0.035, 0.02)).r;',
+        'float sway = (sin(uTime * 1.9 + gw.x * 0.31 + gw.y * 0.23 + aRand.x * 3.0) * 0.5 + (gust - 0.5) * 2.4) * 0.17 * gy * gy;',
+        'vec2 pd = gw - uPush; float pl = length(pd);',
+        'vec2 bend = pl > 0.001 ? (pd / pl) * max(0.0, 1.0 - pl / 1.4) * 0.34 * gy : vec2(0.0);',
+        'vec3 transformed = vec3(gw.x + gl.x + sway + bend.x, gHeight(gw) - 0.02 + gl.y * (1.0 - 0.35 * length(bend)), gw.y + gl.z + sway * 0.6 + bend.y);',
+        'if (gs < 0.03) transformed = vec3(0.0, -999.0, 0.0);',
+      ].join('\n'))
+      .replace('#include <color_vertex>', [
+        '#include <color_vertex>',
+        'vColor.rgb *= 0.9 + 0.22 * aRand.z;',
+        // ところどころ、先に 花の 色を つける
+        'if (aRand.w > 0.955 && position.y > 0.3) vColor.rgb = aRand.x < 0.34 ? vec3(1.0, 0.97, 0.9) : aRand.x < 0.67 ? vec3(1.0, 0.85, 0.3) : vec3(1.0, 0.62, 0.78);',
+      ].join('\n'));
+  };
+  // 葉の 裏も、表と 同じ 明るさに する（上向きの 面として 光を 受ける）
+  const grassCompile = grassMat.onBeforeCompile;
+  grassMat.onBeforeCompile = (sh, r) => {
+    grassCompile.call(grassMat, sh, r);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);');
+  };
+  /** 1 株：葉 3 まい（1 まいは 2 段で、先が 細い） */
+  const bladeGeo = (): { pos: number[]; col: number[]; idx: number[] } => {
+    const pos: number[] = [], col: number[] = [], idx: number[] = [];
+    const base = new THREE.Color(0x5aa646), mid = new THREE.Color(0x7cc254), tip = new THREE.Color(0xb8e678);
+    for (let k = 0; k < 3; k++) {
+      const ang = k * 2.094 + 0.4, c = Math.cos(ang), s = Math.sin(ang);
+      const w = 0.055, h = 0.34 + k * 0.07, lean = 0.1 + k * 0.03;
+      const ox = c * 0.06, oz = s * 0.06, v0 = pos.length / 3;
+      pos.push(ox - s * w, 0, oz + c * w, ox + s * w, 0, oz - c * w);
+      pos.push(ox - s * w * 0.7 + c * lean * 0.45, h * 0.55, oz + c * w * 0.7 + s * lean * 0.45, ox + s * w * 0.7 + c * lean * 0.45, h * 0.55, oz - c * w * 0.7 + s * lean * 0.45);
+      pos.push(ox + c * lean, h, oz + s * lean);
+      for (const cc of [base, base, mid, mid, tip]) col.push(cc.r, cc.g, cc.b);
+      idx.push(v0, v0 + 1, v0 + 2, v0 + 1, v0 + 3, v0 + 2, v0 + 2, v0 + 3, v0 + 4);
+    }
+    return { pos, col, idx };
+  };
+  let grassMesh: THREE.Mesh | null = null;
+  const buildGrass = (level: number): void => {
+    if (grassMesh) { group.remove(grassMesh); grassMesh.geometry.dispose(); grassMesh = null; }
+    if (level <= 0) return;
+    const N = level >= 2 ? 104 : 78;
+    const b = bladeGeo();
+    const g = new THREE.InstancedBufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(b.pos), 3));
+    g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(b.col), 3));
+    // 法線が ないと、面ごとの 向きで 光を 計算して しまう（葉が まだらに 暗く なる）。ぜんぶ 上向きに する
+    const nrm = new Float32Array(b.pos.length);
+    for (let i = 1; i < nrm.length; i += 3) nrm[i] = 1;
+    g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
+    g.setIndex(b.idx);
+    const base = new Float32Array(N * N * 2), rand = new Float32Array(N * N * 4);
+    const r = (i: number, k: number): number => hash2(i, k, 77) / 4294967295;
+    for (let i = 0; i < N * N; i++) {
+      base[i * 2] = ((i % N) + r(i, 0)) * (GRASS_S / N);
+      base[i * 2 + 1] = (Math.floor(i / N) + r(i, 1)) * (GRASS_S / N);
+      rand[i * 4] = r(i, 2); rand[i * 4 + 1] = r(i, 3); rand[i * 4 + 2] = r(i, 4); rand[i * 4 + 3] = r(i, 5);
+    }
+    g.setAttribute('aBase', new THREE.InstancedBufferAttribute(base, 2));
+    g.setAttribute('aRand', new THREE.InstancedBufferAttribute(rand, 4));
+    g.instanceCount = N * N;
+    grassMesh = new THREE.Mesh(g, grassMat);
+    grassMesh.frustumCulled = false;
+    grassMesh.receiveShadow = true;
+    grassMesh.matrixAutoUpdate = false;
+    group.add(grassMesh);
+  };
+  buildGrass(1);
 
   return {
     group,
-    update(cx: number, cz: number, grassDist: number): void {
+    update(cx: number, cz: number, time: number, env: Environment, px: number, pz: number): void {
       for (const l of lods) {
         // かたまりの 四角までの 距離
         const dx = Math.max(l.ci * PROP_CHUNK - cx, 0, cx - (l.ci + 1) * PROP_CHUNK);
         const dz = Math.max(l.cj * PROP_CHUNK - cz, 0, cz - (l.cj + 1) * PROP_CHUNK);
         const near = dx * dx + dz * dz < PROP_NEAR * PROP_NEAR;
-        l.near.visible = near;
+        for (const m of l.near) m.visible = near;
         l.far.visible = !near;
       }
-      for (let cj = 0; cj < gn; cj++) {
-        for (let ci = 0; ci < gn; ci++) {
-          const mx = (ci + 0.5) * CHUNK, mz = (cj + 0.5) * CHUNK;
-          const near = Math.abs(mx - cx) < grassDist + CHUNK / 2 && Math.abs(mz - cz) < grassDist + CHUNK / 2;
-          const k = cj * gn + ci;
-          if (near && grass[k] === undefined) grass[k] = makeGrass(ci, cj);
-          const g = grass[k];
-          if (g) g.visible = near;
-        }
-      }
+      grassU.uCam.value.set(cx, cz);
+      grassU.uPush.value.set(px, pz);
+      grassU.uTime.value = time;
+      const wu = waterMat.uniforms;
+      wu.uTime.value = time;
+      (wu.uSky.value as THREE.Color).copy(env.fogColor);
+      (wu.uSun.value as THREE.Color).copy(env.sunColor);
+      (wu.uSunDir.value as THREE.Vector3).copy(env.sunDir);
+      (wu.uLight.value as THREE.Color).copy(env.ambient).multiplyScalar(1.25);
+      (wu.uFog.value as THREE.Color).copy(env.fogColor);
     },
-    setProps(geos: PropGeos): void {
-      buildProps(geos);
-      if (geos.prop_grass_tuft && geos.prop_grass_tuft !== bushGeo) {
-        bushGeo = geos.prop_grass_tuft;
-        // つくり済みの 草を 捨てる（次の update で、近くから つくり直す）
-        for (let k = 0; k < grass.length; k++) {
-          const g = grass[k];
-          if (g) { group.remove(g); for (const c of g.children) (c as THREE.InstancedMesh).dispose(); }
-          grass[k] = undefined;
-        }
-      }
+    setGrass(level: number): void { buildGrass(level); },
+    setPlaced(geos: PropGeos): void { buildPlaced(geos); },
+    setProps(geos: PropGeos): void { buildProps(geos); },
+    dispose(): void {
+      group.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (m.isMesh && m.geometry && !m.userData.shared) m.geometry.dispose();
+        if ((o as THREE.InstancedMesh).isInstancedMesh) (o as THREE.InstancedMesh).dispose();
+      });
+      heightTex.dispose(); maskTex.dispose();
+      landMat.dispose(); groundMat.dispose(); grassMat.dispose(); waterMat.dispose();
+      group.removeFromParent();
     },
   };
 }

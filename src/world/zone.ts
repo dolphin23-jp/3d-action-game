@@ -18,12 +18,56 @@ export interface Prop {
   r: number;
 }
 
+/** 建物（箱の 当たり。向きは 90 度きざみ。正面は +Z） */
+export interface BuildingDef { model: string; x: number; z: number; rot: 0 | 90 | 180 | 270; w: number; d: number; s?: number }
+/** 手で 置く 小物。r は 当たりの 半径（0 なら 通りぬけられる） */
+export interface PlacedDef { model: string; x: number; z: number; rot?: number; s?: number; r?: number }
+/** ほかの ゾーンへの 出入口 */
+export interface ExitDef { x: number; z: number; r: number; to: string; tx: number; tz: number; label: string }
+export type Role = 'talk' | 'heal' | 'shop' | 'box' | 'prof' | 'leader' | 'trainer';
+/** 立っている 人 */
+export interface PersonDef {
+  key: string; name: string; model: string; x: number; z: number;
+  /** 向き（度。0 で +Z） */
+  face: number;
+  role: Role;
+  lines?: string[];
+  /** 勝負の あとの せりふ */
+  after?: string[];
+  /** 色あい（同じ モデルを 別人に 見せる） */
+  tint?: number;
+}
+/** 勝負を する 人（計算の 側の NpcDef に、見た目と せりふを 足した もの） */
+export interface TrainerDef extends NpcDef {
+  model: string; face?: number; role?: 'trainer' | 'leader';
+  lines?: string[]; after?: string[]; prize: number; tint?: number;
+}
+export interface Person extends PersonDef { npc: number; y: number }
+
 export interface ZoneDef {
   id: string;
   name: string;
   seed: number;
   size: number;
-  camp: { x: number; z: number };
+  kind: 'field' | 'town';
+  /** たき火（フィールド） */
+  camp?: { x: number; z: number };
+  /** 始まる 場所・全滅した ときに もどる 場所 */
+  start: { x: number; z: number };
+  home?: { x: number; z: number };
+  /** 起伏の 強さ（1 が ふつう）と、ふちの 山の 幅 */
+  relief?: number;
+  rim?: number;
+  /** 木の 多さ（1 が ふつう） */
+  woods?: number;
+  buildings?: BuildingDef[];
+  placed?: PlacedDef[];
+  /** 柵（折れ線に そって 並べる） */
+  fences?: [number, number][][];
+  exits?: ExitDef[];
+  people?: PersonDef[];
+  /** 曲 */
+  bgm?: string;
   /** 池・くぼ地（深さ m） */
   basins: { x: number; z: number; r: number; depth: number }[];
   /** 丘 */
@@ -33,9 +77,11 @@ export interface ZoneDef {
   /** 道（折れ線） */
   paths: [number, number][][];
   /** 野生の 群れ（中心と 数。位置は 歩ける 場所に ずらす） */
-  herds: { species: string; level: number; count: number; x: number; z: number; behavior: 'territorial' | 'docile' }[];
-  npcs: NpcDef[];
+  herds: { species: string; level: number; count: number; x: number; z: number; behavior: 'territorial' | 'docile'; boss?: boolean; moves?: string[] }[];
+  npcs: TrainerDef[];
 }
+
+export interface Placed { model: string; x: number; y: number; z: number; rot: number; s: number }
 
 export interface Zone {
   def: ZoneDef;
@@ -55,6 +101,10 @@ export interface Zone {
   ground: Ground;
   props: Prop[];
   field: FieldConfig;
+  /** 建物と 手置きの 小物（描画用。高さは 地面に 合わせて ある） */
+  placed: Placed[];
+  people: Person[];
+  exits: ExitDef[];
 }
 
 /** 値ノイズ（-1〜1）。四則演算だけで 書く */
@@ -86,6 +136,7 @@ export function buildZone(def: ZoneDef): Zone {
   const heights = new Float32Array(n * n);
   const sea = 0;
   const seed = def.seed;
+  const relief = def.relief ?? 1, rim = def.rim ?? 56, woods = def.woods ?? 1;
 
   const pathDist = (x: number, z: number): number => {
     let best = 99;
@@ -99,7 +150,7 @@ export function buildZone(def: ZoneDef): Zone {
   };
 
   const raw = (x: number, z: number): number => {
-    let h = 8 + 6.5 * vnoise(x / 170, z / 170, seed) + 2.4 * vnoise(x / 55, z / 55, seed + 1) + 0.45 * vnoise(x / 13, z / 13, seed + 2);
+    let h = 8 + relief * (6.5 * vnoise(x / 170, z / 170, seed) + 2.4 * vnoise(x / 55, z / 55, seed + 1) + 0.45 * vnoise(x / 13, z / 13, seed + 2));
     for (const b of def.basins) h -= b.depth * falloff(Math.sqrt((x - b.x) * (x - b.x) + (z - b.z) * (z - b.z)), b.r);
     for (const k of def.hills) {
       const d = Math.sqrt((x - k.x) * (x - k.x) + (z - k.z) * (z - k.z));
@@ -107,7 +158,7 @@ export function buildZone(def: ZoneDef): Zone {
     }
     // ふちは 山で 囲む
     const edge = Math.min(x, z, size - x, size - z);
-    if (edge < 56) { const t = 1 - edge / 56; h += 38 * t * t * (1 + 0.3 * vnoise(x / 20, z / 20, seed + 4)); }
+    if (edge < rim) { const t = 1 - edge / rim; h += 38 * t * t * (1 + 0.3 * vnoise(x / 20, z / 20, seed + 4)); }
     return h;
   };
 
@@ -123,7 +174,7 @@ export function buildZone(def: ZoneDef): Zone {
     }
     // 道は 細かい でこぼこを へらす
     const pd = pathDist(x, z);
-    if (pd < 4) h -= 0.45 * vnoise(x / 13, z / 13, seed + 2) * (1 - pd / 4);
+    if (pd < 4) h -= relief * 0.45 * vnoise(x / 13, z / 13, seed + 2) * (1 - pd / 4);
     return h;
   };
 
@@ -167,6 +218,10 @@ export function buildZone(def: ZoneDef): Zone {
   const clearOf = (x: number, z: number): boolean => {
     if (pathDist(x, z) < 4.5) return false;
     for (const f of def.flats) if ((x - f.x) * (x - f.x) + (z - f.z) * (z - f.z) < (f.r + 2) * (f.r + 2)) return false;
+    for (const b of def.buildings ?? []) if (Math.abs(x - b.x) < b.w + 3 && Math.abs(z - b.z) < b.w + 3) return false;
+    for (const q of def.placed ?? []) if ((x - q.x) * (x - q.x) + (z - q.z) * (z - q.z) < 9) return false;
+    for (const e of def.exits ?? []) if ((x - e.x) * (x - e.x) + (z - e.z) * (z - e.z) < 64) return false;
+    for (const q of def.people ?? []) if ((x - q.x) * (x - q.x) + (z - q.z) * (z - q.z) < 9) return false;
     return true;
   };
   const step = 7;
@@ -176,7 +231,7 @@ export function buildZone(def: ZoneDef): Zone {
       if (!walkable(x, z) || heightAt(x, z) < sea + 0.9 || !clearOf(x, z)) continue;
       const f = forest(x, z);
       const p = rnd(i, j, 2);
-      if (p < f * f * 0.95) {
+      if (p < f * f * 0.95 * woods) {
         const pine = heightAt(x, z) > 15 || rnd(i, j, 5) < 0.22;
         props.push({ kind: pine ? 'pine' : 'tree', x, z, s: 0.8 + 0.6 * rnd(i, j, 3), rot: rnd(i, j, 4), r: 0.45 });
       } else if (p > 0.965 || (slopeAt(x, z) > 0.45 && p > 0.8)) {
@@ -186,19 +241,71 @@ export function buildZone(def: ZoneDef): Zone {
     }
   }
 
+  // 建物・手置きの 小物・柵・人
+  const placed: Placed[] = [];
+  /** 当たり：円（hw < 0）か、軸に そった 箱 */
+  const obst: { x: number; z: number; r: number; hw: number; hd: number }[] = props.map((p) => ({ x: p.x, z: p.z, r: p.r, hw: -1, hd: 0 }));
+  for (const b of def.buildings ?? []) {
+    const k = b.s ?? 1, turned = b.rot === 90 || b.rot === 270;
+    const hw = ((turned ? b.d : b.w) * k) / 2, hd = ((turned ? b.w : b.d) * k) / 2;
+    obst.push({ x: b.x, z: b.z, r: Math.sqrt(hw * hw + hd * hd), hw, hd });
+    // 建物は、足もとの いちばん 低い ところに 合わせて 置く（浮かない ように）
+    const y = Math.min(heightAt(b.x - hw, b.z - hd), heightAt(b.x + hw, b.z - hd), heightAt(b.x - hw, b.z + hd), heightAt(b.x + hw, b.z + hd), heightAt(b.x, b.z));
+    placed.push({ model: b.model, x: b.x, y: y - 0.05, z: b.z, rot: b.rot, s: k });
+  }
+  for (const q of def.placed ?? []) {
+    placed.push({ model: q.model, x: q.x, y: heightAt(q.x, q.z), z: q.z, rot: q.rot ?? 0, s: q.s ?? 1 });
+    if (q.r) obst.push({ x: q.x, z: q.z, r: q.r, hw: -1, hd: 0 });
+  }
+  for (const line of def.fences ?? []) {
+    for (let i = 0; i + 1 < line.length; i++) {
+      const [ax, az] = line[i], [bx, bz] = line[i + 1];
+      const L = Math.sqrt((bx - ax) * (bx - ax) + (bz - az) * (bz - az));
+      const nseg = Math.max(1, Math.round(L / 2));
+      const rot = (Math.atan2(-(bz - az), bx - ax) * 180) / Math.PI;
+      for (let k = 0; k < nseg; k++) {
+        const t = (k + 0.5) / nseg, x = ax + (bx - ax) * t, z = az + (bz - az) * t;
+        placed.push({ model: 'prop_fence', x, y: heightAt(x, z), z, rot, s: L / nseg / 2 });
+      }
+      const nc = Math.max(1, Math.ceil(L));
+      for (let k = 0; k <= nc; k++) { const t = k / nc; obst.push({ x: ax + (bx - ax) * t, z: az + (bz - az) * t, r: 0.5, hw: -1, hd: 0 }); }
+    }
+  }
+  const people: Person[] = [];
+  for (const q of def.people ?? []) people.push({ ...q, npc: -1, y: heightAt(q.x, q.z) });
+  for (const q of people) obst.push({ x: q.x, z: q.z, r: 0.5, hw: -1, hd: 0 });
+
   // 障害物を 8m の ます目に 入れて、近くだけを 調べる
   const B = 8, bn = Math.ceil(size / B);
   const buckets: number[][] = Array.from({ length: bn * bn }, () => []);
-  props.forEach((p, idx) => {
-    const i0 = Math.max(0, Math.floor((p.x - p.r - 1.5) / B)), i1 = Math.min(bn - 1, Math.floor((p.x + p.r + 1.5) / B));
-    const j0 = Math.max(0, Math.floor((p.z - p.r - 1.5) / B)), j1 = Math.min(bn - 1, Math.floor((p.z + p.r + 1.5) / B));
+  obst.forEach((p, idx) => {
+    const ex = (p.hw >= 0 ? p.hw : p.r) + 1.5, ez = (p.hw >= 0 ? p.hd : p.r) + 1.5;
+    const i0 = Math.max(0, Math.floor((p.x - ex) / B)), i1 = Math.min(bn - 1, Math.floor((p.x + ex) / B));
+    const j0 = Math.max(0, Math.floor((p.z - ez) / B)), j1 = Math.min(bn - 1, Math.floor((p.z + ez) / B));
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) buckets[j * bn + i].push(idx);
   });
   const pushOut = (p: { x: number; z: number }, r: number): void => {
     const i = Math.floor(p.x / B), j = Math.floor(p.z / B);
     if (i < 0 || j < 0 || i >= bn || j >= bn) return;
     for (const idx of buckets[j * bn + i]) {
-      const o = props[idx];
+      const o = obst[idx];
+      if (o.hw >= 0) {
+        // 箱：いちばん 近い 点から 押し出す。中に 入っていたら、近い 辺へ
+        const lx = p.x - o.x, lz = p.z - o.z;
+        const cx = clamp(lx, -o.hw, o.hw), cz = clamp(lz, -o.hd, o.hd);
+        const dx = lx - cx, dz = lz - cz;
+        const d2 = dx * dx + dz * dz;
+        if (d2 >= r * r) continue;
+        if (d2 > 0.000001) {
+          const d = Math.sqrt(d2);
+          p.x = o.x + cx + (dx / d) * r; p.z = o.z + cz + (dz / d) * r;
+        } else {
+          const px = o.hw - Math.abs(lx), pz = o.hd - Math.abs(lz);
+          if (px < pz) p.x = o.x + (lx < 0 ? -1 : 1) * (o.hw + r);
+          else p.z = o.z + (lz < 0 ? -1 : 1) * (o.hd + r);
+        }
+        continue;
+      }
       const dx = p.x - o.x, dz = p.z - o.z;
       const need = o.r + r;
       const d2 = dx * dx + dz * dz;
@@ -228,14 +335,22 @@ export function buildZone(def: ZoneDef): Zone {
     for (let k = 0; k < h.count; k++) {
       const ang = (k / h.count) * 6.2832 + group, r = h.count > 1 ? 3 + (k % 2) * 1.5 : 0;
       const p = settle(h.x + r * dcos(ang), h.z + r * dsin(ang));
-      wild.push({ species: h.species, level: h.level, x: p.x, z: p.z, group, behavior: h.behavior });
+      wild.push({ species: h.species, level: h.level, x: p.x, z: p.z, group, behavior: h.behavior, boss: h.boss, moves: h.moves });
     }
   });
-  const camp = settle(def.camp.x, def.camp.z);
-  const npcs = def.npcs.map((npc) => ({ ...npc, ...settle(npc.x, npc.z) }));
+  const camp = def.camp ? settle(def.camp.x, def.camp.z) : undefined;
+  const npcs: NpcDef[] = def.npcs.map((npc, i) => {
+    const q = settle(npc.x, npc.z);
+    people.push({
+      key: npc.key ?? npc.name, name: npc.name, model: npc.model, x: q.x, z: q.z, face: npc.face ?? 0, role: npc.role ?? 'trainer',
+      lines: npc.lines, after: npc.after, tint: npc.tint, npc: i, y: heightAt(q.x, q.z),
+    });
+    return { name: npc.name, x: q.x, z: q.z, party: npc.party, aiLevel: npc.aiLevel, key: npc.key ?? npc.name, auto: npc.auto, defeated: npc.defeated };
+  });
 
   return {
     def, size, cell, n, heights, sea, heightAt, pathDist, forest, slopeAt, ground, props,
-    field: { camp, wild, npcs },
+    field: { camp, start: settle(def.start.x, def.start.z), home: def.home ? settle(def.home.x, def.home.z) : undefined, wild, npcs },
+    placed, people, exits: def.exits ?? [],
   };
 }

@@ -7,6 +7,8 @@ export const HZ = 60;
 export const TUNE = {
   /** 体力係数 k（最大 HP に 掛ける。DESIGN §4.8） */
   hpK: 3,
+  /** 野生（群れで 出る）の HP に さらに 掛ける。数で 来るので、1 体は 早く 倒せる */
+  wildHpK: 0.6,
   /** ヌシの HP に さらに 掛ける */
   bossHpK: 2.5,
   /** 1 ターン = 6 秒 の 換算（DESIGN §4.3） */
@@ -64,6 +66,20 @@ export const TUNE = {
   aggroRadius: 10,
   leashRadius: 38,
   followDist: 2.6,
-  regenOutOfBattlePerSec: 0.04,
+  regenOutOfBattlePerSec: 0.012,
   respawnFrames: 60 * 75,
+
+  // 育成（DESIGN §4.22）
+  /** もらえる 経験値に 掛ける（アクションは 1 戦が 長いので、前作より 多め） */
+  expK: 1.5,
+  /** 場に 出ていない 仲間の 取り分 */
+  expShare: 0.5,
+  partyMax: 6,
+
+  // 捕獲（DESIGN §4.21）
+  ballRange: 17,
+  ballSpeed: 24, // m/秒
+  ballShakes: 3,
+  ballShakeFrames: 34,
+  ballEscapeInvul: 40,
 } as const;

@@ -72,7 +72,7 @@ export function creatureGeometry(sp: SpeciesDef): { geo: THREE.BufferGeometry; h
       }
       parts.push([sph(0.1 * H, 0.8, 0.8, 1.8).translate(0, 0.6 * H, -0.55 * H), sub]);
       parts.push([new THREE.ConeGeometry(0.07 * H, 0.2 * H, 6).translate(-0.13 * H, 0.95 * H, 0.48 * H), sub], [new THREE.ConeGeometry(0.07 * H, 0.2 * H, 6).translate(0.13 * H, 0.95 * H, 0.48 * H), sub]);
-      if (sp.boss) {
+      if (sp.id === 'moushishi') {
         // きば
         parts.push([new THREE.ConeGeometry(0.05 * H, 0.26 * H, 6).rotateX(-0.9).translate(-0.14 * H, 0.62 * H, 0.82 * H), 0xf4efe0], [new THREE.ConeGeometry(0.05 * H, 0.26 * H, 6).rotateX(-0.9).translate(0.14 * H, 0.62 * H, 0.82 * H), 0xf4efe0]);
         parts.push([sph(0.16 * H, 1.2, 0.6, 2.2).translate(0, 0.8 * H, -0.05 * H), shade(TYPE_COLORS[sp.types[0]], -0.35)]);
@@ -181,6 +181,10 @@ export class ModelView {
   /** 納品された モデルが 浮いている（浮く 高さは モデルに 入っている。ふわふわ 上下だけ 足す） */
   floats = false;
   mats: THREE.MeshToonMaterial[] = [];
+  /** 近くで 描く 形（輪郭線つき）と、遠くで 描く 軽い 形 */
+  private full: THREE.Object3D[] = [];
+  private low: THREE.Object3D[] = [];
+  private far = false;
   height: number;
   hover: number;
   flash = 0;
@@ -192,7 +196,9 @@ export class ModelView {
     if (geo) {
       const mat = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonGradient() });
       this.mats.push(mat);
-      this.body.add(new THREE.Mesh(geo, mat), new THREE.Mesh(geo, outlineMat));
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.castShadow = true;
+      this.body.add(mesh, new THREE.Mesh(geo, outlineMat));
     }
     this.group.add(this.body);
   }
@@ -201,6 +207,7 @@ export class ModelView {
   static registerModel(speciesId: string, root: THREE.Object3D, height: number, hover = 0): void {
     delivered.set(speciesId, { root, height, hover });
   }
+  static hasModel(id: string): boolean { return delivered.has(id); }
 
   static forSpecies(sp: SpeciesDef): ModelView {
     const d = delivered.get(sp.id);
@@ -213,13 +220,7 @@ export class ModelView {
       v.floats = d.hover > 0;
       const obj = cloneModel(d.root);
       obj.scale.multiplyScalar(k);
-      obj.traverse((o) => {
-        const m = o as THREE.Mesh;
-        if (!m.isMesh || m.userData.outline) return;
-        const mat = (m.material as THREE.MeshToonMaterial).clone();
-        m.material = mat;
-        v.mats.push(mat);
-      });
+      v.adopt(obj, true);
       v.body.add(obj);
       const parts = findParts(obj);
       if (parts.any) {
@@ -231,6 +232,38 @@ export class ModelView {
     let g = geoCache.get(sp.id);
     if (!g) { g = creatureGeometry(sp); geoCache.set(sp.id, g); }
     return new ModelView(g.geo, g.height, g.hover);
+  }
+
+  /** 読みこんだ モデルの 材質を 自分用に 写し、近く用・遠く用の 形を 覚える */
+  private adopt(obj: THREE.Object3D, cloneMats: boolean, tint?: number): void {
+    const own = new Map<THREE.Material, THREE.MeshToonMaterial>();
+    obj.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh || m.userData.outline) return;
+      const src = m.material as THREE.MeshToonMaterial;
+      let mat = own.get(src);
+      if (!mat) {
+        mat = src;
+        if (cloneMats || tint !== undefined) {
+          mat = src.clone();
+          mat.onBeforeCompile = src.onBeforeCompile;
+          mat.customProgramCacheKey = src.customProgramCacheKey;
+          if (tint !== undefined) mat.color.multiply(new THREE.Color(tint));
+        }
+        own.set(src, mat);
+        this.mats.push(mat);
+      }
+      m.material = mat;
+      (m.userData.lod ? this.low : this.full).push(m);
+    });
+  }
+
+  /** 遠い ときは、軽い 形だけを 描く（輪郭線も 出さない） */
+  setFar(far: boolean): void {
+    if (far === this.far || this.low.length === 0) return;
+    this.far = far;
+    for (const o of this.full) o.visible = !far;
+    for (const o of this.low) o.visible = far;
   }
 
   /** 位置と 向きを 置く（向きは なめらかに 追う） */
@@ -361,15 +394,12 @@ export class ModelView {
   }
 
   /** 人物（主人公・トレーナー）。納品された モデルが あれば それを、無ければ 仮の 形を 使う */
-  static forHuman(id: string, coat: number, hat: number, height: number): ModelView {
+  static forHuman(id: string, coat: number, hat: number, height: number, tint?: number): ModelView {
     const d = delivered.get(id);
     if (!d) return new ModelView(humanGeometry(coat, hat), height);
     const v = new ModelView(null, d.height, 0);
     const obj = cloneModel(d.root);
-    obj.traverse((o) => {
-      const m = o as THREE.Mesh;
-      if (m.isMesh && !m.userData.outline) v.mats.push(m.material as THREE.MeshToonMaterial);
-    });
+    v.adopt(obj, false, tint);
     v.body.add(obj);
     const parts = findParts(obj);
     if (parts.any) v.parts = parts;
