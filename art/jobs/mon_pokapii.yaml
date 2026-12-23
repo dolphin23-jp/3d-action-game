@@ -23,6 +23,7 @@ notes: |
   - 部位: body は胴。head は頭（首の付け根が原点。耳もふくむ）。tuft は頭の上の手ぬぐい（head の子。ゆらす）。脚は 4 本とも付け根が原点。湯気は作らない（ゲーム側のエフェクト）。
   - 目印: mouth は口の先（弾の出る所。+Z 側）。overhead は頭のいちばん上より少し上。hit_center は胴のまん中。ground は原点（足もと）。
   - 2026-12-22 Antigravity: 三面図（art/concept/pokapii/pokapii_turnaround.png）を生成後、art/src/pokapii/build_pokapii.py（Blender 4.0.2・art_common 共用）で public/models/monster/pokapii.glb を造形・納品しました（初版から目と頭の丸み・高さを三面図に合わせて 1 回調整）。2,382 三角形（上限 3,000）、61KB、高さ 0.800m、部位 7 種（tuft は head の子）・目印 4 種、npm run art:check 合格（注意 0・不合格 0）。5 視点比較画像 art/concept/pokapii/pokapii_compare.png 目視確認済み。
+  - 2026-12-22 Antigravity（PR #12 高精細化）: 手元 3D 生成（tools/gen3d + art/src/gen3d/finish_highdef.py + art/src/gen3d/rigs/pokapii.json）で public/models/monster/pokapii.glb を高精細版へ差し替え（7,920 tris・1,062KB・1024×1024 投影ベースカラーテクスチャ 1 枚・高さ 0.800m・7 骨スキニング＋4 目印完備）。5 方向比較画像（art/concept/pokapii/pokapii_compare.png）で確認済み。サイズクラス S の三角形/テクスチャ上限引き上げを Claude へ依頼。
 accept:
   - 正面・横・後ろのどこから見ても、元画像と同じ生き物に見える
   - parts の部位がすべて別のオブジェクトで、付け根で回せる

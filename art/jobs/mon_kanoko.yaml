@@ -23,6 +23,7 @@ notes: |
   - 部位: body は胴（首もふくむ）。head は頭（耳と角もふくむ。首の先が原点）。脚は 4 本とも付け根が原点。tail_01 は短いしっぽ。細い脚は、折れないよう少し太めに作る。ヒイタチ（四足）で分かったことを生かす。
   - 目印: mouth は口の先（弾の出る所。+Z 側）。overhead は頭のいちばん上より少し上。hit_center は胴のまん中。ground は原点（足もと）。
   - 2026-12-22 Antigravity 納品: 三面図（art/concept/kanoko/kanoko_turnaround.png）を生成し、ルート X（art/src/kanoko/build_kanoko.py）で立体造形・書き出し（public/models/monster/kanoko.glb、2,084 tris・56KB・高さ 1.250m）。背中のクリーム葉形斑点・大きな耳と芽ぶいた分岐角・折れない太さの四足とひづめ・裏白の短尾を再現し、v2 で頭の丸みと大きなやさしい目を前出し調整。5 方向比較画像（art/concept/kanoko/kanoko_compare.png）で確認し検品合格（注意 0・不合格 0）。
+  - 2026-12-22 Antigravity（PR #12 高精細化）: 手元 3D 生成（tools/gen3d + art/src/gen3d/finish_highdef.py + art/src/gen3d/rigs/kanoko.json）で public/models/monster/kanoko.glb を高精細版へ差し替え（7,919 tris・1,076KB・1024×1024 投影ベースカラーテクスチャ 1 枚・高さ 1.250m・7 骨スキニング＋4 目印完備）。5 方向比較画像（art/concept/kanoko/kanoko_compare.png）で確認済み。検品は三角形上限（現在 5,000）のみ超過（ユーザー承認方針により 8,000 tris・1024px 基準。Claude へ検品上限引き上げを依頼）。
 accept:
   - 正面・横・後ろのどこから見ても、元画像と同じ生き物に見える
   - parts の部位がすべて別のオブジェクトで、付け根で回せる

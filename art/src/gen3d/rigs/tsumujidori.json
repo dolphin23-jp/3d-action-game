@@ -1,0 +1,19 @@
+{
+  "comment": "ツムジドリ（tsumujidori）リグ。座標はゲーム座標（+X 左, +Y 上, +Z 正面、単位 m、全高 1.250m）。tsumujidori_grid.png から計測。",
+  "hover": 0.0,
+  "bones": [
+    { "name": "body",    "head": [0.00, 0.24, 0.04],  "tail": [0.00, 0.72, 0.16] },
+    { "name": "head",    "head": [0.00, 0.72, 0.16],  "tail": [0.00, 1.12, 0.14],  "parent": "body" },
+    { "name": "wing_L",  "head": [0.16, 0.64, 0.10],  "tail": [0.24, 0.34, -0.18], "parent": "body" },
+    { "name": "wing_R",  "head": [-0.16, 0.64, 0.10], "tail": [-0.24, 0.34, -0.18],"parent": "body" },
+    { "name": "leg_L",   "head": [0.10, 0.22, 0.08],  "tail": [0.12, 0.02, 0.16],  "parent": "body" },
+    { "name": "leg_R",   "head": [-0.10, 0.22, 0.08], "tail": [-0.12, 0.02, 0.16], "parent": "body" },
+    { "name": "tail_01", "head": [0.00, 0.24, -0.18], "tail": [0.00, 0.06, -0.48], "parent": "body" }
+  ],
+  "sockets": {
+    "mouth": [0.00, 0.82, 0.50],
+    "overhead": [0.00, 1.35, 0.12],
+    "hit_center": [0.00, 0.52, 0.08],
+    "ground": [0, 0, 0]
+  }
+}

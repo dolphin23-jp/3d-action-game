@@ -53,6 +53,7 @@ notes: |
     ・スクリプトを走らせなおすと、body の面の並び（index）だけが元と変わる（頂点・法線・色は同じ）。見た目は同じだが、「バイト単位で同じ」にはならない。面を三角形に割る所の順番が毎回決まるようにできるなら、そうする。
     ・三面図より、手が小さめ。ゲームでは手が攻撃の見どころになるので、次に直す機会があれば 1.2 倍ほどに。
   - 2026-12-22 Antigravity（直しの注文）: art/src/runemask/build_runemask.py を改修し再納品（status は checked のまま）。① 左右の浮遊手（arm_L / arm_R）を 1.2 倍に拡大し、仮面との間隔を調整。② art_common.finalize_bmesh で頂点・面順を決定論化、5 視点（ななめ後ろの上含む）比較画像 art/concept/runemask/runemask_compare.png を再生成。2,324 三角形（上限 5,000）、216KB、高さ 1.000m・浮遊 0.400m、npm run art:check 合格（注意 0・不合格 0）。
+  - 2026-12-22 Antigravity（PR #12 高精細パイプライン適用）: ローカル CPU の Hunyuan3D-2mv（steps=4, res=256）＋ 1024px アルファ考慮投影＋骨リグ（keep_min_frac=0.004 で左右の浮遊手 2 個を分離保持）により public/models/monster/runemask.glb を高精細化しました（7,820 三角形、1,138KB、1024×1024 テクスチャ、体高 1.000m・浮遊 0.400m・原点地面、骨 3 本 body/arm_L/arm_R、目印 4 種、未割当頂点 0）。5 方向比較画像 art/concept/runemask/runemask_compare.png で前面のルーン・目・苔・浮遊手のひし形・背面の十字ルーンまで全視点を目視確認済み。なおユーザー方針により見た目品質優先（8,000 三角形）で納品しているため、Claude 側で tools/art/check.mjs のサイズクラス M 上限引き上げをご検討ください。
 accept:
   - 正面・横・後ろのどこから見ても設定画と同じに見える
   - 仮面と左右の手が別の部位で、手が体から離れて浮いている

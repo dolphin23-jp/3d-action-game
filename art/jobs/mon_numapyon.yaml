@@ -23,6 +23,7 @@ notes: |
   - 部位: body は頭と胴がひとつながり。tuft はハスの葉の帽子（まん中の付け根が原点。ゆらす）。leg_FL・leg_FR は前足、leg_BL・leg_BR はたたんだ後ろ足（腰の付け根が原点。のばして跳ねる）。
   - 目印: mouth は口の先（弾の出る所。+Z 側）。overhead は頭のいちばん上より少し上。hit_center は胴のまん中。ground は原点（足もと）。
   - 2026-12-22 Antigravity: 三面図（art/concept/numapyon/numapyon_turnaround.png）を生成し、art/src/numapyon/build_numapyon.py で 3D 化（2,498 三角形 / 上限 3,000、64KB、高さ 0.800m）。V字切り込み＋放射状葉脈のハス帽子・飛び出した大きな目・クリーム色おなか・前後足を造形し、後ろ足の太ももを体に寄せて調整のうえ 5 視点比較画像（numapyon_compare.png）と検品（注意 0・不合格 0）を確認済み。
+  - 2026-12-22 Antigravity（PR #12 高精細化）: 手元 3D 生成（tools/gen3d + art/src/gen3d/finish_highdef.py + art/src/gen3d/rigs/numapyon.json）で public/models/monster/numapyon.glb を高精細版へ差し替え（7,920 tris・1,078KB・1024×1024 投影ベースカラーテクスチャ 1 枚・高さ 0.800m・6 骨スキニング＋4 目印完備）。5 方向比較画像（art/concept/numapyon/numapyon_compare.png）で確認済み。サイズクラス S の三角形/テクスチャ上限引き上げを Claude へ依頼。
 accept:
   - 正面・横・後ろのどこから見ても、元画像と同じ生き物に見える
   - parts の部位がすべて別のオブジェクトで、付け根で回せる

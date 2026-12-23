@@ -24,6 +24,7 @@ notes: |
   - 部位: body は胴（たてがみもふくむ）。head は頭（牙・鼻・耳もふくむ。首の付け根が原点）。jaw は下あご（head の子。あごの付け根が原点）。脚は 4 本とも付け根が原点。tail_01 はしっぽ。ヌシなので三角形は 15,000 まで使えるが、6,000 くらいで足りる。
   - 目印: mouth は口の先（弾の出る所。+Z 側）。overhead は頭のいちばん上より少し上。hit_center は胴のまん中。ground は原点（足もと）。
   - 2026-12-22 Antigravity 納品: 三面図（art/concept/moushishi/moushishi_turnaround.png）を生成し、ルート X（art/src/moushishi/build_moushishi.py）で立体造形・書き出し（public/models/monster/moushishi.glb、2,980 tris・80KB・高さ 2.600m・jaw は head の子ノード）。巨大な象牙牙 2 本・傷ある桃色鼻・わき腹クリーム縞・ふさ尾・太脚を再現し、v2 で連続した厚いたてがみ尾根と燃える橙の鋭い目・眉骨を強化。5 方向比較画像（art/concept/moushishi/moushishi_compare.png）で確認し検品合格（注意 0・不合格 0）。
+  - 2026-12-22 Antigravity（PR #12 高精細化）: 手元 3D 生成（tools/gen3d + art/src/gen3d/finish_highdef.py + art/src/gen3d/rigs/moushishi.json）で public/models/monster/moushishi.glb を高精細版へ差し替え（9,900 tris・1,122KB・1024×1024 投影ベースカラーテクスチャ 1 枚・高さ 2.600m・8 骨スキニング（head→jaw 含む）＋4 目印完備）。5 方向比較画像（art/concept/moushishi/moushishi_compare.png）で外観確認済み。ヌシ XL 上限（15,000 tris）内のため検品完全合格（注意 0・不合格 0）。
 accept:
   - 正面・横・後ろのどこから見ても、元画像と同じ生き物に見える
   - parts の部位がすべて別のオブジェクトで、付け根で回せる
