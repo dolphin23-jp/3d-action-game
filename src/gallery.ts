@@ -6,6 +6,8 @@ import * as THREE from 'three';
 import ledger from '../art/ledger.json';
 import { ModelView, creatureGeometry } from './render/actors';
 import { loadBillboardIds, loadManifest, loadModel, type ModelEntry } from './render/models';
+import { PartFx, prepareSpeciesFx, setFxFrame } from './render/partfx';
+import { Particles } from './render/particles';
 import { SIZE_HEIGHT, SPECIES } from './sim/defs';
 import { TYPE_NAMES } from './sim/types';
 
@@ -38,6 +40,10 @@ scene.add(arrow);
 const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 100);
 const holder = new THREE.Group();
 scene.add(holder);
+// 体の 一部の エフェクト（炎・光・粒）も、ゲームと 同じ 物を 出す
+const particles = new Particles();
+scene.add(particles.points);
+let partFx: PartFx | null = null;
 let yaw = 0.6, pitch = 0.3, dist = 5, spin = true, height = 1;
 /** 表示中の 物が 毎フレーム したい こと（立てた 絵を カメラに 向ける） */
 let onFrame: (() => void) | null = null;
@@ -60,6 +66,9 @@ canvas.addEventListener('wheel', (e) => { dist = Math.min(20, Math.max(1, dist *
 function show(obj: THREE.Object3D, h: number, text: string): void {
   holder.clear();
   onFrame = null;
+  partFx?.dispose();
+  partFx = null;
+  particles.clear();
   holder.add(obj);
   height = h;
   dist = Math.max(2.2, h * 3.4);
@@ -88,12 +97,15 @@ async function showModel(m: ModelEntry): Promise<void> {
   info.textContent = 'よみこみちゅう……';
   try {
     const mdl = await loadModel(m.path);
+    prepareSpeciesFx(m.id, mdl.root, mdl.height);
+    const fxId = m.id;
     show(mdl.root, mdl.height, [
       `${m.id}（納品された モデル）  ${m.path}`,
       `高さ ${mdl.height.toFixed(2)}m ／ 三角形 ${mdl.triangles} ／ ${(m.bytes / 1024).toFixed(0)} KB${mdl.skinned ? ' ／ 骨あり' : ''}`,
       `部位・目印：${mdl.nodes.join(', ') || 'なし'}`,
       mdl.animations.length ? `動き：${mdl.animations.join(', ')}` : '動き：なし（コードで 付ける）',
     ].join('\n'));
+    partFx = PartFx.create(fxId, mdl.root, holder);
   } catch (e) {
     info.textContent = `読みこめませんでした：${e instanceof Error ? e.message : String(e)}`;
   }
@@ -174,6 +186,10 @@ async function main(): Promise<void> {
     camera.position.set(Math.sin(yaw) * cp * dist, height * 0.55 + Math.sin(pitch) * dist, Math.cos(yaw) * cp * dist);
     camera.lookAt(0, height * 0.5, 0);
     onFrame?.();
+    camera.updateMatrixWorld();
+    setFxFrame(t / 1000, camera, particles);
+    partFx?.update(dt, t / 1000, false, false);
+    particles.update(dt, t / 1000, canvas.height, camera.fov);
     renderer.render(scene, camera);
   };
   requestAnimationFrame(loop);

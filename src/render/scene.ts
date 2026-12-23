@@ -9,6 +9,8 @@ import type { World } from '../sim/world';
 import type { Zone } from '../world/zone';
 import { ModelView } from './actors';
 import { Environment } from './env';
+import { setFxFrame, typeBurst, typeTrail } from './partfx';
+import { Particles } from './particles';
 import { buildTerrain, mergeColored, type PropGeos, type TerrainView } from './terrain';
 
 const DECAL_N = 9;
@@ -98,6 +100,8 @@ export class SceneView {
   private flashes: Flash[] = [];
   private shots: THREE.InstancedMesh;
   private sparks: Spark[] = [];
+  /** 体の 一部から 出る 粒（火の粉・火花・湯気 など） */
+  private particles = new Particles();
   private flame: THREE.Mesh;
   private campfire: THREE.Mesh;
   private campLight = new THREE.PointLight(0xffa040, 0, 16, 1.6);
@@ -220,6 +224,8 @@ export class SceneView {
       this.sparks.push({ mesh, mat, t: 1, dur: 1, size: 1 });
     }
 
+    this.scene.add(this.particles.points);
+
     // 狙いの しるし
     this.marker = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.42, 4).rotateX(Math.PI), new THREE.MeshBasicMaterial({ color: 0xffe060 }));
     this.marker.visible = false;
@@ -237,6 +243,7 @@ export class SceneView {
     this.views.clear(); this.speciesOf.clear();
     this.flashes.length = 0;
     for (const s of this.sparks) { s.t = s.dur; s.mesh.visible = false; }
+    this.particles.clear();
     this.terrain = buildTerrain(zone);
     this.zoneGroup.add(this.terrain.group);
     this.terrain.setGrass(this.autoCut >= 2 ? 0 : this.opts.grass);
@@ -374,6 +381,7 @@ export class SceneView {
           this.view(to).flash = e.eff > 1 ? 1 : 0.6;
           const h = this.zone.heightAt(e.x, e.z) + 0.6 * (this.views.get(to.id)?.height ?? 1);
           this.spark(e.x, h, e.z, this.typeColor.get(e.type)!, e.eff > 1 ? 1.5 : e.eff < 1 ? 0.6 : 1.0, e.crit);
+          typeBurst(e.type, e.x, h, e.z, e.crit ? 16 : e.eff > 1 ? 13 : 9, e.eff > 1 ? 1.3 : e.eff < 1 ? 0.7 : 1);
           if (to.side === 0) this.shake = Math.max(this.shake, e.eff > 1 ? 0.28 : 0.14);
           break;
         }
@@ -607,9 +615,12 @@ export class SceneView {
     for (const s of world.shots) {
       if (sn >= MAX_SHOTS) break;
       const x = s.x + s.dx * (s.speed / 60) * alpha, z = s.z + s.dz * (s.speed / 60) * alpha;
-      const r = s.radius * 1.15;
-      this.shots.setMatrixAt(sn, this.m4.compose(this.v.set(x, zone.heightAt(x, z) + 0.75, z), this.q.identity(), this.s.set(r, r, r)));
-      this.shots.setColorAt(sn, this.col.copy(this.typeColor.get(s.inst.move.type)!).lerp(this.white, 0.35));
+      // 芯は 小さく 明るく。まわりと 尾は、タイプの 粒で 見せる
+      const r = s.radius * 0.72 * (1 + 0.12 * Math.sin(time * 30 + sn));
+      const sy = zone.heightAt(x, z) + 0.75;
+      this.shots.setMatrixAt(sn, this.m4.compose(this.v.set(x, sy, z), this.q.identity(), this.s.set(r, r, r)));
+      this.shots.setColorAt(sn, this.col.copy(this.typeColor.get(s.inst.move.type)!).lerp(this.white, 0.6));
+      typeTrail(s.inst.move.type, x, sy, z, s.radius, dt);
       sn++;
     }
     this.shots.count = sn;
@@ -691,6 +702,8 @@ export class SceneView {
     this.env.update(dt, this.focus.x, this.focus.y, this.focus.z, zone.def.kind === 'town' ? 200 : 250);
     const pusher = battle ? act : tr;
     this.terrain?.update(this.focus.x, this.focus.z, time, this.env, pusher ? pusher.x : -999, pusher ? pusher.z : -999);
+    setFxFrame(time, this.camera, this.particles);
+    this.particles.update(dt, time, this.renderer.domElement.height, this.camera.fov);
     this.renderer.render(this.scene, this.camera);
   }
   private white = new THREE.Color(0xffffff);
