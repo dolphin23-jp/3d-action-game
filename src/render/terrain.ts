@@ -60,6 +60,17 @@ export function buildTerrain(zone: Zone): TerrainView {
   const size = zone.size, cell = zone.cell;
   /** 草木・岩・建物・小物（頂点の 色） */
   const landMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  // カメラの すぐ 前に 来た 木や 建物は、網目で 透かす（主人公が かくれて 見えなく ならない ように）
+  landMat.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <clipping_planes_fragment>', [
+      '#include <clipping_planes_fragment>',
+      'float nearD = length(vViewPosition);',
+      'if (nearD < 5.5) {',
+      '  float nearT = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));',
+      '  if (smoothstep(2.2, 5.5, nearD) < nearT) discard;',
+      '}',
+    ].join('\n'));
+  };
   /** 地面：頂点の 色に、細かい 模様（土や 草の むら）を 重ねる */
   const groundMat = new THREE.MeshLambertMaterial({ vertexColors: true });
   groundMat.onBeforeCompile = (sh) => {
