@@ -14,7 +14,19 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['icons/*.png'],
-      workbox: { globPatterns: ['**/*.{js,css,html,png,glb,json}'], maximumFileSizeToCacheInBytes: 6 * 1024 * 1024 },
+      // モデル・絵・曲は 数十 MB に なるので、先に ぜんぶは 取りこまない。
+      // 使った ときに 取りこみ、2 度めからは 端末の 中の 物を 使う（オフラインでも、1 度 見た 場所は 動く）
+      workbox: {
+        globPatterns: ['**/*.{js,css,html}', 'icons/*.png', 'models/manifest.json'],
+        maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
+        runtimeCaching: [
+          {
+            urlPattern: /\/(models|textures|audio)\/.*\.(glb|png|webp|jpg|m4a|json)$/,
+            handler: 'StaleWhileRevalidate',
+            options: { cacheName: 'assets-v1', expiration: { maxEntries: 600 }, cacheableResponse: { statuses: [200] } },
+          },
+        ],
+      },
       manifest: {
         name: '3d-action-game（パイロット）',
         short_name: '3D ためし',
