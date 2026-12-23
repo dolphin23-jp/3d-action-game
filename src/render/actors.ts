@@ -9,6 +9,7 @@ import type { Actor } from '../sim/state';
 import { TYPE_COLORS } from '../sim/types';
 import { mergeColored } from './terrain';
 import { cloneModel } from './models';
+import { PartFx, prepareSpeciesFx } from './partfx';
 
 let gradient: THREE.DataTexture | null = null;
 /** トゥーンの 陰影（3 段階） */
@@ -190,6 +191,8 @@ export class ModelView {
   flash = 0;
   private yaw = 0;
   private shown = 1;
+  /** 体の 一部の エフェクト（炎・光の 粒 など。表に ある 種族だけ） */
+  private fx: PartFx | null = null;
 
   constructor(geo: THREE.BufferGeometry | null, height: number, hover = 0) {
     this.height = height; this.hover = hover;
@@ -206,6 +209,7 @@ export class ModelView {
   /** 納品された モデルを 登録する（その 種族は、これ以後 仮モデルの かわりに これで 出る） */
   static registerModel(speciesId: string, root: THREE.Object3D, height: number, hover = 0): void {
     delivered.set(speciesId, { root, height, hover });
+    prepareSpeciesFx(speciesId, root, height);
   }
   static hasModel(id: string): boolean { return delivered.has(id); }
 
@@ -227,6 +231,7 @@ export class ModelView {
         v.parts = parts;
         v.looseArms = sp.shape === 'floater' && parts.legA.length === 0;
       }
+      v.fx = PartFx.create(sp.id, obj, v.group);
       return v;
     }
     let g = geoCache.get(sp.id);
@@ -248,6 +253,7 @@ export class ModelView {
           mat = src.clone();
           mat.onBeforeCompile = src.onBeforeCompile;
           mat.customProgramCacheKey = src.customProgramCacheKey;
+          mat.defines = { ...src.defines };
           if (tint !== undefined) mat.color.multiply(new THREE.Color(tint));
         }
         own.set(src, mat);
@@ -324,6 +330,7 @@ export class ModelView {
     else if (a.invul > 0 && a.state !== 'dodge') { er = 0.2; eg = 0.45; eb = 0.6; }
     for (const m of this.mats) m.emissive.setRGB(er, eg, eb);
     if (this.parts) this.animateParts(a, time);
+    this.fx?.update(dt, time, this.far, this.shown < 0.3 || a.state === 'enter');
   }
 
   /** 部位を 付け根で 回す（歩く・攻める・ひるむ・ゆれる）。体ぜんたいの のびちぢみに 重ねる */

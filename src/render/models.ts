@@ -8,15 +8,56 @@ import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptSimplifier } from 'meshoptimizer/simplifier';
 import { toonGradient } from './actors';
+import { fxTime } from './partfx';
 
-/** トゥーンの 材質に、ふちの 光（リムライト）を 足す。体の 丸みが 出て、背景から 浮き立つ */
+/**
+ * トゥーンの 材質に 足す 物：
+ *  - ふちの 光（リムライト）。体の 丸みが 出て、背景から 浮き立つ
+ *  - 部位の しるし（PART_MASK）：炎に 置きかえる 所は 描かず、うすい 羽は 網目で 透かす
+ *  - 光る 色（GLOW_KEY）：テクスチャの 色が 近い 所だけ、自分で 光らせて 明るさを ゆらす
+ * しるしと 光る 色は、種族の エフェクトの 表（partfx.ts）が 決める。
+ */
 export function applyRim(m: THREE.MeshToonMaterial): THREE.MeshToonMaterial {
-  m.onBeforeCompile = (sh) => {
-    sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', [
-      'float rimK = pow(1.0 - saturate(dot(normalize(normal), normalize(vViewPosition))), 3.0);',
-      'outgoingLight += diffuseColor.rgb * rimK * 0.6 + vec3(rimK * 0.07);',
-      '#include <opaque_fragment>',
-    ].join('\n'));
+  m.onBeforeCompile = function (this: THREE.Material, sh): void {
+    const glow = this.userData.glow as number[] | undefined;
+    if (glow) {
+      sh.uniforms.uGlowKey = { value: new THREE.Vector3(glow[0], glow[1], glow[2]) };
+      sh.uniforms.uGlowColor = { value: new THREE.Vector3(glow[3], glow[4], glow[5]) };
+      sh.uniforms.uGlowP = { value: new THREE.Vector4(glow[6], glow[7], glow[8], glow[9]) };
+      sh.uniforms.uFxTime = fxTime;
+    }
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\n#ifdef PART_MASK\nattribute vec2 aFx;\nvarying vec2 vFx;\n#endif')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef PART_MASK\nvFx = aFx;\n#endif');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', [
+        '#include <common>',
+        '#ifdef PART_MASK',
+        'varying vec2 vFx;',
+        '#endif',
+        '#ifdef GLOW_KEY',
+        'uniform vec3 uGlowKey; uniform vec3 uGlowColor; uniform vec4 uGlowP; uniform float uFxTime;',
+        '#endif',
+      ].join('\n'))
+      .replace('#include <map_fragment>', [
+        '#ifdef PART_MASK',
+        'if (vFx.x > 0.5) discard;',
+        'if (vFx.y > 0.5 && mod(floor(gl_FragCoord.x) + floor(gl_FragCoord.y), 2.0) < 0.5) discard;',
+        '#endif',
+        '#include <map_fragment>',
+      ].join('\n'))
+      .replace('#include <opaque_fragment>', [
+        'float rimK = pow(1.0 - saturate(dot(normalize(normal), normalize(vViewPosition))), 3.0);',
+        'outgoingLight += diffuseColor.rgb * rimK * 0.6 + vec3(rimK * 0.07);',
+        '#ifdef PART_MASK',
+        'outgoingLight = mix(outgoingLight, vec3(1.0), step(0.5, vFx.y) * 0.3);',
+        '#endif',
+        '#ifdef GLOW_KEY',
+        'float glowM = (1.0 - smoothstep(uGlowP.x * 0.55, uGlowP.x, distance(diffuseColor.rgb, uGlowKey))) * uGlowP.y;',
+        'outgoingLight = mix(outgoingLight, uGlowColor * (1.0 + uGlowP.w * sin(uFxTime * uGlowP.z)), glowM);',
+        '#endif',
+        '#include <opaque_fragment>',
+      ].join('\n'));
   };
   m.customProgramCacheKey = () => 'toon-rim';
   return m;
@@ -92,7 +133,14 @@ function outlineMaterial(thickness: number): THREE.ShaderMaterial {
       '#include <common>',
       '#include <skinning_pars_vertex>',
       'uniform float uT;',
+      '#ifdef PART_MASK',
+      'attribute vec2 aFx;',
+      'varying vec2 vFx;',
+      '#endif',
       'void main(){',
+      '  #ifdef PART_MASK',
+      '  vFx = aFx;',
+      '  #endif',
       '  #include <skinbase_vertex>',
       '  vec3 objectNormal = normalize(normal);',
       '  #include <skinnormal_vertex>',
@@ -102,7 +150,18 @@ function outlineMaterial(thickness: number): THREE.ShaderMaterial {
       '  gl_Position = projectionMatrix * modelViewMatrix * vec4(transformed, 1.0);',
       '}',
     ].join('\n'),
-    fragmentShader: 'void main(){ gl_FragColor = vec4(0.09, 0.08, 0.1, 1.0); }',
+    // 炎に 置きかえる 所・透かす 羽には、輪郭線を 描かない
+    fragmentShader: [
+      '#ifdef PART_MASK',
+      'varying vec2 vFx;',
+      '#endif',
+      'void main(){',
+      '  #ifdef PART_MASK',
+      '  if (vFx.x > 0.5 || vFx.y > 0.5) discard;',
+      '  #endif',
+      '  gl_FragColor = vec4(0.09, 0.08, 0.1, 1.0);',
+      '}',
+    ].join('\n'),
   });
 }
 
