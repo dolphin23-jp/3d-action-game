@@ -21,6 +21,7 @@ from hy3dgen.shapegen.pipelines import Hunyuan3DDiTFlowMatchingPipeline, instant
 NAME = sys.argv[1]
 STEPS = int(sys.argv[2]) if len(sys.argv) > 2 else 5
 RES = int(sys.argv[3]) if len(sys.argv) > 3 else 256
+SEED = int(sys.argv[4]) if len(sys.argv) > 4 else 12345
 
 if os.path.exists(f"out/{NAME}_raw.glb"):
     print(f"[SKIP] out/{NAME}_raw.glb already exists", flush=True)
@@ -75,14 +76,14 @@ pipe.vae.float()
 log("flashvdm on")
 
 image = {t: Image.open(f"in/{NAME}_{t}.png").convert("RGBA") for t in ("front", "left", "back")}
-log(f"start generation ({NAME}, steps={STEPS}, res={RES})")
+log(f"start generation ({NAME}, steps={STEPS}, res={RES}, seed={SEED})")
 with torch.no_grad():
     mesh = pipe(
         image=image,
         num_inference_steps=STEPS,
         octree_resolution=RES,
         num_chunks=20000,
-        generator=torch.manual_seed(12345),
+        generator=torch.manual_seed(SEED),
         output_type="trimesh",
         mc_algo="mc",
     )[0]

@@ -347,6 +347,8 @@ def main():
     if len(legs) == 0:
         legs = co
 
+    proj_shift = rig.get("proj_shift", {}) if rig else {}
+
     def sampler(tag, hx, sign):
         (x0, y0, x1, y1), lcx = align[tag]
         k = (y1 - y0) / body_h
@@ -356,10 +358,11 @@ def main():
         else:
             mesh_c = (legs[:, hx].min() + legs[:, hx].max()) / 2.0 * sign
             img_c = lcx
+        shift_m = float(proj_shift.get(tag, 0.0))
         im_rgb, im_al = views_clean[tag]
 
         def fn(p):
-            px = np.clip(img_c + (p[:, hx] * sign - mesh_c) * k, 0, im_rgb.shape[1] - 1).astype(int)
+            px = np.clip(img_c + (p[:, hx] * sign - mesh_c + shift_m) * k, 0, im_rgb.shape[1] - 1).astype(int)
             py = np.clip(y1 - (p[:, 2] - hover_m) * k, 0, im_rgb.shape[0] - 1).astype(int)
             return im_rgb[py, px], im_al[py, px]
 
