@@ -1,167 +1,440 @@
 /**
- * ゲームの 進行（P0 パイロット）。入力 → 固定ステップの 計算 → 描画、を つなぐ。
+ * ゲームの 進行（P1 縦切り）。入力 → 固定ステップの 計算 → 描画、を つなぐ。
  * 計算は 1 秒 60 ステップで 固定。描画は 端末の 速さに 合わせ、ステップの あいだを 補間する（DESIGN §5・§8）。
+ * ここが 受け持つ もの：セーブ、ゾーンの 切りかえ、モデルの 読みこみ、会話・店・回復・預かり所・試練、曲の 切りかえ。
  */
+import { Bgm } from '../audio/bgm';
 import { Sfx } from '../audio/sfx';
 import { Input } from '../engine/input';
 import { ModelView } from '../render/actors';
-import { loadManifest, loadModel, loadPropGeometry } from '../render/models';
+import { loadManifest, loadModel, loadPropGeometry, type ModelEntry } from '../render/models';
 import type { PropGeos } from '../render/terrain';
 import { SceneView } from '../render/scene';
 import { SPECIES } from '../sim/defs';
-import type { Actor, InputFrame } from '../sim/state';
+import { BTN, type Actor, type FieldConfig, type InputFrame, type PartyMember } from '../sim/state';
 import { World } from '../sim/world';
-import { Hud } from '../ui/hud';
-import { buildZone, type Zone } from '../world/zone';
-import { PLAYER_PARTY, ZONE_PILOT } from '../world/zonePilot';
+import { Dialog } from '../ui/dialog';
+import { Hud, portraitUrl, type HudCtx } from '../ui/hud';
+import { buildZone, type ExitDef, type Person, type Zone } from '../world/zone';
+import { STARTER_LEVEL, TEST_PARTY, ZONES } from '../world/zones';
+import { BALLS, ITEMS } from './items';
+import { openBox, openMainMenu, openShop, openStarter } from './menus';
+import { clearSave, loadSave, newSave, storeSave, type SaveData } from './save';
 
 const STEP = 1 / 60;
-const SAVE_KEY = '3dag.pilot.opts';
+const OPT_KEY = '3dag.pilot.opts';
+const TALK_RANGE = 2.8;
+/** 顔の 絵が ある 人 */
+const FACES = new Set(['chr_healer', 'chr_shopkeeper', 'chr_trial_leader']);
 
-interface Saved { quality: 'auto' | 'high' | 'mid' | 'low'; grass: number; camAssist: boolean; perf: boolean; swapHint: boolean; sound: boolean }
+interface Saved {
+  quality: 'auto' | 'high' | 'mid' | 'low'; grass: number; shadows: boolean; camAssist: boolean;
+  perf: boolean; swapHint: boolean; sound: boolean; music: boolean;
+}
 
 export class Game {
-  zone: Zone;
-  world: World;
+  zone!: Zone;
+  world!: World;
   scene: SceneView;
   hud: Hud;
+  dlg: Dialog;
   input = new Input();
   sfx = new Sfx();
+  bgm = new Bgm();
+  save: SaveData;
   targetId = -1;
   paused = true;
+  /** 自動の 確認用（セーブを 書かない） */
+  ephemeral = false;
+  seed: number;
 
   private acc = 0;
   private last = 0;
-  private prev: Float32Array;
+  private prev = new Float32Array(2);
   private frame: InputFrame = { mx: 0, mz: 0, buttons: 0, target: -1 };
   private fps = 60;
   private worst = 0;
   private worstT = 0;
   private simMs = 0;
   private dropped = 0;
-  private seed: number;
+  private zones = new Map<string, Zone>();
+  private manifest: ModelEntry[] = [];
+  private loading = new Map<string, Promise<void>>();
+  private geos: PropGeos = {};
+  private fade: HTMLDivElement;
+  private zoneName: HTMLDivElement;
+  private zoneNameT = 0;
+  /** 会話・切りかえなど、計算を 止めて 進める 場面の 数 */
+  private busy = 0;
+  private started = false;
+  private talkTo: Person | null = null;
+  private lastButtons = 0;
+  private saveT = 0;
+  private bgmT = 0;
+  private visits = 0;
+  private ctx: HudCtx = { talk: null, balls: 0, ballName: '' };
 
   constructor(canvas: HTMLCanvasElement, ui: HTMLElement) {
     const q = new URLSearchParams(location.search);
     this.seed = Number(q.get('seed') ?? 12345) || 12345;
-    this.zone = buildZone(ZONE_PILOT);
-    this.world = this.makeWorld();
-    this.prev = new Float32Array((this.world.actors.length + 1) * 2);
-    this.scene = new SceneView(canvas, this.zone, this.world);
+    const stored = loadSave();
+    this.save = stored ?? newSave('ponha', STARTER_LEVEL, 'town', ZONES.town.start.x, ZONES.town.start.z);
+    // 自動の 確認用：?party=test&zone=field で、きまった 手持ちと 場所から 始める（セーブは 書かない）
+    if (q.has('party') || q.has('zone')) {
+      this.ephemeral = true;
+      const z = ZONES[q.get('zone') ?? ''] ? (q.get('zone') as string) : 'town';
+      this.save = newSave('ponha', STARTER_LEVEL, z, -1, -1);
+      if (q.get('party') === 'test') this.save.party = TEST_PARTY.map((m) => ({ ...m }));
+      this.save.items.capsule = 20;
+    }
+    this.scene = new SceneView(canvas);
     this.input.attach(ui);
     this.hud = new Hud(ui, this.input);
-    this.hud.onMenu = (open) => { this.paused = open; if (open) this.buildMenu(); };
-    this.load();
-    this.capture();
-    void this.loadDelivered();
+    this.dlg = new Dialog(ui);
+    this.dlg.onStep = () => this.sfx.talk();
+    this.fade = document.createElement('div'); this.fade.className = 'fade'; ui.appendChild(this.fade);
+    this.zoneName = document.createElement('div'); this.zoneName.className = 'zone-name'; ui.appendChild(this.zoneName);
+    this.hud.onMenu = (open) => { if (!open && this.started) this.persist(); };
+    this.hud.onMenuButton = () => { if (this.busy === 0 && this.started) openMainMenu(this); };
+    this.loadOptions();
+    this.buildWorld(this.save.zone, this.save.x >= 0 ? { x: this.save.x, z: this.save.z } : null);
+    this.scene.env.tod = this.save.tod;
     window.addEventListener('resize', () => this.scene.resize());
-    document.addEventListener('visibilitychange', () => { this.last = 0; });
-  }
-
-  /** 納品ずみの モデルが あれば、仮モデルと 差しかえる（P0-3。無ければ 何も しない） */
-  private async loadDelivered(): Promise<void> {
-    const all = await loadManifest();
-    // 小物（木・岩・草・たき火・看板）。そろってから 1 度で 置きかえる
-    const geos: PropGeos = {};
-    await Promise.all(all.filter((m) => m.kind === 'prop').map(async (m) => {
-      try {
-        geos[m.id] = await loadPropGeometry(m.path);
-      } catch (e) {
-        console.warn(`小物を 読めなかった: ${m.path}`, e);
-      }
-    }));
-    if (Object.keys(geos).length) this.scene.setProps(geos);
-    let humans = false;
-    for (const m of all) {
-      const monster = m.kind === 'monster' && !!SPECIES[m.id];
-      if (!monster && m.kind !== 'character') continue;
-      try {
-        const mdl = await loadModel(m.path);
-        ModelView.registerModel(m.id, mdl.root, mdl.height, mdl.hover);
-        if (monster) this.scene.dropViews(m.id);
-        else humans = true;
-      } catch (e) {
-        console.warn(`モデルを 読めなかった: ${m.path}`, e);
-      }
-    }
-    if (humans) this.scene.refreshHumans();
-  }
-
-  private makeWorld(): World {
-    return new World({ seed: this.seed, ground: this.zone.ground, player: PLAYER_PARTY, playerCtrl: 'player', field: this.zone.field });
-  }
-
-  start(): void {
-    this.paused = false;
-    this.sfx.unlock();
+    document.addEventListener('visibilitychange', () => { this.last = 0; if (document.hidden && this.started) this.persist(); });
     requestAnimationFrame((t) => this.loop(t));
   }
 
-  private load(): void {
+  /** セーブが あるか（タイトルで「つづきから」を 出す） */
+  static hasSave(): boolean { return loadSave() !== null; }
+
+  // ── モデルの 読みこみ ──
+
+  /** はじめの 読みこみ：一覧、小物と 建物（軽いので ぜんぶ）、いまの ゾーンに 出る 人と モンスター */
+  async boot(): Promise<void> {
+    this.manifest = await loadManifest();
+    await Promise.all(this.manifest.filter((m) => m.kind === 'prop' || m.kind === 'building').map(async (m) => {
+      try { this.geos[m.id] = await loadPropGeometry(m.path); } catch (e) { console.warn(`小物を 読めなかった: ${m.path}`, e); }
+    }));
+    this.scene.setProps(this.geos);
+    await this.loadZoneModels(true);
+  }
+
+  private ensure(id: string): Promise<void> {
+    let p = this.loading.get(id);
+    if (p) return p;
+    const m = this.manifest.find((e) => e.id === id && (e.kind === 'monster' || e.kind === 'character'));
+    if (!m) return Promise.resolve();
+    p = (async () => {
+      try {
+        const mdl = await loadModel(m.path);
+        ModelView.registerModel(m.id, mdl.root, mdl.height, mdl.hover);
+        if (m.kind === 'monster') this.scene.dropViews(m.id);
+        else this.scene.refreshHumans();
+      } catch (e) {
+        console.warn(`モデルを 読めなかった: ${m.path}`, e);
+      }
+    })();
+    this.loading.set(id, p);
+    return p;
+  }
+
+  /** いまの ゾーンで 要る モデルを 読む。人と 手持ちの 先頭は 待ち、ほかは 近い 順に 読みながら 進める */
+  private async loadZoneModels(wait: boolean): Promise<void> {
+    const w = this.world;
+    const humans = new Set<string>(['chr_player']);
+    for (const p of this.zone.people) humans.add(p.model);
+    const first: string[] = [];
+    const lead = w.playerActive();
+    if (lead) first.push(lead.species.id);
+    const pending = [...humans, ...first].map((id) => this.ensure(id));
+    if (wait) await Promise.all(pending);
+    // のこり：手持ち → いま 主人公に 近い 順。1 つずつ 読む（いちどに 読むと、描画が 止まる）
+    const zone = this.zone;
+    void (async () => {
+      for (;;) {
+        if (this.zone !== zone || this.world !== w) return;
+        const tr = w.trainer;
+        let next = '', best = Infinity;
+        for (const a of w.actors) {
+          const id = a.species.id;
+          if (this.loading.has(id)) continue;
+          const d = a.side === 0 ? -1 : tr ? (a.x - tr.x) * (a.x - tr.x) + (a.z - tr.z) * (a.z - tr.z) : 0;
+          if (d < best) { best = d; next = id; }
+        }
+        if (!next) return;
+        await this.ensure(next);
+      }
+    })();
+  }
+
+  // ── セーブ ──
+
+  private loadOptions(): void {
     let s: Partial<Saved> = {};
-    try { s = JSON.parse(localStorage.getItem(SAVE_KEY) ?? '{}') as Partial<Saved>; } catch { /* こわれていたら 既定に もどす */ }
-    this.scene.opts.quality = s.quality ?? 'auto';
-    this.scene.opts.grass = s.grass ?? 46;
-    this.scene.opts.camAssist = s.camAssist ?? true;
-    this.hud.opts.perf = s.perf ?? true;
+    try { s = JSON.parse(localStorage.getItem(OPT_KEY) ?? '{}') as Partial<Saved>; } catch { /* こわれていたら 既定に もどす */ }
+    const o = this.scene.opts;
+    o.quality = s.quality ?? 'auto';
+    o.grass = s.grass === 0 || s.grass === 1 || s.grass === 2 ? s.grass : 1;
+    o.shadows = s.shadows ?? true;
+    o.camAssist = s.camAssist ?? true;
+    this.hud.opts.perf = s.perf ?? false;
     this.hud.opts.swapHint = s.swapHint ?? true;
     this.sfx.enabled = s.sound ?? true;
-    this.scene.resize();
+    this.bgm.enabled = s.music ?? true;
+    this.scene.applyOptions();
   }
 
-  private save(): void {
+  saveOptions(): void {
+    const o = this.scene.opts;
     const s: Saved = {
-      quality: this.scene.opts.quality, grass: this.scene.opts.grass, camAssist: this.scene.opts.camAssist,
-      perf: this.hud.opts.perf, swapHint: this.hud.opts.swapHint, sound: this.sfx.enabled,
+      quality: o.quality, grass: o.grass, shadows: o.shadows, camAssist: o.camAssist,
+      perf: this.hud.opts.perf, swapHint: this.hud.opts.swapHint, sound: this.sfx.enabled, music: this.bgm.enabled,
     };
-    try { localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch { /* 保存できなくても 遊べる */ }
+    try { localStorage.setItem(OPT_KEY, JSON.stringify(s)); } catch { /* 保存できなくても 遊べる */ }
   }
 
-  private buildMenu(): void {
-    this.hud.setMenu((p) => {
-      const h = document.createElement('h2'); h.textContent = 'メニュー（パイロット）'; p.appendChild(h);
-      const row = <T>(label: string, items: [string, T][], get: () => T, set: (v: T) => void): void => {
-        const r = document.createElement('div'); r.className = 'row';
-        const s = document.createElement('span'); s.textContent = label; r.appendChild(s);
-        const btns: HTMLButtonElement[] = [];
-        items.forEach(([name, v]) => {
-          const b = document.createElement('button'); b.textContent = name;
-          b.classList.toggle('on', get() === v);
-          b.onclick = () => { set(v); btns.forEach((o, i) => o.classList.toggle('on', items[i][1] === v)); this.save(); this.sfx.ready(); };
-          btns.push(b); r.appendChild(b);
-        });
-        p.appendChild(r);
-      };
-      row('解像度', [['自動', 'auto'], ['高', 'high'], ['中', 'mid'], ['低', 'low']] as const as [string, Saved['quality']][], () => this.scene.opts.quality, (v) => { this.scene.opts.quality = v; this.scene.scale = 1; this.scene.resize(); });
-      row('草の 見える 距離', [['なし', 0], ['近く', 30], ['ふつう', 46], ['遠く', 80]], () => this.scene.opts.grass, (v) => { this.scene.opts.grass = v; });
-      row('カメラの 補助', [['あり', true], ['なし', false]], () => this.scene.opts.camAssist, (v) => { this.scene.opts.camAssist = v; });
-      row('交代の ヒント', [['あり', true], ['なし', false]], () => this.hud.opts.swapHint, (v) => { this.hud.opts.swapHint = v; });
-      row('性能の 表示', [['あり', true], ['なし', false]], () => this.hud.opts.perf, (v) => { this.hud.opts.perf = v; });
-      row('音', [['あり', true], ['なし', false]], () => this.sfx.enabled, (v) => { this.sfx.enabled = v; });
-      const r = document.createElement('div'); r.className = 'row';
-      const back = document.createElement('button'); back.textContent = 'つづける'; back.classList.add('on'); back.onclick = () => this.hud.toggleMenu(false);
-      const reset = document.createElement('button'); reset.textContent = 'はじめから'; reset.onclick = () => { this.restart(); this.hud.toggleMenu(false); };
-      const gal = document.createElement('button'); gal.textContent = 'モデルの 一覧'; gal.onclick = () => { location.href = 'gallery.html'; };
-      r.append(back, reset, gal); p.appendChild(r);
-      const note = document.createElement('div'); note.className = 'note';
-      note.textContent = [
-        'そうさ（タッチ）：左で 移動、右を なぞると カメラ。▼ で 狙いを 切りかえ（相手の 名前を タップでも 選べる）。',
-        'そうさ（キー）：WASD 移動 ／ J こうげき ／ K かいひ ／ U I O P わざ ／ Q E 交代 ／ F いけ・もどれ ／ Tab 狙い ／ Esc メニュー。',
-        'ゲームパッド：左スティック 移動、右スティック カメラ、□ こうげき、× かいひ、△ ○ R1 R2 わざ、L1 L2 交代。',
-        `シード ${this.seed} ／ 版 ${__BUILD__}`,
-      ].join('\n');
-      p.appendChild(note);
+  /** 計算の いまの 状態を、セーブの 形に 写す */
+  private sync(): void {
+    const w = this.world, s = this.save;
+    s.party = w.exportParty();
+    if (w.boxed.length) s.box.push(...w.boxed.splice(0));
+    if (w.trainer) { s.x = w.trainer.x; s.z = w.trainer.z; }
+    s.zone = this.zone.def.id;
+    s.tod = this.scene.env.tod;
+    s.items[s.ball] = w.ballCount;
+  }
+
+  /** いまの 状態を 残す */
+  persist(): void {
+    this.sync();
+    if (!this.ephemeral && this.started) storeSave(this.save);
+  }
+
+  badges(): number { return this.save.flags.badge_wakaba ? 1 : 0; }
+
+  /** 使う カプセルを 計算に 伝える（持っていない 種類なら、持っている 物に かえる） */
+  syncBalls(): void {
+    const s = this.save;
+    if (!(s.items[s.ball] > 0)) s.ball = BALLS.find((b) => s.items[b] > 0) ?? 'capsule';
+    this.world.ballCount = s.items[s.ball] ?? 0;
+    this.world.ballBonus = ITEMS[s.ball].ball ?? 1;
+    this.ctx.balls = this.world.ballCount;
+    this.ctx.ballName = ITEMS[s.ball].name;
+  }
+
+  // ── ゾーン ──
+
+  private zoneOf(id: string): Zone {
+    let z = this.zones.get(id);
+    if (!z) { z = buildZone(ZONES[id] ?? ZONES.town); this.zones.set(id, z); }
+    return z;
+  }
+
+  /** ゾーンと 計算を 作りなおす（at が なければ、その ゾーンの 始まりの 場所） */
+  private buildWorld(id: string, at: { x: number; z: number } | null): void {
+    const zone = this.zoneOf(id), s = this.save, zid = zone.def.id;
+    const field: FieldConfig = {
+      ...zone.field,
+      start: at ? { x: at.x, z: at.z } : zone.field.start,
+      // 捕まえた ヌシは、もう 現れない（倒した だけなら、また 現れる）
+      wild: zone.field.wild.filter((w) => !(w.boss && s.flags[`caught_${zid}_${w.species}`])),
+      npcs: zone.field.npcs.map((n) => ({ ...n, defeated: !!s.flags[`npc_${zid}_${n.key}`] })),
+    };
+    this.zone = zone;
+    this.world = new World({ seed: this.seed + this.visits++ * 7919, ground: zone.ground, player: s.party, playerCtrl: 'player', field });
+    this.syncBalls();
+    this.prev = new Float32Array((this.world.actors.length + 8) * 2);
+    this.targetId = -1;
+    this.talkTo = null;
+    this.capture();
+    this.scene.setZone(zone, this.world);
+  }
+
+  private async transition(text: string, fn: () => void | Promise<void>): Promise<void> {
+    this.busy++;
+    this.hud.setHidden(true);
+    this.fade.textContent = text;
+    this.fade.classList.add('on');
+    await new Promise((r) => setTimeout(r, 330));
+    try { await fn(); } finally {
+      this.fade.classList.remove('on');
+      this.hud.setHidden(false);
+      this.busy--;
+      this.last = 0; this.acc = 0;
+    }
+  }
+
+  private announceZone(): void {
+    this.zoneName.textContent = this.zone.def.name;
+    this.zoneName.classList.add('show');
+    this.zoneNameT = 3.2;
+  }
+
+  private travel(e: ExitDef): void {
+    void this.transition(`${e.label}`, async () => {
+      this.sync();
+      this.buildWorld(e.to, { x: e.tx, z: e.tz });
+      await this.loadZoneModels(true);
+      this.persist();
+      this.announceZone();
+      this.pickBgm(true);
     });
   }
 
-  restart(): void {
-    this.world = this.makeWorld();
-    this.targetId = -1;
-    this.capture();
+  // ── はじまり ──
+
+  /** つづきから（セーブが なければ、はじめから と 同じ） */
+  start(fresh: boolean): void {
+    this.sfx.unlock();
+    this.bgm.attach(this.sfx.context());
+    if (this.ephemeral) { this.begin(); return; }
+    if (!fresh && loadSave()) { this.begin(); return; }
+    openStarter(this, (species) => {
+      clearSave();
+      this.save = newSave(species, STARTER_LEVEL, 'town', -1, -1);
+      void this.transition('', async () => {
+        this.buildWorld('town', null);
+        this.scene.env.tod = this.save.tod;
+        await this.loadZoneModels(true);
+        this.begin();
+        void this.script(async () => {
+          await this.dlg.say('ハカセ', [
+            `${SPECIES[species].name}を えらんだね。きっと いい 相棒に なる。`,
+            '東の 門を 出ると「ワカクサの はら」だ。野生の モンスターは、弱らせてから カプセルを 投げると 捕まえやすい。',
+            '仲間が 増えたら、相手の 攻撃の 直前に 交代して ごらん。相性が よければ「ジャスト交代」で 反撃できる。',
+            'つかれたら、いやしの 家か たき火で 休む こと。じゅんびが できたら、南の 試練の 館にも いどんで みなさい。',
+          ]);
+        });
+      });
+    });
   }
 
+  private begin(): void {
+    this.started = true;
+    this.paused = false;
+    this.last = 0;
+    this.persist();
+    this.announceZone();
+    this.pickBgm(true);
+  }
+
+  /** 計算を 止めて 進める 場面（会話など）を 1 つ 走らせる */
+  async script(fn: () => Promise<void>): Promise<void> {
+    this.busy++;
+    this.hud.setHidden(true);
+    try { await fn(); } finally {
+      this.busy--;
+      if (this.busy === 0) this.hud.setHidden(false);
+      this.last = 0; this.acc = 0;
+      this.lastButtons = this.input.buttons;
+    }
+  }
+
+  // ── 人と 話す ──
+
+  private face(p: Person): string | undefined { return FACES.has(p.model) && !p.tint ? portraitUrl(p.model) : undefined; }
+
+  private talk(p: Person): void {
+    const s = this.save, w = this.world, dlg = this.dlg, zid = this.zone.def.id;
+    const pic = this.face(p);
+    void this.script(async () => {
+      switch (p.role) {
+        case 'heal': {
+          await dlg.say(p.name, p.lines ?? ['おつかれさま。モンスターを 休ませて いきますか？'], pic);
+          w.healParty();
+          this.sfx.rest();
+          await dlg.say(p.name, ['……はい、みんな すっかり 元気に なりましたよ。'], pic);
+          this.persist();
+          break;
+        }
+        case 'shop':
+          await dlg.say(p.name, p.lines ?? ['いらっしゃい。なにを 買って いく？'], pic);
+          openShop(this);
+          break;
+        case 'box':
+          await dlg.say(p.name, p.lines ?? ['モンスターの 預かり所です。連れて 歩けるのは 6 匹まで。'], pic);
+          openBox(this);
+          break;
+        case 'prof': {
+          const seen = Object.keys(s.dex).length, got = Object.values(s.dex).filter((v) => v >= 2).length;
+          await dlg.say(p.name, [`ずかんは、見つけた ${seen} 種類、捕まえた ${got} 種類だね。`], pic);
+          if (got >= 5 && !s.flags.prof_gift) {
+            s.flags.prof_gift = 1;
+            s.items.good_capsule = (s.items.good_capsule ?? 0) + 3;
+            this.sfx.buy();
+            await dlg.say(p.name, ['5 種類も 捕まえたのか。ごほうびに「グッドカプセル」を 3 つ あげよう。'], pic);
+            this.syncBalls();
+          } else if (this.badges() > 0) {
+            await dlg.say(p.name, ['「わかばの あかし」を 手に 入れたね。この 先の 土地は、いま 調べて いる ところだ。もう 少し 待って おくれ。'], pic);
+          } else {
+            await dlg.say(p.name, [
+              got < 5 ? `5 種類 捕まえたら、いい 物を あげよう（あと ${5 - got} 種類）。` : 'その 調子だ。',
+              'くぼ地の ヌシは 手ごわい。体勢を くずした ときだけ、カプセルに 入るぞ。',
+            ], pic);
+          }
+          this.persist();
+          break;
+        }
+        case 'leader':
+        case 'trainer': {
+          const n = w.npcs[p.npc];
+          if (!n || n.defeated) { await dlg.say(p.name, p.after ?? ['いい 勝負だった。'], pic); break; }
+          await dlg.say(p.name, p.lines ?? ['勝負だ！'], pic);
+          if (p.role === 'leader') {
+            const c = await dlg.choose(p.name, '試練に いどみますか？（手持ちは 回復されません）', ['いどむ', 'やめておく'], pic);
+            if (c !== 0) break;
+          }
+          if (w.challenge(p.npc)) this.sfx.engage();
+          break;
+        }
+        default:
+          await dlg.say(p.name, p.lines ?? ['……'], pic);
+      }
+      void zid;
+    });
+  }
+
+  /** 勝負に 勝った あとの 処理（賞金・しるし・あかし） */
+  private onNpcWin(npc: number): void {
+    const s = this.save, zid = this.zone.def.id;
+    const def = this.zone.def.npcs[npc];
+    const person = this.zone.people.find((p) => p.npc === npc);
+    if (!def) return;
+    s.flags[`npc_${zid}_${def.key ?? npc}`] = 1;
+    s.money += def.prize;
+    this.sfx.win();
+    this.hud.say(`${def.name}に 勝った！　賞金 ${def.prize}円`, 2.6);
+    if (def.role === 'leader' && person) {
+      const first = !s.flags.badge_wakaba;
+      s.flags.badge_wakaba = 1;
+      void this.script(async () => {
+        await this.dlg.say(def.name, def.after ?? ['みごとだ。'], this.face(person));
+        if (first) {
+          this.sfx.caught();
+          await this.dlg.say('', ['「わかばの あかし」を 手に 入れた！\n店に 新しい 品が 並ぶ ように なった。']);
+        }
+        this.persist();
+      });
+    } else this.persist();
+  }
+
+  // ── 曲 ──
+
+  private pickBgm(force = false): void {
+    const w = this.world;
+    let id = this.zone.def.bgm ?? '';
+    if (w.npcBattle >= 0) id = this.zone.def.npcs[w.npcBattle]?.role === 'leader' ? 'leader_battle' : 'trainer_battle';
+    else if (w.mode === 'battle' && w.engagedCount() > 0) id = w.actors.some((a) => a.boss && w.isEngaged(a) && w.alive(a)) ? 'legend_battle' : 'wild_battle';
+    if (force || id) this.bgm.play(id);
+  }
+
+  // ── 1 ステップ ──
+
   private capture(): void {
-    const w = this.world, p = this.prev;
+    const w = this.world;
+    // 捕まえる・預かり所から 出す と、モンスターが 増える
+    if (this.prev.length < (w.actors.length + 1) * 2) this.prev = new Float32Array((w.actors.length + 16) * 2);
+    const p = this.prev;
     for (const a of w.actors) { p[a.id * 2] = a.x; p[a.id * 2 + 1] = a.z; }
     if (w.trainer) { const i = w.actors.length * 2; p[i] = w.trainer.x; p[i + 1] = w.trainer.z; }
   }
@@ -191,6 +464,11 @@ export class Game {
     if (i < 0) this.targetId = c.length > 0 ? c[0].id : -1;
   }
 
+  private see(species: string, level: 1 | 2): void {
+    const d = this.save.dex;
+    if ((d[species] ?? 0) < level) d[species] = level;
+  }
+
   private stepOnce(): void {
     const w = this.world, inp = this.input, f = this.frame;
     const b = this.scene.basis();
@@ -201,23 +479,74 @@ export class Game {
     this.capture();
     w.step(f);
     const ev = w.events;
-    if (ev.length === 0) return;
-    this.scene.onEvents(w, ev);
-    this.hud.onEvents(w, this.scene, ev);
-    for (const e of ev) {
-      switch (e.t) {
-        case 'attack': if (Math.abs(w.actors[e.id].x - this.scene.camera.position.x) < 40) this.sfx.swing(); break;
-        case 'hit': if (w.actors[e.to].side === 0) this.sfx.hurt(); else this.sfx.hit(e.eff, e.crit); break;
-        case 'dodge': if (w.actors[e.id].side === 0) this.sfx.dodge(e.just); break;
-        case 'swap': if (e.side === 0) { if (e.just) this.sfx.justSwap(); else if (e.misread) this.sfx.misread(); else this.sfx.swap(); } break;
-        case 'break': this.sfx.breakPoise(); break;
-        case 'faint': this.sfx.faint(); break;
-        case 'engage': case 'npcBattle': this.sfx.engage(); break;
-        case 'npcWin': this.sfx.win(); break;
-        case 'rest': this.sfx.rest(); break;
-        default: break;
+    if (ev.length > 0) {
+      this.scene.onEvents(w, ev);
+      this.hud.onEvents(w, this.scene, ev);
+      for (const e of ev) {
+        switch (e.t) {
+          case 'attack': if (Math.abs(w.actors[e.id].x - this.scene.camera.position.x) < 40) this.sfx.swing(); break;
+          case 'hit': if (w.actors[e.to].side === 0) this.sfx.hurt(); else this.sfx.hit(e.eff, e.crit); break;
+          case 'dodge': if (w.actors[e.id].side === 0) this.sfx.dodge(e.just); break;
+          case 'swap': if (e.side === 0) { if (e.just) this.sfx.justSwap(); else if (e.misread) this.sfx.misread(); else this.sfx.swap(); } break;
+          case 'break': this.sfx.breakPoise(); break;
+          case 'faint': this.sfx.faint(); break;
+          case 'engage': this.sfx.engage(); this.see(w.actors[e.id].species.id, 1); this.bgmT = 0; break;
+          case 'npcBattle': {
+            this.sfx.engage();
+            const def = this.zone.def.npcs[e.npc];
+            if (def) this.hud.say(def.role === 'leader' ? `${def.name}との 試練が 始まった！` : `${def.name}「${def.lines?.[0] ?? '勝負だ！'}」`, 2.6);
+            for (const id of w.sides[w.npcs[e.npc].side].party) this.see(w.actors[id].species.id, 1);
+            this.bgmT = 0;
+            break;
+          }
+          case 'npcWin': this.onNpcWin(e.npc); this.bgmT = 0.4; break;
+          case 'whiteout':
+            this.hud.say(this.zone.def.kind === 'town' ? '手持ちが 全滅… いやしの 家の 前へ もどった' : '手持ちが 全滅… たき火へ もどった', 2.8, true);
+            this.bgmT = 0.4;
+            break;
+          case 'rest': this.sfx.rest(); this.persist(); break;
+          case 'levelup': this.sfx.levelUp(); break;
+          case 'evolve': this.sfx.evolve(); this.see(e.to, 2); void this.ensure(e.to); break;
+          case 'ballThrow': this.sfx.ballThrow(); this.ctx.balls = w.ballCount; break;
+          case 'ballIn': this.sfx.ballIn(); break;
+          case 'ballShake': this.sfx.ballShake(); break;
+          case 'ballBreak': this.sfx.ballBreak(); break;
+          case 'ballRefuse': this.sfx.deny(); break;
+          case 'caught': {
+            this.sfx.caught();
+            this.see(e.species, 2);
+            if (w.actors[e.id]?.boss) this.save.flags[`caught_${this.zone.def.id}_${e.species}`] = 1;
+            void this.ensure(e.species);
+            this.persist();
+            this.syncBalls();
+            break;
+          }
+          default: break;
+        }
       }
     }
+    // 出入口
+    const tr = w.trainer;
+    if (tr && w.mode === 'explore' && this.busy === 0) {
+      for (const e of this.zone.exits) {
+        if ((tr.x - e.x) * (tr.x - e.x) + (tr.z - e.z) * (tr.z - e.z) < e.r * e.r) { this.travel(e); break; }
+      }
+    }
+  }
+
+  /** 話しかけられる 相手を 探す */
+  private findTalk(): void {
+    const w = this.world, tr = w.trainer;
+    this.talkTo = null;
+    if (!tr || w.mode !== 'explore') { this.scene.hintAt = null; this.ctx.talk = null; return; }
+    let best = TALK_RANGE * TALK_RANGE;
+    for (const p of this.zone.people) {
+      const d = (p.x - tr.x) * (p.x - tr.x) + (p.z - tr.z) * (p.z - tr.z);
+      if (d < best) { best = d; this.talkTo = p; }
+    }
+    const p = this.talkTo;
+    this.ctx.talk = p ? p.name : null;
+    this.scene.hintAt = p ? { x: p.x, y: p.y + 2.05, z: p.z } : null;
   }
 
   private loop(ts: number): void {
@@ -231,13 +560,27 @@ export class Game {
 
     const inp = this.input;
     inp.poll();
-    if (inp.pausePressed) { inp.pausePressed = false; this.hud.toggleMenu(); }
+    const pressed = inp.buttons & ~this.lastButtons;
+    this.lastButtons = inp.buttons;
+    const talkKey = inp.talkPressed || !!(pressed & BTN.ATTACK);
+    inp.talkPressed = false;
+    if (inp.pausePressed) {
+      inp.pausePressed = false;
+      if (this.hud.menuOpen) this.hud.toggleMenu(false);
+      else if (this.busy === 0 && this.started) openMainMenu(this);
+    }
     this.scene.rotate(inp.camDX, inp.camDY);
     inp.camDX = 0; inp.camDY = 0;
     const cycle = inp.lockPressed;
     inp.lockPressed = false;
 
-    if (!this.paused) {
+    if (this.dlg.open) { if (talkKey) this.dlg.advance(); }
+    const running = this.started && !this.paused && this.busy === 0 && !this.hud.menuOpen;
+    if (running) {
+      this.findTalk();
+      if (talkKey && this.talkTo && this.world.mode === 'explore') this.talk(this.talkTo);
+    }
+    if (running && this.busy === 0) {
       this.updateTarget(cycle);
       this.acc += dt;
       const t0 = performance.now();
@@ -246,15 +589,35 @@ export class Game {
         if (n++ >= 4) { this.dropped += Math.floor(this.acc / STEP); this.acc = 0; break; }
         this.stepOnce();
         this.acc -= STEP;
+        if (this.busy > 0) { this.acc = 0; break; }
       }
       this.simMs += (performance.now() - t0 - this.simMs) * 0.1;
       this.scene.adapt(rawMs, dt);
+      this.save.time += dt;
+      if ((this.bgmT -= dt) <= 0) { this.bgmT = 0.6; this.pickBgm(); }
+      if ((this.saveT += dt) > 30 && this.world.mode === 'explore') { this.saveT = 0; this.persist(); }
     }
-    const alpha = this.paused ? 1 : this.acc / STEP;
-    this.scene.render(this.world, this.prev, alpha, this.paused ? 0 : dt, this.targetId);
+    if (this.zoneNameT > 0 && (this.zoneNameT -= dt) <= 0) this.zoneName.classList.remove('show');
+    const live = running && this.busy === 0;
+    const alpha = live ? this.acc / STEP : 1;
+    // 止まって いる あいだも、空と 草は 動かす（会話の うしろが 固まって 見えない ように）
+    this.scene.render(this.world, this.prev, alpha, this.hud.menuOpen ? 0 : dt, this.targetId);
     this.hud.update(this.world, this.scene, this.targetId, dt, () => {
       const s = this.scene.stats();
-      return `${this.fps.toFixed(0)} fps  ${s.ms.toFixed(1)} ms  最大 ${this.worst.toFixed(0)} ms\n描画 ${s.calls} 回  ${(s.tris / 1000).toFixed(0)}k 三角形\n解像度 ×${s.scale.toFixed(2)}  計算 ${this.simMs.toFixed(2)} ms  落ち ${this.dropped}`;
-    });
+      return `${this.fps.toFixed(0)} fps  ${s.ms.toFixed(1)} ms  最大 ${this.worst.toFixed(0)} ms\n描画 ${s.calls} 回  ${(s.tris / 1000).toFixed(0)}k 三角形\n解像度 ×${s.scale.toFixed(2)}  計算 ${this.simMs.toFixed(2)} ms  落とした ${this.dropped}`;
+    }, this.ctx);
   }
+
+  /** メニューから 呼ぶ：手持ちの 状態を そろえる */
+  party(): Actor[] { return this.world.sides[0].party.map((id) => this.world.actors[id]); }
+  /** メニューで 手持ちを 変えた あと */
+  partyChanged(): void {
+    this.sync();
+    const lead = this.world.playerActive();
+    if (lead) void this.ensure(lead.species.id);
+    this.capture();
+  }
+  boxMember(m: PartyMember): void { void this.ensure(m.species); }
+  /** さいしょから やりなおす */
+  wipe(): void { this.ephemeral = true; clearSave(); location.reload(); }
 }

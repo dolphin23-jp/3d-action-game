@@ -18,6 +18,9 @@ export class Sfx {
     for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
   }
 
+  /** 曲と 同じ 出口を 使う */
+  context(): AudioContext | null { return this.ctx; }
+
   private tone(type: OscillatorType, f0: number, f1: number, dur: number, vol: number, delay = 0): void {
     const c = this.ctx;
     if (!c || !this.enabled || c.state !== 'running') return;
@@ -66,4 +69,15 @@ export class Sfx {
   engage(): void { this.tone('square', 392, 392, 0.07, 0.1); this.tone('square', 523, 523, 0.1, 0.1, 0.08); }
   win(): void { [523, 659, 784, 1046].forEach((f, i) => this.tone('triangle', f, f, 0.16, 0.15, i * 0.1)); }
   rest(): void { [659, 784, 988].forEach((f, i) => this.tone('sine', f, f, 0.22, 0.12, i * 0.12)); }
+  levelUp(): void { this.tone('triangle', 523, 523, 0.1, 0.16); this.tone('triangle', 659, 659, 0.1, 0.16, 0.1); this.tone('triangle', 784, 784, 0.1, 0.16, 0.2); this.tone('triangle', 1047, 1047, 0.22, 0.18, 0.3); }
+  ballThrow(): void { this.burst(0.16, 0.1, 2600); this.tone('sine', 700, 1200, 0.14, 0.06); }
+  ballIn(): void { this.tone('sine', 1300, 400, 0.18, 0.14); this.burst(0.08, 0.1, 900, 0.05); }
+  ballShake(): void { this.tone('square', 220, 180, 0.07, 0.07); this.tone('square', 260, 200, 0.07, 0.06, 0.12); }
+  ballBreak(): void { this.burst(0.22, 0.18, 1400); this.tone('sawtooth', 500, 160, 0.2, 0.09); }
+  caught(): void { this.tone('triangle', 659, 659, 0.12, 0.16); this.tone('triangle', 784, 784, 0.12, 0.16, 0.13); this.tone('triangle', 1047, 1047, 0.12, 0.16, 0.26); this.tone('triangle', 1319, 1319, 0.4, 0.18, 0.39); }
+  evolve(): void { for (let i = 0; i < 6; i++) this.tone('sine', 440 * (1 + i * 0.25), 440 * (1.25 + i * 0.25), 0.16, 0.12, i * 0.11); this.tone('triangle', 1319, 1319, 0.6, 0.18, 0.7); }
+  talk(): void { this.tone('square', 880, 880, 0.035, 0.035); }
+  select(): void { this.tone('sine', 880, 1100, 0.06, 0.08); }
+  buy(): void { this.tone('triangle', 988, 988, 0.07, 0.12); this.tone('triangle', 1319, 1319, 0.14, 0.12, 0.07); }
+  deny(): void { this.tone('square', 200, 150, 0.12, 0.07); }
 }

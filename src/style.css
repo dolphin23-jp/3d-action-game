@@ -121,3 +121,84 @@ html, body {
 }
 .menu button.on { background: #3a78d8; border-color: #9cc4ff; }
 .menu .note { font-size: 12px; opacity: 0.75; line-height: 1.5; white-space: pre-wrap; }
+
+/* ── P1：アイコン・顔・会話・切りかえ ── */
+.btn .ic { position: absolute; inset: 0; background: center / cover no-repeat; opacity: 0.5; pointer-events: none; border-radius: inherit; }
+.btn.talk .ic { opacity: 0; }
+.btn.talk { background: rgba(58, 120, 216, 0.75); border-color: #cfe2ff; }
+.btn.ball .ic { opacity: 0.95; }
+.btn.ball .cnt { font-size: 1em; background: rgba(0,0,0,0.62); border-radius: 8px; padding: 1px 5px; position: relative; top: 1.1em; }
+.swap .ic { inset: 3px auto 3px 3px; width: 46%; background-size: contain; opacity: 0.95; }
+.swap .lbl { margin-left: 44%; font-size: 0.8em; white-space: nowrap; letter-spacing: -0.03em; }
+#ui.talking .btn, #ui.talking .hint, #ui.talking .tag-e { opacity: 0; pointer-events: none; }
+
+.me { display: flex; gap: 8px; align-items: flex-start; width: min(40vw, 340px); }
+.me img { width: 52px; height: 52px; border-radius: 12px; background: rgba(0,0,0,0.35); border: 2px solid rgba(255,255,255,0.45); flex: none; }
+.me .col { flex: 1; min-width: 0; }
+.bar.exp { height: 4px; margin-top: 2px; border: 0; }
+.bar.exp i { background: #58b8ff; }
+.num.exp { color: #9fd8ff; font-size: 13px; }
+
+.dlg {
+  position: absolute; left: 50%; bottom: calc(14px + var(--sab)); transform: translateX(-50%); width: min(92vw, 720px);
+  background: rgba(14, 20, 30, 0.93); border: 2px solid rgba(255,255,255,0.6); border-radius: 14px; padding: 12px 34px 14px 16px;
+  display: none; gap: 12px; z-index: 25; touch-action: none;
+}
+.dlg.show { display: flex; }
+.dlg img { width: 76px; height: 76px; border-radius: 12px; flex: none; background: rgba(255,255,255,0.08); }
+.dlg .col { flex: 1; min-width: 0; }
+.dlg .who { font-weight: 800; color: #ffe9a0; font-size: 14px; margin-bottom: 3px; }
+.dlg .txt { font-size: 17px; line-height: 1.55; min-height: 3.1em; white-space: pre-wrap; }
+.dlg .next { position: absolute; right: 12px; bottom: 8px; color: #ffe9a0; animation: bob 0.8s infinite alternate; }
+@keyframes bob { from { transform: translateY(-3px); } to { transform: translateY(2px); } }
+.dlg .opts { display: flex; gap: 10px; margin-top: 8px; flex-wrap: wrap; }
+.dlg button, #title button {
+  font: inherit; font-size: 16px; font-weight: 700; color: #fff; background: rgba(255,255,255,0.12);
+  border: 2px solid rgba(255,255,255,0.45); border-radius: 10px; padding: 10px 18px; min-width: 5.5em; touch-action: manipulation;
+}
+.dlg button.on, #title button.on { background: #3a78d8; border-color: #9cc4ff; }
+
+.fade {
+  position: absolute; inset: 0; background: #0b1016; opacity: 0; pointer-events: none; transition: opacity 0.3s; z-index: 28;
+  display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 700;
+}
+.fade.on { opacity: 1; pointer-events: auto; }
+.zone-name {
+  position: absolute; left: 50%; top: max(9%, 70px); transform: translateX(-50%); font-size: 22px; font-weight: 800; letter-spacing: 0.12em;
+  padding: 6px 26px; background: linear-gradient(90deg, transparent, rgba(0,0,0,0.55) 20%, rgba(0,0,0,0.55) 80%, transparent);
+  pointer-events: none; opacity: 0; transition: opacity 0.6s; white-space: nowrap;
+}
+.zone-name.show { opacity: 1; }
+
+#title .box { max-width: 92vw; }
+#title .btns { display: flex; gap: 12px; justify-content: center; margin: 16px 0 8px; flex-wrap: wrap; }
+#title h1 { letter-spacing: 0.06em; text-shadow: 0 2px 8px #000; }
+
+/* メニューの 中身 */
+.menu .panel { width: min(94vw, 720px); }
+.menu .tabs { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
+.menu .tabs button { padding: 8px 12px; min-width: 0; }
+.menu .head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 13px; opacity: 0.9; margin-bottom: 6px; }
+.menu .card {
+  display: flex; gap: 10px; align-items: center; background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.18);
+  border-radius: 12px; padding: 8px 10px; margin: 6px 0;
+}
+.menu .card img { width: 56px; height: 56px; border-radius: 10px; flex: none; background: rgba(0,0,0,0.3); }
+.menu .card .info { flex: 1; min-width: 0; font-size: 13px; line-height: 1.45; }
+.menu .card .info b { font-size: 15px; }
+.menu .card .acts { display: flex; gap: 6px; flex: none; flex-wrap: wrap; justify-content: flex-end; max-width: 46%; }
+.menu .card button, .menu .chips button { padding: 7px 10px; min-width: 0; font-size: 14px; }
+.menu .card.down { opacity: 0.55; }
+.menu .card .bar { height: 7px; max-width: 220px; }
+.menu .chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0 8px; }
+.menu .chips button { text-align: left; border-left-width: 6px; }
+.menu .chips button small { display: block; font-weight: 600; opacity: 0.8; font-size: 11px; }
+.menu .dex { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; }
+.menu .dex div { text-align: center; font-size: 11px; background: rgba(255,255,255,0.06); border-radius: 10px; padding: 5px 2px; }
+.menu .dex img { width: 60px; height: 60px; display: block; margin: 0 auto 2px; }
+.menu .dex .seen img { filter: grayscale(1) brightness(0.55); }
+.menu .dex .none img { filter: brightness(0); opacity: 0.35; }
+.menu .pick { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.menu .pick .card { flex-direction: column; width: min(29vw, 200px); text-align: center; }
+.menu .pick .card img { width: 96px; height: 96px; }
+.menu .pick .card .info { flex: none; }

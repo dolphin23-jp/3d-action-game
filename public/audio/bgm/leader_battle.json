@@ -1,0 +1,12 @@
+{
+  "loopStart": 7.500045,
+  "loopEnd": 72.956327,
+  "sampleRate": 44100,
+  "loopStartSample": 330752,
+  "loopEndSample": 3217374,
+  "matchScore": 0.9941,
+  "waveCorr": 0.342,
+  "source": "leader_battle.mp3",
+  "model": "elevenlabs_music_v2_5",
+  "loudnessTarget": -15.0
+}

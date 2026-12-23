@@ -9,11 +9,11 @@ const KEY_BTN: Record<string, number> = {
   KeyJ: BTN.ATTACK, KeyK: BTN.DODGE, Space: BTN.DODGE,
   KeyU: BTN.M1, KeyI: BTN.M2, KeyO: BTN.M3, KeyP: BTN.M4,
   Digit1: BTN.M1, Digit2: BTN.M2, Digit3: BTN.M3, Digit4: BTN.M4,
-  KeyQ: BTN.SWAP1, KeyE: BTN.SWAP2, KeyF: BTN.STANCE,
+  KeyQ: BTN.SWAP1, KeyE: BTN.SWAP2, KeyF: BTN.STANCE, KeyR: BTN.BALL, KeyB: BTN.BALL,
 };
 const PAD_BTN: [number, number][] = [
   [2, BTN.ATTACK], [0, BTN.DODGE], [3, BTN.M1], [1, BTN.M2], [5, BTN.M3], [7, BTN.M4],
-  [4, BTN.SWAP1], [6, BTN.SWAP2], [8, BTN.STANCE],
+  [4, BTN.SWAP1], [6, BTN.SWAP2], [8, BTN.STANCE], [10, BTN.BALL],
 ];
 
 export class Input {
@@ -28,6 +28,8 @@ export class Input {
   /** 1 度だけ 立つ しるし（読んだら 消す） */
   lockPressed = false;
   pausePressed = false;
+  /** 話しかける・会話を 送る（Enter・T） */
+  talkPressed = false;
   /** さいごに 触った 手段（ボタンの 表示を 変える） */
   usingTouch = false;
 
@@ -51,7 +53,7 @@ export class Input {
     root.append(this.base, this.knob);
 
     root.addEventListener('pointerdown', (e) => {
-      if ((e.target as HTMLElement).closest('.btn, .menu, .tag-e')) return;
+      if ((e.target as HTMLElement).closest('.btn, .menu, .tag-e, .dlg, .fade')) return;
       if (e.pointerType === 'touch') this.usingTouch = true;
       const left = e.clientX < window.innerWidth * 0.42;
       if (left && this.stickId < 0 && e.pointerType !== 'mouse') {
@@ -90,7 +92,7 @@ export class Input {
     for (const ev of ['contextmenu', 'gesturestart', 'gesturechange', 'dblclick', 'selectstart']) {
       document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
     }
-    document.addEventListener('touchmove', (e) => { if (!(e.target as HTMLElement).closest?.('.menu')) e.preventDefault(); }, { passive: false });
+    document.addEventListener('touchmove', (e) => { if (!(e.target as HTMLElement).closest?.('.menu, #title')) e.preventDefault(); }, { passive: false });
 
     window.addEventListener('keydown', (e) => {
       if (e.repeat) return;
@@ -98,6 +100,7 @@ export class Input {
       this.usingTouch = false;
       if (e.code === 'Tab') { this.lockPressed = true; e.preventDefault(); }
       if (e.code === 'Escape') this.pausePressed = true;
+      if (e.code === 'Enter' || e.code === 'KeyT') this.talkPressed = true;
       if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
     });
     window.addEventListener('keyup', (e) => this.keys.delete(e.code));
