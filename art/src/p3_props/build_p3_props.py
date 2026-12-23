@@ -122,7 +122,7 @@ def build_campfire():
     add_cyl(bm, (0, 0, 0.46), 0.24, 0.02, 0.62, segs=7, color="#F26A21", smooth=False)
     add_cyl(bm, (0.06, -0.04, 0.42), 0.15, 0.01, 0.44, segs=6, color="#FFA72B", smooth=False)
     add_cyl(bm, (-0.04, 0.03, 0.34), 0.11, 0.01, 0.30, segs=6, color="#FFE666", smooth=False)
-    return export_prop("prop_campfire", bm)
+    return export_prop("prop_campfire_lit", bm)
 
 
 def build_tent():
@@ -498,7 +498,7 @@ def render_preview(glb_list):
 
 def main():
     builders = [
-        ("prop_campfire", build_campfire),
+        ("prop_campfire_lit", build_campfire),
         ("prop_tent", build_tent),
         ("prop_chest", build_chest),
         ("prop_capsule", build_capsule),
