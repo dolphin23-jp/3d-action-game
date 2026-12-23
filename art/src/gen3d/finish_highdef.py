@@ -265,6 +265,50 @@ def main():
     for v in ob.data.vertices:
         v.co = Vector(((v.co.x - cx) * s, (v.co.y - cy) * s, (v.co.z - zmin) * s + hover_m))
 
+    # 任意の薄羽・突起を密閉ボディ表面へ滑らかに引き戻す（穴あき防止・hybrid_leaves 差し替え用）
+    retract_cfg = rig.get("retract_ellipsoid") if rig else None
+    if retract_cfg:
+        ec = Vector(retract_cfg["center"])
+        er = Vector(retract_cfg["radii"])
+        min_ax = float(retract_cfg.get("min_abs_x", 0.0))
+        max_gz = float(retract_cfg.get("max_z", 1e9))
+        keep_top_y = float(retract_cfg.get("keep_top_y", 1e9))
+        keep_top_x = float(retract_cfg.get("keep_top_abs_x", 0.0))
+        keep_bot_y = float(retract_cfg.get("keep_bot_y", -1e9))
+        keep_bot_x = float(retract_cfg.get("keep_bot_abs_x", 0.0))
+        inset = float(retract_cfg.get("inset", 0.985))
+        s_iters = int(retract_cfg.get("smooth_iters", 4))
+        bm = bmesh.new()
+        bm.from_mesh(ob.data)
+        pulled = []
+        for v in bm.verts:
+            gx, gy, gz = v.co.x, v.co.z, -v.co.y
+            if gy > keep_top_y and abs(gx) < keep_top_x:
+                continue
+            if gy < keep_bot_y and abs(gx) < keep_bot_x:
+                continue
+            if abs(gx) < min_ax or gz > max_gz:
+                continue
+            dx = (gx - ec.x) / er.x
+            dy = (gy - ec.y) / er.y
+            dz = (gz - ec.z) / er.z
+            r2 = dx * dx + dy * dy + dz * dz
+            if r2 > 1.0:
+                scale_in = inset / math.sqrt(r2)
+                ngx = ec.x + (gx - ec.x) * scale_in
+                ngy = ec.y + (gy - ec.y) * scale_in
+                ngz = ec.z + (gz - ec.z) * scale_in
+                v.co = Vector((ngx, -ngz, ngy))
+                pulled.append(v)
+        if pulled and s_iters > 0:
+            for _ in range(s_iters):
+                bmesh.ops.smooth_vert(bm, verts=pulled, factor=0.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+        bm.to_mesh(ob.data)
+        bm.free()
+        ob.data.update()
+        print(f"RETRACT pulled={len(pulled)}", flush=True)
+
     # 任意の非対称コブ切除（ゲーム座標で指定、切断面を自動で蓋閉じ）
     if bisect_clips:
         bm = bmesh.new()
