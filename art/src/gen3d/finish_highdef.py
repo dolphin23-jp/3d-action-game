@@ -87,12 +87,13 @@ def load_and_clean_view(tag):
 
     # シルエット外周 6px（prep.py の白透明キャンバス LANCZOS フリンジ）を確実に除外
     inner = erode_mask(al_raw, iters=5)
+    inner_dark = erode_mask(al_raw, iters=11)
     rim = al_raw & ~inner
     # 外周 8px 以内で白く飛んでいるピクセルも念のため除外
     rim8 = al_raw & ~erode_mask(al_raw, iters=8)
     white_halo = rim8 & (lum > 0.90) & (chroma < 0.12)
 
-    good = (al_raw & ~rim & ~white_halo & ~thin_line) | (thick & inner)
+    good = (al_raw & ~rim & ~white_halo & ~thin_line & ~(dark & ~inner_dark)) | (thick & inner_dark)
     # 細いパーツ（尻尾・角・耳）で inner が空にならないよう、残存非白・非暗の al_raw も救済
     rescue = al_raw & ~dark & ~white_halo & (arr[..., 3] > 0.95) & ~dilate_mask(~al_raw, iters=2)
     good = good | rescue
@@ -120,8 +121,8 @@ def load_and_clean_view(tag):
         mean_col = rgb[good].mean(axis=0)
         out[~cov] = mean_col
 
-    # 太い目・鼻の純色を戻す
-    keep_dark = thick & inner
+    # 太い目・鼻の純色を戻す（外周の太い輪郭線は除外）
+    keep_dark = thick & inner_dark
     out = np.where(keep_dark[..., None], rgb, out)
 
     # シルエット有効マスク（わずかに内側へ 2px 収縮して境界滲み回避）
