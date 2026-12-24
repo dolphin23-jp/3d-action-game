@@ -162,6 +162,26 @@ ARCHETYPE_MAP = {
     "dengasa":      ("spirit_floater", {"energy": 0.95}),
     "tsukigane":    ("spirit_floater", {"energy": 0.90}),
     "yomiakari":    ("spirit_floater", {"energy": 0.92}),
+
+    # ── P4 大規模拡張 18 体（重要 NPC 4 ＋ 進化＆希少タイプモンスター 14）──
+    "chr_fisher":          ("human", {"energy": 0.98, "stride": 0.95, "bob": 1.02}),
+    "chr_hiker":           ("human", {"energy": 1.02, "stride": 0.92, "heavy": 0.5}),
+    "chr_trial_ice":       ("human", {"energy": 0.92, "stride": 0.96, "cool": 1.0}),
+    "chr_antagonist_boss": ("human", {"energy": 1.06, "stride": 1.04, "cool": 1.0}),
+    "kiraseki":            ("biped_heavy", {"energy": 0.96, "heavy": 1.25}),
+    "iouseki":             ("biped_heavy", {"energy": 0.94, "heavy": 1.30}),
+    "nebukuro":            ("biped_cute",  {"energy": 0.85, "bob": 0.85}),
+    "samidare":            ("biped_agile", {"energy": 1.12}),
+    "chunpi":              ("bird",        {"energy": 1.22}),
+    "kumotatsu":           ("quadruped_agile", {"energy": 1.10, "floaty": 0.3}),
+    "karamusha":           ("biped_agile", {"energy": 1.04, "martial": 1.0, "ghost": 1.0}),
+    "tekage":              ("quadruped_agile", {"energy": 1.20}),
+    "bonbori":             ("spirit_floater", {"energy": 1.02}),
+    "birikura":            ("spirit_floater", {"energy": 1.05}),
+    "ryuugane":            ("winged_dragon",  {"energy": 1.00, "heavy": 1.1}),
+    "hoshiryu":            ("winged_dragon",  {"energy": 1.06, "floaty": 0.5}),
+    "kagegatana":          ("biped_agile",    {"energy": 1.16, "martial": 1.0}),
+    "shiroganezuru":       ("bird",           {"energy": 1.08}),
 }
 
 
