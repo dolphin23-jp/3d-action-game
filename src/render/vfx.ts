@@ -364,6 +364,29 @@ export class VfxManager {
     this.playFlipbook('fx_heal_sparkle', x, y + 1.0, z, 1.8, 2.8, 0.55, undefined, 0.45);
   }
 
+  onEnrage(x: number, y: number, z: number): void {
+    this.playMesh('fx_ult_pillar', x, y + 0.1, z, 0, { dur: 0.9, s0: [1.1, 0.6, 1.1], s1: [2.8, 2.4, 2.8], spinY: 7, tint: 0xff3b28 });
+    this.playMesh('fx_shockwave_ring', x, y + 0.25, z, 0, { dur: 0.65, s0: 0.9, s1: 4.4, spinY: 5, tint: 0xff6830 });
+    this.playFlipbook('fx_ult_nova', x, y + 1.4, z, 2.5, 4.4, 0.7, 0xff4422, 0.35);
+  }
+
+  onRideJump(x: number, y: number, z: number, kind: 'foot' | 'land' | 'water' | 'glide' | 'fly'): void {
+    if (kind === 'water') {
+      this.playMesh('fx_shockwave_ring', x, y + 0.15, z, 0, { dur: 0.45, s0: 0.7, s1: 2.3, spinY: 3, tint: 0x78dcff });
+      this.playFlipbook('fx_water_splash', x, y + 0.5, z, 1.4, 2.4, 0.4, 0x88e8ff, 0.35);
+    } else if (kind === 'glide' || kind === 'fly') {
+      this.playMesh('fx_wind_vortex', x, y + 0.2, z, 0, { dur: 0.5, s0: 0.8, s1: 2.6, spinY: 9, rise: 0.5, tint: 0xd8f4ff });
+      this.playFlipbook('fx_wind_tornado', x, y + 0.7, z, 1.5, 2.8, 0.42, 0xc8f0ff, 0.4);
+    } else {
+      this.playFlipbook('fx_dash_dust', x, y + 0.35, z, 1.0, 1.9, 0.34, 0xf2e4cc, 0.2);
+    }
+  }
+
+  onRideMount(x: number, y: number, z: number): void {
+    this.playMesh('fx_heal_ring', x, y + 0.12, z, 0, { dur: 0.48, s0: 0.6, s1: 1.9, spinY: 6, rise: 0.35, tint: 0xa8ecff });
+    this.playFlipbook('fx_buff_aura', x, y + 0.8, z, 1.4, 2.3, 0.38, 0xb8f0ff, 0.28);
+  }
+
   /** 飛行中の弾を 3D エフェクトメッシュで 描画する（登録済みモデルが あれば true） */
   syncShots(shots: readonly Shot[], alpha: number, time: number, heightAt: (x: number, z: number) => number): boolean {
     if (this.fxModels.size === 0) return false;

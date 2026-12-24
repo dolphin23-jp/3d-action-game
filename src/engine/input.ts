@@ -6,13 +6,14 @@
 import { BTN } from '../sim/state';
 
 const KEY_BTN: Record<string, number> = {
-  KeyJ: BTN.ATTACK, KeyK: BTN.DODGE, Space: BTN.DODGE,
+  KeyJ: BTN.ATTACK, KeyK: BTN.DODGE, Space: BTN.DODGE | BTN.JUMP,
   KeyU: BTN.M1, KeyI: BTN.M2, KeyO: BTN.M3, KeyP: BTN.M4,
   Digit1: BTN.M1, Digit2: BTN.M2, Digit3: BTN.M3, Digit4: BTN.M4,
+  KeyC: BTN.DESCEND, KeyX: BTN.DESCEND,
   KeyQ: BTN.SWAP1, KeyE: BTN.SWAP2, KeyF: BTN.STANCE, KeyR: BTN.BALL, KeyB: BTN.BALL,
 };
 const PAD_BTN: [number, number][] = [
-  [2, BTN.ATTACK], [0, BTN.DODGE], [3, BTN.M1], [1, BTN.M2], [5, BTN.M3], [7, BTN.M4],
+  [2, BTN.ATTACK], [0, BTN.DODGE | BTN.JUMP], [3, BTN.M1], [1, BTN.M2], [5, BTN.M3], [7, BTN.M4],
   [4, BTN.SWAP1], [6, BTN.SWAP2], [8, BTN.STANCE], [10, BTN.BALL],
 ];
 
@@ -30,6 +31,10 @@ export class Input {
   pausePressed = false;
   /** 話しかける・会話を 送る（Enter・T） */
   talkPressed = false;
+  /** モンスターライド騎乗／下車（Shift） */
+  ridePressed = false;
+  /** ライドモンスター切替（V） */
+  rideCyclePressed = false;
   /** さいごに 触った 手段（ボタンの 表示を 変える） */
   usingTouch = false;
 
@@ -101,6 +106,8 @@ export class Input {
       if (e.code === 'Tab') { this.lockPressed = true; e.preventDefault(); }
       if (e.code === 'Escape') this.pausePressed = true;
       if (e.code === 'Enter' || e.code === 'KeyT') this.talkPressed = true;
+      if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.key === 'Shift') this.ridePressed = true;
+      if (e.code === 'KeyV') this.rideCyclePressed = true;
       if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
     });
     window.addEventListener('keyup', (e) => this.keys.delete(e.code));

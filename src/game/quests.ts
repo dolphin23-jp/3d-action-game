@@ -1,0 +1,141 @@
+/**
+ * サブクエスト・ミッション（10 種）。
+ * セーブデータから 進行度を 自動で 計算し、達成済みの 報酬を メニューから 受け取れる。
+ */
+import type { SaveData } from './save';
+
+export interface QuestProgress {
+  cur: number;
+  max: number;
+  done: boolean;
+}
+
+export interface QuestReward {
+  money?: number;
+  item?: string;
+  count?: number;
+  label: string;
+}
+
+export interface QuestDef {
+  id: string;
+  title: string;
+  desc: string;
+  check: (s: SaveData) => QuestProgress;
+  reward: QuestReward;
+}
+
+const caughtCount = (s: SaveData): number => Object.values(s.dex).filter((v) => v >= 2).length;
+const badgeCount = (s: SaveData): number =>
+  ['badge_wakaba', 'badge_hyousetsu', 'badge_kokuen'].filter((k) => !!s.flags[k]).length;
+
+export const QUESTS: QuestDef[] = [
+  {
+    id: 'q_catch3',
+    title: 'はじめての 仲間集め',
+    desc: 'モンスターを 3 種類 捕まえよう。',
+    check: (s) => { const c = Math.min(3, caughtCount(s)); return { cur: c, max: 3, done: c >= 3 }; },
+    reward: { item: 'good_capsule', count: 3, money: 500, label: 'グッドカプセル 3こ ＋ 500円' },
+  },
+  {
+    id: 'q_ride_friend',
+    title: '大地を 駆ける 相棒',
+    desc: '乗れる モンスター（カノコ・ツムジドリ・ヒイタチ等）を 1 種類 捕まえよう。',
+    check: (s) => {
+      const ids = [
+        'hiitachi', 'kanoko', 'nishikimori', 'moushishi', 'yuagari', 'kageegitsune',
+        'fubukimashira', 'nebukuro', 'ginsetsu', 'enzan', 'kagamimori',
+        'namihashi', 'narukamo', 'sumougaeru', 'samidare',
+        'tsumujidori', 'kazamidori', 'hikarimai', 'watahime', 'kumotatsu',
+        'shiroganezuru', 'ryuugane', 'hoshiryu', 'unryu', 'amakakeru',
+      ];
+      const ok = ids.some((id) => (s.dex[id] ?? 0) >= 2) ? 1 : 0;
+      return { cur: ok, max: 1, done: ok >= 1 };
+    },
+    reward: { item: 'good_potion', count: 3, money: 800, label: 'いいキズぐすり 3こ ＋ 800円' },
+  },
+  {
+    id: 'q_badge1',
+    title: 'わかばの 試練を 突破せよ',
+    desc: 'コモレビの さと の試練の館で ホムラに 勝ち「わかばの あかし」を得よう。',
+    check: (s) => { const c = s.flags.badge_wakaba ? 1 : 0; return { cur: c, max: 1, done: c >= 1 }; },
+    reward: { item: 'great_capsule', count: 3, money: 1000, label: 'グレートカプセル 3こ ＋ 1000円' },
+  },
+  {
+    id: 'q_catch12',
+    title: 'ずかん研究の 協力者',
+    desc: 'モンスターを 12 種類 捕まえよう。',
+    check: (s) => { const c = Math.min(12, caughtCount(s)); return { cur: c, max: 12, done: c >= 12 }; },
+    reward: { item: 'great_capsule', count: 5, money: 1500, label: 'グレートカプセル 5こ ＋ 1500円' },
+  },
+  {
+    id: 'q_world_tour',
+    title: '5 つの 大地を 巡る 旅人',
+    desc: '里・草原・港砂漠・雪山・温泉火山の 5 ゾーンに 到達しよう。',
+    check: (s) => {
+      const zs = ['town', 'field', 'harbor', 'snow', 'volcano'];
+      const c = zs.filter((z) => z === 'town' || !!s.flags[`visited_${z}`]).length;
+      return { cur: c, max: 5, done: c >= 5 };
+    },
+    reward: { item: 'revive', count: 3, money: 2000, label: 'げんきのもと 3こ ＋ 2000円' },
+  },
+  {
+    id: 'q_switches',
+    title: '古代クリスタルの 封印解除',
+    desc: '雪山または 聖域の クリスタルスイッチを 1 つ以上 起動しよう。',
+    check: (s) => {
+      const c = (s.flags.sw_snow_gate ? 1 : 0) + (s.flags.sw_sanctum_gate ? 1 : 0);
+      return { cur: Math.min(2, c), max: 1, done: c >= 1 };
+    },
+    reward: { item: 'ultra_capsule', count: 3, money: 2000, label: 'ウルトラカプセル 3こ ＋ 2000円' },
+  },
+  {
+    id: 'q_badges_all',
+    title: '三つの あかしを 継ぐ者',
+    desc: 'わかば・ひょうせつ・こくえん、3 つの あかしを すべて 集めよう。',
+    check: (s) => { const c = badgeCount(s); return { cur: c, max: 3, done: c >= 3 }; },
+    reward: { item: 'elixir', count: 3, money: 3000, label: 'まんたんのくすり 3こ ＋ 3000円' },
+  },
+  {
+    id: 'q_catch30',
+    title: '熟練の モンスター博士',
+    desc: 'モンスターを 30 種類 捕まえよう。',
+    check: (s) => { const c = Math.min(30, caughtCount(s)); return { cur: c, max: 30, done: c >= 30 }; },
+    reward: { item: 'ultra_capsule', count: 5, money: 4000, label: 'ウルトラカプセル 5こ ＋ 4000円' },
+  },
+  {
+    id: 'q_legend_any',
+    title: '伝説との 絆',
+    desc: 'ウンリュウ・アマカケル・カガミモリの うち 1 体以上を 仲間に しよう。',
+    check: (s) => {
+      const c = ['unryu', 'amakakeru', 'kagamimori'].filter((id) => (s.dex[id] ?? 0) >= 2).length;
+      return { cur: Math.min(1, c), max: 1, done: c >= 1 };
+    },
+    reward: { item: 'elixir', count: 4, money: 5000, label: 'まんたんのくすり 4こ ＋ 5000円' },
+  },
+  {
+    id: 'q_colosseum',
+    title: '天空コロシアム 制覇',
+    desc: '決戦の覇者 ホムラ撃破後に 解放される「コロシアム 5 連戦」を 制覇しよう。',
+    check: (s) => { const c = s.flags.colosseum_clear ? 1 : 0; return { cur: c, max: 1, done: c >= 1 }; },
+    reward: { item: 'ultra_capsule', count: 10, money: 10000, label: 'ウルトラカプセル 10こ ＋ 10000円' },
+  },
+];
+
+export function isClaimed(s: SaveData, q: QuestDef): boolean {
+  return !!s.flags[`q_claimed_${q.id}`];
+}
+
+export function claimableCount(s: SaveData): number {
+  let n = 0;
+  for (const q of QUESTS) if (!isClaimed(s, q) && q.check(s).done) n++;
+  return n;
+}
+
+export function claimQuest(s: SaveData, q: QuestDef): boolean {
+  if (isClaimed(s, q) || !q.check(s).done) return false;
+  s.flags[`q_claimed_${q.id}`] = 1;
+  if (q.reward.money) s.money += q.reward.money;
+  if (q.reward.item && q.reward.count) s.items[q.reward.item] = (s.items[q.reward.item] ?? 0) + q.reward.count;
+  return true;
+}

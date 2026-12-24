@@ -15,10 +15,10 @@ import { BTN, type Actor, type FieldConfig, type InputFrame, type PartyMember } 
 import { World } from '../sim/world';
 import { Dialog } from '../ui/dialog';
 import { Hud, portraitUrl, type HudCtx } from '../ui/hud';
-import { buildZone, type ExitDef, type Person, type Spring, type Treasure, type Zone } from '../world/zone';
+import { buildZone, type ExitDef, type Person, type Spring, type Switch, type Treasure, type Zone } from '../world/zone';
 import { STARTER_LEVEL, TEST_PARTY, ZONES } from '../world/zones';
 import { BALLS, ITEMS } from './items';
-import { openBox, openMainMenu, openShop, openStarter } from './menus';
+import { openBox, openEnding, openMainMenu, openShop, openStarter } from './menus';
 import { clearSave, loadSave, newSave, storeSave, type SaveData } from './save';
 
 const STEP = 1 / 60;
@@ -35,6 +35,22 @@ const BADGE_DEFS = [
   { flag: 'badge_hyousetsu', name: 'ひょうせつの あかし', icon: 'badge_snow' },
   { flag: 'badge_kokuen', name: 'こくえんの あかし', icon: 'badge_volcano' },
 ] as const;
+
+const RIDE_TEST_PARTY: PartyMember[] = [
+  { species: 'hiitachi', level: 30 },
+  { species: 'narukamo', level: 34 },
+  { species: 'kazamidori', level: 34 },
+  { species: 'amakakeru', level: 52 },
+  { species: 'moushishi', level: 36 },
+];
+
+const COLOSSEUM_ROUNDS: { name: string; aiLevel: number; party: PartyMember[] }[] = [
+  { name: '第1戦：蒼海の猛将', aiLevel: 2, party: [{ species: 'samidare', level: 45 }, { species: 'sumougaeru', level: 45 }, { species: 'narukamo', level: 46 }] },
+  { name: '第2戦：氷雪の賢者', aiLevel: 2, party: [{ species: 'tsuraragi', level: 48 }, { species: 'shiroganezuru', level: 48 }, { species: 'fubukimashira', level: 49 }] },
+  { name: '第3戦：紅蓮の覇王', aiLevel: 3, party: [{ species: 'yomiakari', level: 51 }, { species: 'hibanagiri', level: 51 }, { species: 'enzan', level: 52 }] },
+  { name: '第4戦：影刃の達人', aiLevel: 3, party: [{ species: 'kageegitsune', level: 54 }, { species: 'kagegatana', level: 54 }, { species: 'oboromusha', level: 55 }] },
+  { name: '最終戦：天穹の守護団', aiLevel: 3, party: [{ species: 'ryuugane', level: 56 }, { species: 'hoshiryu', level: 57 }, { species: 'amakakeru', level: 58 }] },
+];
 
 interface Saved {
   quality: 'auto' | 'high' | 'mid' | 'low'; grass: number; shadows: boolean; camAssist: boolean;
@@ -80,7 +96,13 @@ export class Game {
   private talkIdx = -1;
   private nearTreasure: Treasure | null = null;
   private nearSpring: Spring | null = null;
+  private nearSwitch: Switch | null = null;
   private nearWarp = false;
+  private hitstopT = 0;
+  private padFlight: { sx: number; sz: number; tx: number; tz: number; t: number; dur: number } | null = null;
+  private padCd = 0;
+  private colosseumRound = -1;
+  private colosseumNpcId = -1;
   private lastButtons = 0;
   private saveT = 0;
   private bgmT = 0;
@@ -92,12 +114,14 @@ export class Game {
     this.seed = Number(q.get('seed') ?? 12345) || 12345;
     const stored = loadSave();
     this.save = stored ?? newSave('ponha', STARTER_LEVEL, 'town', ZONES.town.start.x, ZONES.town.start.z);
-    // 自動の 確認用：?party=test&zone=field で、きまった 手持ちと 場所から 始める（セーブは 書かない）
+    // 自動の 確認用：?party=test|ride&zone=field で、きまった 手持ちと 場所から 始める（セーブは 書かない）
     if (q.has('party') || q.has('zone')) {
       this.ephemeral = true;
       const z = ZONES[q.get('zone') ?? ''] ? (q.get('zone') as string) : 'town';
       this.save = newSave('ponha', STARTER_LEVEL, z, -1, -1);
       if (q.get('party') === 'test') this.save.party = TEST_PARTY.map((m) => ({ ...m }));
+      else if (q.get('party') === 'ride') this.save.party = RIDE_TEST_PARTY.map((m) => ({ ...m }));
+      for (const m of this.save.party) this.save.dex[m.species] = 2;
       this.save.items.capsule = 20;
     }
     this.scene = new SceneView(canvas);
@@ -110,6 +134,8 @@ export class Game {
     this.hud.onMenu = (open) => { if (!open && this.started) this.persist(); };
     this.hud.onMenuButton = () => { if (this.busy === 0 && this.started) openMainMenu(this); };
     this.hud.onMapButton = () => { if (this.busy === 0 && this.started) openMainMenu(this, 'map'); };
+    this.hud.onRideButton = () => { if (this.busy === 0 && this.started) this.handleRideToggle(); };
+    this.hud.onRideCycleButton = () => { if (this.busy === 0 && this.started) this.handleRideCycle(); };
     this.loadOptions();
     this.buildWorld(this.save.zone, this.save.x >= 0 ? { x: this.save.x, z: this.save.z } : null);
     this.scene.env.tod = this.save.tod;
@@ -285,16 +311,79 @@ export class Game {
       npcs: zone.field.npcs.map((n) => ({ ...n, defeated: !!s.flags[`npc_${zid}_${n.key}`] })),
     };
     this.zone = zone;
-    this.world = new World({ seed: this.seed + this.visits++ * 7919, ground: zone.ground, player: s.party, playerCtrl: 'player', field });
+    this.world = new World({
+      seed: this.seed + this.visits++ * 7919,
+      ground: zone.ground,
+      player: s.party,
+      playerCtrl: 'player',
+      field,
+      weather: zone.def.weather,
+    });
     this.syncBalls();
     this.prev = new Float32Array((this.world.actors.length + 8) * 2);
     this.targetId = -1;
     this.talkTo = null;
     this.nearTreasure = null;
     this.nearSpring = null;
+    this.nearSwitch = null;
     this.nearWarp = false;
+    this.padFlight = null;
+    this.padCd = 0;
+    this.colosseumRound = -1;
+    this.colosseumNpcId = -1;
     this.capture();
     this.scene.setZone(zone, this.world);
+  }
+
+  /** 指定種族の 3D モデルを 先読みする（メニューの ライド選択などから 呼ぶ） */
+  ensureSpecies(id: string): Promise<void> { return this.ensure(id); }
+
+  private handleRideToggle(): void {
+    const w = this.world;
+    if (w.mode !== 'explore') return;
+    if (w.rideSpecies) {
+      if (!w.dismountRide(false)) {
+        this.sfx.deny();
+        this.hud.say('安全な 地面（陸地）に 降りてから 下車しよう！', 1.6, true);
+        return;
+      }
+      this.sfx.rideMount(false);
+      this.hud.say('ライドから 降りた', 1.2, true);
+      return;
+    }
+    const list = w.rideableSpecies();
+    if (list.length === 0) {
+      this.sfx.deny();
+      this.hud.say('乗れる モンスターが 手持ちに いない（カノコ・ツムジドリ・ナミハシ等を 仲間にしてみよう！）', 2.4, true);
+      return;
+    }
+    if (w.mountRide(list[0].id)) {
+      const sp = list[0];
+      this.sfx.rideMount(true);
+      void this.ensure(sp.id);
+      this.hud.say(`${sp.name}に 乗った！（${sp.ride!.feel}）`, 2.0, true);
+    }
+  }
+
+  private handleRideCycle(): void {
+    const w = this.world;
+    if (w.mode !== 'explore') return;
+    const next = w.cycleRide();
+    if (!next) { this.sfx.deny(); return; }
+    this.sfx.rideMount(true);
+    void this.ensure(next.id);
+    this.hud.say(`${next.name}に 乗り換えた！（${next.ride!.feel}）`, 2.0, true);
+  }
+
+  private async startColosseumRound(roundIdx: number): Promise<void> {
+    const rd = COLOSSEUM_ROUNDS[roundIdx];
+    if (!rd) return;
+    this.colosseumRound = roundIdx;
+    for (const m of rd.party) void this.ensure(m.species);
+    this.hud.say(`コロシアム ${rd.name}（${roundIdx + 1}/${COLOSSEUM_ROUNDS.length}）！`, 2.4, true);
+    this.colosseumNpcId = this.world.challengeCustom(rd.name, rd.party, rd.aiLevel);
+    this.sfx.engage();
+    this.bgmT = 0;
   }
 
   private async transition(text: string, fn: () => void | Promise<void>): Promise<void> {
@@ -368,7 +457,7 @@ export class Game {
             `${SPECIES[species].name}を えらんだね。きっと いい 相棒に なる。`,
             '東の 門を 出ると「ワカクサの はら」だ。野生の モンスターは、弱らせてから カプセルを 投げると 捕まえやすい。',
             '仲間が 増えたら、相手の 攻撃の 直前に 交代して ごらん。相性が よければ「ジャスト交代」で 反撃できる。',
-            'つかれたら、いやしの 家か たき火で 休む こと。じゅんびが できたら、南の 試練の 館にも いどんで みなさい。',
+            'カノコや ツムジドリなど 乗れる モンスターが 仲間に なれば、背中に 乗って 陸・水上・大空まで 自由に 冒険できるぞ！',
           ]);
         });
       });
@@ -455,7 +544,20 @@ export class Game {
         case 'leader':
         case 'trainer': {
           const n = w.npcs[p.npc];
-          if (!n || n.defeated) { await dlg.say(p.name, p.after ?? ['いい 勝負だった。'], pic); break; }
+          if (!n || n.defeated) {
+            if (p.key === 'champion_homura') {
+              const c = await dlg.choose(p.name, '天穹コロシアム「5 連戦ボスラッシュ」に 挑むか？（戦いの 合間に 全回復するぞ！）', ['5連戦に いどむ！', '殿堂入りを見る', 'やめておく'], pic);
+              if (c === 0) {
+                w.healParty();
+                void this.startColosseumRound(0);
+              } else if (c === 1) {
+                openEnding(this);
+              }
+              break;
+            }
+            await dlg.say(p.name, p.after ?? ['いい 勝負だった。'], pic);
+            break;
+          }
           await dlg.say(p.name, p.lines ?? ['勝負だ！'], pic);
           if (p.role === 'leader') {
             const c = await dlg.choose(p.name, '試練に いどみますか？（手持ちは 回復されません）', ['いどむ', 'やめておく'], pic);
@@ -471,9 +573,36 @@ export class Game {
     });
   }
 
-  /** 勝負に 勝った あとの 処理（賞金・しるし・あかし） */
+  /** 勝負に 勝った あとの 処理（賞金・しるし・あかし・殿堂入り・コロシアム連戦） */
   private onNpcWin(npc: number): void {
     const s = this.save, zid = this.zone.def.id;
+    // コロシアム 5 連戦の 進行
+    if (this.colosseumRound >= 0 && npc === this.colosseumNpcId) {
+      const finished = this.colosseumRound;
+      this.sfx.win();
+      this.scene.triggerPlayerClip('cheer', 1.1);
+      if (finished + 1 < COLOSSEUM_ROUNDS.length) {
+        this.world.healParty();
+        void this.script(async () => {
+          await this.dlg.say('決戦の覇者 ホムラ', [`第 ${finished + 1} 戦 突破！ 手持ちを 全回復したぞ。つぎの 強敵が やって来る！`], portraitUrl('chr_trial_leader'));
+          void this.startColosseumRound(finished + 1);
+        });
+      } else {
+        this.colosseumRound = -1;
+        this.colosseumNpcId = -1;
+        s.flags.colosseum_clear = 1;
+        s.money += 10000;
+        s.items.ultra_capsule = (s.items.ultra_capsule ?? 0) + 5;
+        this.syncBalls();
+        this.sfx.caught();
+        void this.script(async () => {
+          await this.dlg.say('決戦の覇者 ホムラ', ['みごとだ……！ コロシアム 5 連戦を 完全制覇したな！\n優勝賞金 10,000円と ウルトラカプセル 5こを 受け取ってくれ！'], portraitUrl('chr_trial_leader'));
+          this.persist();
+        });
+      }
+      return;
+    }
+
     const def = this.zone.def.npcs[npc];
     const person = this.zone.people.find((p) => p.npc === npc);
     if (!def) return;
@@ -486,7 +615,10 @@ export class Game {
       const badgeFlag = def.badge;
       const badgeName = def.badgeName;
       const first = badgeFlag ? !s.flags[badgeFlag] : false;
+      const isChamp = def.key === 'champion_homura';
+      const firstClear = isChamp && !s.flags.game_cleared;
       if (badgeFlag) s.flags[badgeFlag] = 1;
+      if (isChamp) s.flags.game_cleared = 1;
       void this.script(async () => {
         await this.dlg.say(def.name, def.after ?? ['みごとだ。'], this.face(person));
         if (first && badgeName) {
@@ -494,6 +626,7 @@ export class Game {
           await this.dlg.say('', [`「${badgeName}」を 手に 入れた！\n店に 新しい 品が 並ぶ ように なった。`]);
         }
         this.persist();
+        if (firstClear) openEnding(this);
       });
     } else this.persist();
   }
@@ -557,6 +690,29 @@ export class Game {
     f.buttons = inp.buttons;
     f.target = this.targetId;
     this.capture();
+
+    // ジャンプ台での 大ジャンプ飛行中
+    if (this.padFlight && w.trainer && w.mode === 'explore') {
+      const pf = this.padFlight;
+      pf.t += STEP;
+      const k = Math.min(1, pf.t / pf.dur);
+      const tr = w.trainer;
+      tr.x = pf.sx + (pf.tx - pf.sx) * k;
+      tr.z = pf.sz + (pf.tz - pf.sz) * k;
+      tr.alt = Math.sin(k * Math.PI) * 9.5;
+      tr.vy = Math.cos(k * Math.PI) * 14;
+      tr.moving = 1;
+      const dx = pf.tx - pf.sx, dz = pf.tz - pf.sz, l = Math.hypot(dx, dz) || 1;
+      tr.fx = dx / l; tr.fz = dz / l;
+      if (k >= 1) {
+        tr.alt = 0; tr.vy = 0;
+        this.padFlight = null;
+        this.padCd = 1.1;
+      }
+      return;
+    }
+    if (this.padCd > 0) this.padCd = Math.max(0, this.padCd - STEP);
+
     w.step(f);
     const ev = w.events;
     if (ev.length > 0) {
@@ -564,11 +720,33 @@ export class Game {
       this.hud.onEvents(w, this.scene, ev);
       for (const e of ev) {
         switch (e.t) {
-          case 'attack': if (Math.abs(w.actors[e.id].x - this.scene.camera.position.x) < 40) this.sfx.swing(); break;
-          case 'hit': if (w.actors[e.to].side === 0) this.sfx.hurt(); else this.sfx.hit(e.eff, e.crit); break;
+          case 'attack': {
+            const a = w.actors[e.id];
+            if (a && Math.abs(a.x - this.scene.camera.position.x) < 40) this.sfx.swing(a.attack?.move.type);
+            break;
+          }
+          case 'hit':
+            if (w.actors[e.to].side === 0) this.sfx.hurt();
+            else {
+              this.sfx.hit(e.eff, e.crit, e.type);
+              if (e.crit || e.eff > 1) this.hitstopT = Math.max(this.hitstopT, e.crit ? 0.055 : 0.032);
+            }
+            break;
           case 'dodge': if (w.actors[e.id].side === 0) this.sfx.dodge(e.just); break;
           case 'swap': if (e.side === 0) { if (e.just) this.sfx.justSwap(); else if (e.misread) this.sfx.misread(); else this.sfx.swap(); } break;
-          case 'break': this.sfx.breakPoise(); break;
+          case 'break':
+            this.sfx.breakPoise();
+            this.hitstopT = Math.max(this.hitstopT, 0.085);
+            break;
+          case 'enrage':
+            this.sfx.enrage();
+            this.hitstopT = Math.max(this.hitstopT, 0.09);
+            break;
+          case 'rideJump':
+            if (e.kind === 'water') this.sfx.rideSplash();
+            else if (e.kind === 'glide' || e.kind === 'fly') this.sfx.rideGlide();
+            else this.sfx.jump();
+            break;
           case 'faint': this.sfx.faint(); break;
           case 'engage': this.sfx.engage(); this.see(w.actors[e.id].species.id, 1); this.bgmT = 0; break;
           case 'npcBattle': {
@@ -581,6 +759,8 @@ export class Game {
           }
           case 'npcWin': this.onNpcWin(e.npc); this.bgmT = 0.4; break;
           case 'whiteout':
+            this.colosseumRound = -1;
+            this.colosseumNpcId = -1;
             this.hud.say(this.zone.def.kind === 'town' ? '手持ちが 全滅… いやしの 家の 前へ もどった' : '手持ちが 全滅… たき火へ もどった', 2.8, true);
             this.bgmT = 0.4;
             break;
@@ -605,21 +785,33 @@ export class Game {
         }
       }
     }
-    // 出入口
+    // 出入口 & ジャンプ台
     const tr = w.trainer;
     if (tr && w.mode === 'explore' && this.busy === 0) {
-      for (const e of this.zone.exits) {
-        if ((tr.x - e.x) * (tr.x - e.x) + (tr.z - e.z) * (tr.z - e.z) < e.r * e.r) { this.travel(e); break; }
+      if (tr.alt < 2.2) {
+        for (const e of this.zone.exits) {
+          if ((tr.x - e.x) * (tr.x - e.x) + (tr.z - e.z) * (tr.z - e.z) < e.r * e.r) { this.travel(e); return; }
+        }
+      }
+      if (this.padCd <= 0 && tr.alt < 0.8) {
+        for (const jp of this.zone.jumpPads) {
+          if ((tr.x - jp.x) * (tr.x - jp.x) + (tr.z - jp.z) * (tr.z - jp.z) < 2.1 * 2.1) {
+            this.padFlight = { sx: tr.x, sz: tr.z, tx: jp.tx, tz: jp.tz, t: 0, dur: 0.68 };
+            this.sfx.jump();
+            this.scene.vfx.onRideJump(jp.x, jp.y, jp.z, 'fly');
+            break;
+          }
+        }
       }
     }
   }
 
-  /** 話しかけられる 相手・宝箱・いやしの泉・ワープストーンを 探す */
+  /** 話しかけられる 相手・宝箱・クリスタルスイッチ・いやしの泉・ワープストーンを 探す */
   private findTalk(): void {
     const w = this.world, tr = w.trainer;
     this.talkTo = null; this.talkIdx = -1;
-    this.nearTreasure = null; this.nearSpring = null; this.nearWarp = false;
-    if (!tr || w.mode !== 'explore') {
+    this.nearTreasure = null; this.nearSpring = null; this.nearSwitch = null; this.nearWarp = false;
+    if (!tr || w.mode !== 'explore' || tr.alt > 2.2) {
       this.scene.hintAt = null; this.ctx.talk = null; this.ctx.talkAction = undefined; return;
     }
     let best = TALK_RANGE * TALK_RANGE;
@@ -635,6 +827,17 @@ export class Game {
       this.ctx.talkAction = 'はなす';
       this.scene.hintAt = { x: found.x, y: found.y + 2.05, z: found.z };
       return;
+    }
+    for (const sw of this.zone.switches) {
+      if (this.save.flags[`sw_${sw.key}`]) continue;
+      const d = (sw.x - tr.x) * (sw.x - tr.x) + (sw.z - tr.z) * (sw.z - tr.z);
+      if (d < (TALK_RANGE + 0.5) * (TALK_RANGE + 0.5)) {
+        this.nearSwitch = sw;
+        this.ctx.talk = 'クリスタルスイッチ';
+        this.ctx.talkAction = '起動';
+        this.scene.hintAt = { x: sw.x, y: sw.y + 1.8, z: sw.z };
+        return;
+      }
     }
     for (const t of this.zone.treasures) {
       if (this.save.flags[`chest_${t.key}`]) continue;
@@ -672,6 +875,23 @@ export class Game {
 
   private interact(): void {
     if (this.talkTo) { this.talk(this.talkTo); return; }
+    if (this.nearSwitch) {
+      const sw = this.nearSwitch;
+      const s = this.save;
+      s.flags[`sw_${sw.key}`] = 1;
+      if (sw.rewardItem && sw.rewardCount) s.items[sw.rewardItem] = (s.items[sw.rewardItem] ?? 0) + sw.rewardCount;
+      if (sw.rewardMoney) s.money += sw.rewardMoney;
+      this.syncBalls();
+      this.sfx.switchOpen();
+      this.scene.triggerPlayerClip('cheer', 0.9);
+      this.scene.vfx.onEvolve(sw.x, sw.y, sw.z);
+      this.scene.vfx.onEvolve(sw.gateX, sw.gateY, sw.gateZ);
+      void this.script(async () => {
+        await this.dlg.say('', [`クリスタルが まばゆく 共鳴した！\n${sw.label}`]);
+        this.persist();
+      });
+      return;
+    }
     if (this.nearTreasure) {
       const t = this.nearTreasure;
       const s = this.save;
@@ -718,6 +938,10 @@ export class Game {
     this.lastButtons = inp.buttons;
     const talkKey = inp.talkPressed || !!(pressed & BTN.ATTACK);
     inp.talkPressed = false;
+    const rideKey = inp.ridePressed;
+    inp.ridePressed = false;
+    const rideCycleKey = inp.rideCyclePressed;
+    inp.rideCyclePressed = false;
     if (inp.pausePressed) {
       inp.pausePressed = false;
       if (this.hud.menuOpen) this.hud.toggleMenu(false);
@@ -731,28 +955,34 @@ export class Game {
     if (this.dlg.open) { if (talkKey) this.dlg.advance(); }
     const running = this.started && !this.paused && this.busy === 0 && !this.hud.menuOpen;
     if (running) {
+      if (rideKey && this.world.mode === 'explore') this.handleRideToggle();
+      if (rideCycleKey && this.world.mode === 'explore') this.handleRideCycle();
       this.findTalk();
-      if (talkKey && this.world.mode === 'explore' && (this.talkTo || this.nearTreasure || this.nearSpring || this.nearWarp)) this.interact();
+      if (talkKey && this.world.mode === 'explore' && (this.talkTo || this.nearSwitch || this.nearTreasure || this.nearSpring || this.nearWarp)) this.interact();
     }
     if (running && this.busy === 0) {
       this.updateTarget(cycle);
-      this.acc += dt;
-      const t0 = performance.now();
-      let n = 0;
-      while (this.acc >= STEP) {
-        if (n++ >= 4) { this.dropped += Math.floor(this.acc / STEP); this.acc = 0; break; }
-        this.stepOnce();
-        this.acc -= STEP;
-        if (this.busy > 0) { this.acc = 0; break; }
+      if (this.hitstopT > 0) {
+        this.hitstopT = Math.max(0, this.hitstopT - dt);
+      } else {
+        this.acc += dt;
+        const t0 = performance.now();
+        let n = 0;
+        while (this.acc >= STEP) {
+          if (n++ >= 4) { this.dropped += Math.floor(this.acc / STEP); this.acc = 0; break; }
+          this.stepOnce();
+          this.acc -= STEP;
+          if (this.busy > 0 || this.hitstopT > 0) { this.acc = 0; break; }
+        }
+        this.simMs += (performance.now() - t0 - this.simMs) * 0.1;
       }
-      this.simMs += (performance.now() - t0 - this.simMs) * 0.1;
       this.scene.adapt(rawMs, dt);
       this.save.time += dt;
       if ((this.bgmT -= dt) <= 0) { this.bgmT = 0.6; this.pickBgm(); }
       if ((this.saveT += dt) > 30 && this.world.mode === 'explore') { this.saveT = 0; this.persist(); }
     }
     if (this.zoneNameT > 0 && (this.zoneNameT -= dt) <= 0) this.zoneName.classList.remove('show');
-    const live = running && this.busy === 0;
+    const live = running && this.busy === 0 && this.hitstopT <= 0;
     const alpha = live ? this.acc / STEP : 1;
     // 止まって いる あいだも、空と 草は 動かす（会話の うしろが 固まって 見えない ように）
     this.scene.render(this.world, this.prev, alpha, this.hud.menuOpen ? 0 : dt, this.targetId);

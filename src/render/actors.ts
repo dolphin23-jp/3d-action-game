@@ -394,6 +394,11 @@ export class ModelView {
     let er = f, eg = f, eb = f * 0.9;
     if (a.state === 'break') { er = 0.35 + f; eg = 0.3 + f; eb = 0.05; }
     else if (a.invul > 0 && a.state !== 'dodge') { er = 0.2; eg = 0.45; eb = 0.6; }
+    else if (a.enraged) {
+      const pulse = 0.5 + 0.5 * Math.sin(time * 8.5);
+      er = Math.max(er, 0.28 + 0.22 * pulse);
+      eg = Math.max(eg, 0.06 + 0.08 * pulse);
+    }
     for (const m of this.mats) m.emissive.setRGB(er, eg, eb);
 
     if (this.mixer) {
@@ -402,6 +407,66 @@ export class ModelView {
       this.animateParts(a, time);
     }
     this.fx?.update(dt, time, this.far, this.shown < 0.3 || a.state === 'enter');
+  }
+
+  /** モンスターライド騎乗中の 生き生きとした 動き（走行・水上・滑空・飛行・バンク傾き） */
+  animateRide(
+    moving: number, alt: number, vy: number, gliding: boolean, flying: boolean, onWater: boolean,
+    bank: number, time: number, dt: number,
+  ): void {
+    const b = this.body;
+    const rigged = !!this.mixer;
+    const damp = rigged ? 0.35 : 1;
+    const airborne = flying || gliding || alt > 0.35;
+    let py = this.hover;
+    let rx = 0;
+    const rz = -bank * (airborne ? 0.42 : 0.22);
+
+    if (airborne) {
+      py += Math.sin(time * (gliding ? 3.4 : 6.2)) * (gliding ? 0.12 : 0.16);
+      rx = Math.max(-0.34, Math.min(0.28, -vy * 0.042 + (gliding ? 0.08 : 0)));
+    } else if (onWater) {
+      py += Math.sin(time * 4.5) * 0.07;
+      rx = 0.05 + moving * 0.08;
+    } else if (moving > 0.06) {
+      py += Math.abs(Math.sin(time * 13)) * 0.1 * this.height * Math.min(1.2, moving) * damp;
+      rx = 0.11 * Math.min(1.2, moving) * damp;
+    } else {
+      py += Math.sin(time * 2.4) * 0.025;
+    }
+    b.scale.set(1, 1, 1);
+    b.position.set(0, py, 0);
+    b.rotation.set(rx, 0, rz);
+    for (const m of this.mats) m.emissive.setRGB(0, 0, 0);
+
+    if (this.mixer) {
+      let clip: string | null = null;
+      let speed = 1;
+      if (airborne) {
+        clip = this.pickClip('fly_loop', 'spirit_glide', 'move', 'idle');
+        speed = gliding ? 0.72 : (vy > 1 ? 1.45 : 1.05);
+      } else if (onWater) {
+        clip = this.pickClip('swim_dash', 'move', 'idle');
+        speed = 0.85 + Math.min(0.85, moving * 0.7);
+      } else if (moving > 0.06) {
+        clip = this.pickClip('move', 'fly_loop', 'idle');
+        speed = 0.95 + Math.min(0.9, moving * 0.75);
+      } else {
+        clip = this.pickClip('idle');
+      }
+      if (clip) this.playClip(clip, speed, 0.14);
+      this.mixer.update(Math.min(dt, 0.05));
+    } else if (this.parts) {
+      const P = this.parts;
+      const step = !airborne && moving > 0.06 ? Math.sin(time * 13) * Math.min(1.1, moving) : 0;
+      rot(P.legA, 0.75 * step); rot(P.legB, -0.75 * step);
+      const wing = airborne
+        ? (gliding ? 0.18 + Math.sin(time * 3.2) * 0.12 : 0.45 + Math.sin(time * 12) * 0.65)
+        : (0.14 + Math.sin(time * 4) * 0.08);
+      rot(P.wingL, 0, 0, -wing); rot(P.wingR, 0, 0, wing);
+      for (const p of P.tail) rot1(p, 0, Math.sin(time * 4.2 - p.k * 0.7) * (0.2 + moving * 0.2), 0);
+    }
+    this.fx?.update(dt, time, this.far, false);
   }
 
   /** 1,332 種の glTF 骨格モーションを 状態・技の形・種族固有技に 合わせて 再生する */
@@ -543,8 +608,18 @@ export class ModelView {
     for (const p of P.tuft) rot1(p, Math.sin(time * 2.3 + p.k * 1.3) * 0.1 + step * 0.12, 0, Math.sin(time * 1.9 + p.k * 2.1) * 0.08);
   }
 
-  /** 人（主人公・トレーナー）の 動き */
-  animateHuman(moving: number, time: number, dt = 1 / 60): void {
+  /** 人（主人公・トレーナー）の 動き（riding 時は 跨がり前傾＋バンク追従） */
+  animateHuman(moving: number, time: number, dt = 1 / 60, riding?: { bank: number; airborne: boolean }): void {
+    if (riding) {
+      if (this.mixer) {
+        this.playClip('idle', 1, 0.15);
+        this.mixer.update(Math.min(dt, 0.05));
+      }
+      this.body.position.y = riding.airborne ? Math.sin(time * 5.2) * 0.08 : Math.abs(Math.sin(time * 13)) * 0.06 * Math.min(1, moving);
+      this.body.rotation.set(riding.airborne ? 0.24 : 0.16 + Math.min(1, moving) * 0.08, 0, -riding.bank * (riding.airborne ? 0.35 : 0.2));
+      return;
+    }
+    this.body.rotation.z = 0;
     if (this.mixer) {
       if (this.humanClipTimer > 0) {
         this.humanClipTimer = Math.max(0, this.humanClipTimer - dt);

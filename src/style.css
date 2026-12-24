@@ -234,4 +234,69 @@ html, body {
 .menu .card img.item-ic { width: 44px; height: 44px; object-fit: contain; padding: 4px; }
 .menu .dex .ty-row { display: flex; gap: 2px; justify-content: center; margin-top: 2px; }
 .menu .dex .ty-row img { width: 14px; height: 14px; margin: 0; }
+.menu .dex > div { cursor: pointer; transition: transform 0.12s, background 0.12s; }
+.menu .dex > div:hover { background: rgba(255,255,255,0.16); transform: translateY(-2px); }
+
+/* ── ボス専用トップバー ── */
+.boss-bar {
+  position: absolute; left: 50%; top: calc(10px + var(--sat)); transform: translateX(-50%);
+  width: min(56vw, 440px); padding: 7px 12px; border-radius: 14px;
+  background: linear-gradient(180deg, rgba(28, 12, 18, 0.88), rgba(14, 10, 16, 0.92));
+  border: 2px solid rgba(255, 110, 88, 0.78); box-shadow: 0 6px 22px rgba(0, 0, 0, 0.55);
+  display: none; align-items: center; gap: 10px; pointer-events: none; z-index: 12;
+}
+.boss-bar.show { display: flex; }
+.boss-bar.enraged { border-color: #ff3b28; box-shadow: 0 0 22px rgba(255, 59, 40, 0.7); }
+.boss-bar img { width: 46px; height: 46px; border-radius: 10px; background: rgba(0, 0, 0, 0.35); flex: none; }
+.boss-bar .bcol { flex: 1; min-width: 0; }
+.boss-bar .bname { display: flex; align-items: center; justify-content: space-between; font-size: 13px; font-weight: 800; color: #ffe8d8; margin-bottom: 4px; }
+.boss-bar .btag { font-size: 11px; padding: 1px 6px; border-radius: 999px; background: #ff3b28; color: #fff; font-weight: 800; }
+.boss-bar .bhp { height: 11px; border-radius: 6px; background: rgba(255,255,255,0.14); overflow: hidden; margin-bottom: 4px; }
+.boss-bar .bhp i { display: block; height: 100%; background: linear-gradient(90deg, #ff5040, #ff9a38); transition: width 0.12s; }
+.boss-bar .bpoise { height: 5px; border-radius: 4px; background: rgba(255,255,255,0.14); overflow: hidden; }
+.boss-bar .bpoise i { display: block; height: 100%; background: #ffe060; transition: width 0.12s; }
+
+/* ── 天候・昼夜ピル & モンスターライド HUD ── */
+.weather-pill {
+  position: absolute; right: calc(170px + var(--sar)); top: calc(10px + var(--sat));
+  display: flex; align-items: center; gap: 5px; padding: 4px 9px; border-radius: 999px;
+  background: rgba(12, 18, 28, 0.72); border: 1px solid rgba(255,255,255,0.3);
+  font-size: 11px; font-weight: 700; color: #eef6ff; pointer-events: none;
+  text-shadow: 0 1px 2px #000;
+}
+.weather-pill img { width: 20px; height: 20px; display: block; }
+.weather-pill .wboost { color: #ffe478; font-size: 10px; }
+
+.ride-pill {
+  position: absolute; left: calc(12px + var(--sal)); top: calc(114px + var(--sat));
+  max-width: min(46vw, 350px); padding: 5px 10px; border-radius: 10px;
+  background: rgba(14, 34, 52, 0.82); border: 1.5px solid rgba(120, 224, 255, 0.72);
+  font-size: 11px; line-height: 1.35; color: #dff8ff; pointer-events: none;
+  display: none; text-shadow: 0 1px 2px #000;
+}
+.ride-pill.show { display: block; }
+.ride-pill b { color: #8ff0ff; margin-right: 6px; }
+#ui.talking .weather-pill, #ui.talking .ride-pill, #ui.talking .boss-bar { opacity: 0; pointer-events: none; }
+.btn.ride-on { border-color: #70f0ff; box-shadow: 0 0 16px rgba(112, 240, 255, 0.65); }
+
+/* ── 図鑑詳細・クエスト・殿堂入り ── */
+.tab-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #ff5848; margin-left: 4px; vertical-align: super; }
+.dex-detail-head { display: flex; gap: 14px; align-items: center; background: rgba(255,255,255,0.06); border-radius: 14px; padding: 12px; margin: 8px 0; }
+.dex-detail-head > img { width: 96px; height: 96px; border-radius: 14px; background: rgba(0,0,0,0.35); flex: none; }
+.dex-detail-head .dmeta { flex: 1; min-width: 0; font-size: 13px; line-height: 1.55; }
+.dex-detail-head .dmeta b { font-size: 20px; }
+.dex-ride-box { background: rgba(70, 190, 255, 0.14); border: 1px solid rgba(112, 230, 255, 0.45); border-radius: 10px; padding: 7px 10px; margin: 8px 0; font-size: 13px; }
+.stat-list { margin: 8px 0; display: grid; gap: 4px; }
+.stat-row { display: grid; grid-template-columns: 74px 36px 1fr; align-items: center; gap: 8px; font-size: 12px; }
+.stat-row .sbar { height: 9px; border-radius: 5px; background: rgba(255,255,255,0.12); overflow: hidden; }
+.stat-row .sbar i { display: block; height: 100%; border-radius: 5px; }
+.evo-strip { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
+.evo-node { display: flex; align-items: center; gap: 6px; padding: 5px 9px; border-radius: 10px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.2); font-size: 12px; cursor: pointer; }
+.evo-node.cur { border-color: #ffe060; background: rgba(255, 224, 96, 0.16); }
+.evo-node img { width: 32px; height: 32px; border-radius: 6px; }
+.ride-tag { display: inline-block; padding: 1px 6px; border-radius: 999px; font-size: 10px; font-weight: 800; margin-left: 5px; background: rgba(112, 240, 255, 0.22); border: 1px solid rgba(112, 240, 255, 0.6); color: #b8f6ff; }
+.ending-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; margin: 12px 0; }
+.ending-mon { text-align: center; background: rgba(255, 232, 160, 0.1); border: 1px solid rgba(255, 220, 120, 0.4); border-radius: 12px; padding: 8px 4px; font-size: 12px; }
+.ending-mon img { width: 72px; height: 72px; border-radius: 10px; display: block; margin: 0 auto 4px; }
+
 

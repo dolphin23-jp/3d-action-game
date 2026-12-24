@@ -3,6 +3,7 @@
  * カメラ・地形・モンスターの 仮モデル・予兆（地面の 表示）・弾・当たりの 光を 受け持つ。
  */
 import * as THREE from 'three';
+import { SPECIES } from '../sim/defs';
 import type { Actor, SimEvent } from '../sim/state';
 import { TYPE_COLORS, type TypeId } from '../sim/types';
 import type { World } from '../sim/world';
@@ -90,6 +91,8 @@ export class SceneView {
   private focus = new THREE.Vector3();
   private views = new Map<number, ModelView>();
   private trainerView: ModelView;
+  private rideView: ModelView | null = null;
+  private rideSpeciesId = '';
   private peopleViews: ModelView[] = [];
   private zoneGroup = new THREE.Group();
   private balls: THREE.Object3D[] = [];
@@ -102,7 +105,7 @@ export class SceneView {
   private flashes: Flash[] = [];
   private shots: THREE.InstancedMesh;
   private sparks: Spark[] = [];
-  /** 体の 一部から 出る 粒（火の粉・火花・湯気 など） */
+  /** 体の 一部から 出る 粒（火の粉・火花・湯気・天候 など） */
   private particles = new Particles();
   private flame: THREE.Mesh;
   private campfire: THREE.Mesh;
@@ -112,6 +115,10 @@ export class SceneView {
   private time = 0;
   private dragIdle = 9;
   private shake = 0;
+  private baseFov = 55;
+  private fovKick = 0;
+  private weatherAcc = 0;
+  private rideFxAcc = 0;
   private m4 = new THREE.Matrix4();
   private q = new THREE.Quaternion();
   private v = new THREE.Vector3();
@@ -244,10 +251,12 @@ export class SceneView {
     this.terrain?.dispose();
     for (const v of this.views.values()) this.scene.remove(v.group);
     this.views.clear(); this.speciesOf.clear();
+    if (this.rideView) { this.scene.remove(this.rideView.group); this.rideView = null; this.rideSpeciesId = ''; }
     this.flashes.length = 0;
     for (const s of this.sparks) { s.t = s.dur; s.mesh.visible = false; }
     this.particles.clear();
     this.vfx.clear();
+    this.env.setAtmosphere(zone.def.biome, zone.def.weather);
     this.terrain = buildTerrain(zone);
     this.zoneGroup.add(this.terrain.group);
     this.terrain.setGrass(this.autoCut >= 2 ? 0 : this.opts.grass);
@@ -309,7 +318,8 @@ export class SceneView {
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     // 縦長の ときは 左右が せまく なりすぎない ように 広げる
-    this.camera.fov = w / h < 1.2 ? 72 : 55;
+    this.baseFov = w / h < 1.2 ? 72 : 55;
+    this.camera.fov = this.baseFov + this.fovKick;
     this.camera.updateProjectionMatrix();
   }
 
@@ -394,6 +404,11 @@ export class SceneView {
       this.scene.remove(v.group);
       this.views.delete(id);
     }
+    if (this.rideSpeciesId === speciesId && this.rideView) {
+      this.scene.remove(this.rideView.group);
+      this.rideView = null;
+      this.rideSpeciesId = '';
+    }
   }
   private speciesOf = new Map<number, string>();
 
@@ -419,7 +434,10 @@ export class SceneView {
           typeBurst(e.type, e.x, h, e.z, e.crit ? 16 : e.eff > 1 ? 13 : 9, e.eff > 1 ? 1.3 : e.eff < 1 ? 0.7 : 1);
           this.vfx.onHit(e.type, e.x, h, e.z, e.eff, e.crit);
           if (to.side === 0) this.shake = Math.max(this.shake, e.eff > 1 ? 0.28 : 0.14);
-          else if (e.crit || e.eff > 1) this.shake = Math.max(this.shake, e.crit ? 0.22 : 0.12);
+          else if (e.crit || e.eff > 1) {
+            this.shake = Math.max(this.shake, e.crit ? 0.22 : 0.12);
+            this.fovKick = Math.min(this.fovKick, e.crit ? -4.2 : -2.2);
+          }
           break;
         }
         case 'dodge': {
@@ -435,6 +453,31 @@ export class SceneView {
           this.flashes.push({ x: a.x, z: a.z, r: 4.5, color: this.col.set(0xffe060).clone(), t: 0, dur: 0.5 });
           this.vfx.onBreak(a.x, this.zone.heightAt(a.x, a.z), a.z);
           this.shake = Math.max(this.shake, 0.26);
+          this.fovKick = Math.min(this.fovKick, -4.8);
+          break;
+        }
+        case 'enrage': {
+          const a = world.actors[e.id];
+          if (a) {
+            this.flashes.push({ x: a.x, z: a.z, r: 6.5, color: this.col.set(0xff3b28).clone(), t: 0, dur: 0.75 });
+            this.vfx.onEnrage(a.x, this.zone.heightAt(a.x, a.z), a.z);
+            this.shake = Math.max(this.shake, 0.4);
+            this.fovKick = Math.min(this.fovKick, -5.5);
+          }
+          break;
+        }
+        case 'rideJump': {
+          const tr = world.trainer;
+          const by = tr && tr.onWater ? Math.max(this.zone.heightAt(e.x, e.z), this.zone.sea) : this.zone.heightAt(e.x, e.z);
+          this.vfx.onRideJump(e.x, by, e.z, e.kind);
+          break;
+        }
+        case 'rideChange': {
+          const tr = world.trainer;
+          if (tr) {
+            const by = tr.onWater ? Math.max(this.zone.heightAt(tr.x, tr.z), this.zone.sea) : this.zone.heightAt(tr.x, tr.z);
+            this.vfx.onRideMount(tr.x, by + tr.alt, tr.z);
+          }
           break;
         }
         case 'swap': {
@@ -592,8 +635,9 @@ export class SceneView {
       this.blobs.setMatrixAt(blobN++, this.m4.compose(this.v.set(x, y + 0.04, z), this.q, this.s.set(r, 1, r)));
     };
     const cam = this.camera.position;
+    const hideLead = world.mode === 'explore' && !!world.rideSpecies ? world.playerActive() : null;
     for (const a of world.actors) {
-      const shown = a.onField;
+      const shown = a.onField && !(hideLead && a === hideLead && a.species.id === world.rideSpecies);
       const existing = this.views.get(a.id);
       if (!shown) { if (existing) existing.group.visible = false; continue; }
       let x = a.x, z = a.z;
@@ -611,17 +655,65 @@ export class SceneView {
       if (a.state === 'attack' && a.attack) this.telegraph(a);
     }
 
-    // ── 人 ──
+    // ── 人 & ライドモンスター ──
     const tr = world.trainer;
+    const rp = world.rideProfile();
     if (tr) {
       const ti = world.actors.length;
       const px = prev[ti * 2], pz = prev[ti * 2 + 1];
       let x = tr.x, z = tr.z;
       if (Math.abs(px - x) + Math.abs(pz - z) < 3) { x = px + (x - px) * alpha; z = pz + (z - pz) * alpha; }
-      const y = zone.heightAt(x, z);
-      this.trainerView.place(x, y, z, tr.fx, tr.fz, dt);
-      this.trainerView.animateHuman(tr.moving, time, dt);
-      blob(x, y, z, 0.45);
+      const groundY = zone.heightAt(x, z);
+      const baseY = tr.onWater ? Math.max(groundY, zone.sea - 0.04) : groundY;
+      const y = baseY + tr.alt;
+
+      if (world.rideSpecies && rp) {
+        if (this.rideSpeciesId !== world.rideSpecies || !this.rideView) {
+          if (this.rideView) this.scene.remove(this.rideView.group);
+          this.rideView = ModelView.forSpecies(SPECIES[world.rideSpecies]);
+          this.scene.add(this.rideView.group);
+          this.rideSpeciesId = world.rideSpecies;
+        }
+        this.rideView.group.visible = true;
+        this.rideView.place(x, y, z, tr.fx, tr.fz, dt);
+        this.rideView.animateRide(tr.moving, tr.alt, tr.vy, tr.gliding, tr.flying, tr.onWater, tr.bank, time, dt);
+        const airborne = tr.flying || tr.gliding || tr.alt > 0.35;
+        this.trainerView.place(x + tr.fx * rp.seatZ, y + rp.seatY, z + tr.fz * rp.seatZ, tr.fx, tr.fz, dt);
+        this.trainerView.animateHuman(tr.moving, time, dt, { bank: tr.bank, airborne });
+        blob(x, Math.max(groundY, zone.sea), z, Math.max(0.45, (1.15 - Math.min(0.65, tr.alt * 0.04))));
+        // ライド走行・水上・滑空/飛行の 連続パーティクル
+        this.rideFxAcc += dt * (tr.moving > 0.1 || airborne ? 26 : 4);
+        while (this.rideFxAcc >= 1) {
+          this.rideFxAcc -= 1;
+          if (tr.onWater && tr.moving > 0.08) {
+            const side = (Math.random() - 0.5) * 1.1;
+            this.particles.spawn({
+              shape: 0, x: x - tr.fx * 0.6 - tr.fz * side, y: zone.sea + 0.15, z: z - tr.fz * 0.6 + tr.fx * side,
+              vx: -tr.fx * 1.6 + (Math.random() - 0.5) * 1.2, vy: 1.6 + Math.random() * 1.1, vz: -tr.fz * 1.6 + (Math.random() - 0.5) * 1.2,
+              life: 0.45, size: 0.28, r: 0.78, g: 0.95, b: 1, gravity: 7.5, grow: 0.4,
+            });
+          } else if (airborne) {
+            const side = (Math.random() - 0.5) * 1.6;
+            this.particles.spawn({
+              shape: 1, x: x - tr.fx * 0.8 - tr.fz * side, y: y + 0.6 + (Math.random() - 0.5) * 0.4, z: z - tr.fz * 0.8 + tr.fx * side,
+              vx: -tr.fx * 2.2, vy: -0.2, vz: -tr.fz * 2.2,
+              life: 0.5, size: 0.26, r: 0.84, g: 0.96, b: 1, grow: 0.3,
+            });
+          } else if (tr.moving > 0.25) {
+            const snow = zone.def.biome === 'snow';
+            this.particles.spawn({
+              shape: 2, x: x - tr.fx * 0.5 + (Math.random() - 0.5) * 0.5, y: groundY + 0.18, z: z - tr.fz * 0.5 + (Math.random() - 0.5) * 0.5,
+              vx: -tr.fx * 1.2 + (Math.random() - 0.5) * 0.7, vy: 0.6 + Math.random() * 0.5, vz: -tr.fz * 1.2 + (Math.random() - 0.5) * 0.7,
+              life: 0.42, size: 0.42, r: snow ? 0.92 : 0.86, g: snow ? 0.96 : 0.8, b: snow ? 1 : 0.68, grow: 1.9,
+            });
+          }
+        }
+      } else {
+        if (this.rideView) this.rideView.group.visible = false;
+        this.trainerView.place(x, y, z, tr.fx, tr.fz, dt);
+        this.trainerView.animateHuman(tr.moving, time, dt);
+        blob(x, groundY, z, 0.45);
+      }
     }
     zone.people.forEach((p, i) => {
       const v = this.peopleViews[i];
@@ -729,16 +821,18 @@ export class SceneView {
     this.dragIdle += dt;
     const act = world.playerActive();
     const battle = world.mode === 'battle' && act && act.onField;
-    let fx: number, fz: number, wantDist: number;
+    let fx: number, fz: number, wantDist: number, wantY = 0;
     if (battle) {
       const v = this.views.get(act.id);
       fx = v ? v.group.position.x : act.x; fz = v ? v.group.position.z : act.z;
+      wantY = zone.heightAt(fx, fz);
       wantDist = 9.5;
       if (tg && tg.onField) {
         // 相手との まんなかへ 少し 寄せる
         const dx = tg.x - fx, dz = tg.z - fz, d = Math.hypot(dx, dz);
         const k = Math.min(0.32, 4 / Math.max(d, 0.01));
         fx += dx * k; fz += dz * k;
+        wantY = zone.heightAt(fx, fz);
         wantDist = Math.min(19, 8.5 + d * 0.45 + (tg.boss ? 3.5 : 0));
         if (this.opts.camAssist && this.dragIdle > 1.2 && d > 1.5) {
           // 相手が 画面の 前に 来る ように、ゆっくり 回す
@@ -751,11 +845,13 @@ export class SceneView {
       }
     } else if (tr) {
       fx = this.trainerView.group.position.x; fz = this.trainerView.group.position.z;
-      wantDist = 7.5;
-    } else { fx = 0; fz = 0; wantDist = 14; }
+      const baseY = tr.onWater ? Math.max(zone.heightAt(fx, fz), zone.sea) : zone.heightAt(fx, fz);
+      wantY = baseY + tr.alt + (rp ? rp.seatY * 0.45 : 0);
+      wantDist = rp ? (tr.flying || tr.gliding ? 11.4 + Math.min(3.5, tr.alt * 0.2) : tr.onWater ? 9.5 : 8.8) : 7.5;
+    } else { fx = 0; fz = 0; wantY = 0; wantDist = 14; }
     const k = Math.min(1, dt * 9);
     this.focus.x += (fx - this.focus.x) * k; this.focus.z += (fz - this.focus.z) * k;
-    this.focus.y += (zone.heightAt(this.focus.x, this.focus.z) - this.focus.y) * Math.min(1, dt * 6);
+    this.focus.y += (wantY - this.focus.y) * Math.min(1, dt * 6);
     this.dist += (wantDist - this.dist) * Math.min(1, dt * 3);
     const cp = Math.cos(this.pitch), sp = Math.sin(this.pitch);
     let cx = this.focus.x - Math.sin(this.yaw) * cp * this.dist, cz = this.focus.z - Math.cos(this.yaw) * cp * this.dist;
@@ -765,9 +861,19 @@ export class SceneView {
       this.shake = Math.max(0, this.shake - dt * 1.2);
       cx += Math.sin(time * 71) * this.shake * 0.5; cy += Math.sin(time * 93) * this.shake * 0.5; cz += Math.cos(time * 83) * this.shake * 0.5;
     }
+    if (Math.abs(this.fovKick) > 0.05) {
+      this.fovKick += (0 - this.fovKick) * Math.min(1, dt * 9);
+      this.camera.fov = this.baseFov + this.fovKick;
+      this.camera.updateProjectionMatrix();
+    } else if (this.fovKick !== 0) {
+      this.fovKick = 0;
+      this.camera.fov = this.baseFov;
+      this.camera.updateProjectionMatrix();
+    }
     cam.set(cx, cy, cz);
     this.camera.lookAt(this.focus.x, this.focus.y + 1.3, this.focus.z);
 
+    this.emitWeather(dt, this.focus);
     this.env.update(dt, this.focus.x, this.focus.y, this.focus.z, zone.def.kind === 'town' ? 200 : 250);
     const pusher = battle ? act : tr;
     this.terrain?.update(this.focus.x, this.focus.z, time, this.env, pusher ? pusher.x : -999, pusher ? pusher.z : -999);
@@ -775,6 +881,58 @@ export class SceneView {
     this.particles.update(dt, time, this.renderer.domElement.height, this.camera.fov);
     this.vfx.update(dt, this.camera);
     this.renderer.render(this.scene, this.camera);
+  }
+
+  /** バイオーム・天候の 環境パーティクル（雪・火の粉・砂嵐・桜＆星風・雨） */
+  private emitWeather(dt: number, center: THREE.Vector3): void {
+    const b = this.zone.def.biome;
+    const w = this.zone.def.weather;
+    const rate = w === 'snow' || b === 'snow' ? 24
+      : b === 'volcano' ? 16
+      : w === 'sandstorm' ? 18
+      : w === 'wind' || b === 'sanctum' ? 14
+      : w === 'rain' ? 32 : 0;
+    if (rate <= 0) return;
+    this.weatherAcc += dt * rate;
+    const spread = 24;
+    while (this.weatherAcc >= 1) {
+      this.weatherAcc -= 1;
+      const x = center.x + (Math.random() - 0.5) * spread * 2;
+      const z = center.z + (Math.random() - 0.5) * spread * 2;
+      if (w === 'snow' || b === 'snow') {
+        this.particles.spawn({
+          shape: 0, x, y: center.y + 8 + Math.random() * 8, z,
+          vx: -1.1 + Math.random() * 0.6, vy: -2.2 - Math.random() * 1.1, vz: 0.4,
+          life: 4.5, size: 0.24 + Math.random() * 0.14, r: 0.92, g: 0.96, b: 1, sway: 0.9,
+        });
+      } else if (b === 'volcano') {
+        this.particles.spawn({
+          shape: 0, x, y: center.y + Math.random() * 2.5, z,
+          vx: (Math.random() - 0.5) * 1.2, vy: 1.4 + Math.random() * 1.4, vz: (Math.random() - 0.5) * 1.2,
+          life: 3.2, size: 0.2 + Math.random() * 0.14, r: 1, g: 0.48, b: 0.14, sway: 0.7,
+        });
+      } else if (w === 'sandstorm') {
+        this.particles.spawn({
+          shape: 2, x: x - 10, y: center.y + 1 + Math.random() * 6, z,
+          vx: 6.5 + Math.random() * 2.5, vy: -0.25, vz: 1.8,
+          life: 2.2, size: 0.75 + Math.random() * 0.5, r: 0.92, g: 0.8, b: 0.54, grow: 1.3,
+        });
+      } else if (w === 'wind' || b === 'sanctum') {
+        const star = Math.random() < 0.35;
+        this.particles.spawn({
+          shape: star ? 1 : 3, x, y: center.y + 4 + Math.random() * 9, z,
+          vx: 1.4 + Math.random() * 0.9, vy: star ? 0.3 : -1.1, vz: 0.6,
+          life: 4.2, size: star ? 0.28 : 0.24, r: star ? 0.82 : 1, g: star ? 0.9 : 0.78, b: star ? 1 : 0.9,
+          spin: star ? 1.5 : 3.6, sway: 1.1,
+        });
+      } else if (w === 'rain') {
+        this.particles.spawn({
+          shape: 0, x, y: center.y + 12 + Math.random() * 6, z,
+          vx: -0.6, vy: -14, vz: 0.2,
+          life: 1.2, size: 0.14, r: 0.72, g: 0.88, b: 1,
+        });
+      }
+    }
   }
   private white = new THREE.Color(0xffffff);
 

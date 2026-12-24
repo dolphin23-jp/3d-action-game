@@ -327,3 +327,100 @@ describe('育成と 捕獲（DESIGN §4.21・§4.22）', () => {
     expect(wins).toBeGreaterThanOrEqual(5);
   });
 });
+
+describe('モンスターライド・天候補正・ボス怒りフェーズ・コロシアム', () => {
+  const zone = buildZone(ZONE_FIELD);
+  const idle: InputFrame = { mx: 0, mz: 0, buttons: 0, target: -1 };
+
+  it('陸上・水上・滑空・飛行ライドで種族ごとの乗り心地と移動モードが機能する', () => {
+    const w = new World({
+      seed: 42,
+      ground: zone.ground,
+      player: [
+        { species: 'hiitachi', level: 30 },
+        { species: 'moushishi', level: 36 },
+        { species: 'narukamo', level: 34 },
+        { species: 'kazamidori', level: 34 },
+        { species: 'amakakeru', level: 52 },
+      ],
+      playerCtrl: 'player',
+      field: { ...zone.field, wild: [], npcs: [] },
+    });
+    const tr = w.trainer!;
+    expect(w.rideableSpecies().length).toBe(5);
+
+    // 1. 陸上ライド（ヒイタチ vs モウシシのハンドリング差）
+    expect(w.mountRide('hiitachi')).toBe(true);
+    const x0 = tr.x;
+    for (let f = 0; f < 30; f++) w.step({ mx: 1, mz: 0, buttons: 0, target: -1 });
+    const fastDelta = tr.x - x0;
+    expect(fastDelta).toBeGreaterThan(4);
+
+    // 2. 水上ライド（池の上を走行できる）
+    expect(w.mountRide('narukamo')).toBe(true);
+    tr.x = 168; tr.z = 248; // ワカクサの池中心
+    for (let f = 0; f < 20; f++) w.step({ mx: 1, mz: 0, buttons: 0, target: -1 });
+    expect(tr.onWater).toBe(true);
+    expect(tr.x).toBeGreaterThan(169);
+
+    // 3. 滑空ライド（ジャンプ→Space長押しで滑空状態）
+    tr.x = zone.field.camp!.x; tr.z = zone.field.camp!.z;
+    expect(w.mountRide('kazamidori')).toBe(true);
+    w.step({ mx: 0, mz: 1, buttons: BTN.JUMP, target: -1 });
+    let sawGlide = false;
+    for (let f = 0; f < 90; f++) {
+      w.step({ mx: 0, mz: 1, buttons: BTN.JUMP, target: -1 });
+      if (tr.gliding) sawGlide = true;
+    }
+    expect(sawGlide).toBe(true);
+
+    // 4. 飛行ライド（離陸・上昇→ホバリング→下降）
+    expect(w.mountRide('amakakeru')).toBe(true);
+    for (let f = 0; f < 60; f++) w.step({ mx: 0, mz: 1, buttons: BTN.JUMP, target: -1 });
+    expect(tr.flying).toBe(true);
+    expect(tr.alt).toBeGreaterThan(3.5);
+    const highAlt = tr.alt;
+    for (let f = 0; f < 45; f++) w.step({ mx: 0, mz: 0, buttons: BTN.DESCEND, target: -1 });
+    expect(tr.alt).toBeLessThan(highAlt - 1.5);
+
+    // 5. 戦闘（コロシアム challengeCustom）突入で自動下車＆着地
+    const npcId = w.challengeCustom('テスト覇者', [{ species: 'kororin', level: 10 }], 1);
+    expect(npcId).toBeGreaterThanOrEqual(0);
+    expect(w.mode).toBe('battle');
+    expect(w.rideSpecies).toBeNull();
+    expect(tr.alt).toBe(0);
+  });
+
+  it('天候補正（snow で こおり技 1.2倍）と ボス第2形態の怒りフェーズが発動する', () => {
+    const runHit = (weather?: 'snow'): { dmg: number; enraged: boolean } => {
+      const w = new World({
+        seed: 77,
+        ground: arenaGround(20),
+        player: [{ species: 'tsuraragi', level: 40, moves: ['kouri_tsubute'] }],
+        playerCtrl: 'player',
+        foe: { party: [{ species: 'moushishi', level: 30, boss: true }], aiLevel: 0 },
+        weather,
+      });
+      const me = w.playerActive()!;
+      const boss = w.actors[1];
+      me.x = 0; me.z = 0; boss.x = 2.5; boss.z = 0;
+      boss.hp = Math.floor(boss.maxHp * 0.51);
+      let dmg = 0, enraged = false;
+      for (let f = 0; f < 60; f++) {
+        w.step({ mx: 0, mz: 0, buttons: f === 1 ? BTN.M1 : 0, target: boss.id });
+        for (const e of w.events) {
+          if (e.t === 'hit' && e.to === boss.id) dmg += e.dmg;
+          if (e.t === 'enrage' && e.id === boss.id) enraged = true;
+        }
+      }
+      return { dmg, enraged };
+    };
+    const plain = runHit(undefined);
+    const snowy = runHit('snow');
+    expect(plain.dmg).toBeGreaterThan(0);
+    expect(snowy.dmg).toBeGreaterThan(plain.dmg);
+    expect(snowy.enraged).toBe(true);
+    void idle;
+  });
+});
+

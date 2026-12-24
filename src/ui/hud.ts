@@ -17,6 +17,16 @@ export const iconUrl = (id: string): string => `${BASE}textures/ui/${id}.png`;
 
 const STATUS_NAME = { brn: 'やけど', psn: 'どく', par: 'まひ' } as const;
 const BOOST_NAME = { atk: 'こうげき', def: 'ぼうぎょ', spa: 'とくこう', spd: 'とくぼう', spe: 'すばやさ' } as const;
+const WEATHER_INFO: Record<string, { name: string; boost: string; icon: string }> = {
+  sunny: { name: 'はれ', boost: 'ほのお↑', icon: 'weather_sunny' },
+  rain: { name: 'あめ', boost: 'みず↑', icon: 'weather_rain' },
+  snow: { name: 'ゆき', boost: 'こおり↑', icon: 'weather_snow' },
+  sandstorm: { name: 'すなあらし', boost: 'いわ・じめん↑', icon: 'weather_sandstorm' },
+  wind: { name: 'そよかぜ', boost: '竜・飛・妖↑', icon: 'weather_wind' },
+  fog: { name: 'きり', boost: '霊・悪↑', icon: 'weather_fog' },
+};
+const RIDE_KIND_LABEL = { land: '陸', water: '水', glide: '滑空', fly: '飛行' } as const;
+const RIDE_KIND_ICON = { land: 'tool_ride', water: 'tool_surf', glide: 'tool_glide', fly: 'tool_glide' } as const;
 
 function el(cls: string, parent: HTMLElement, html = ''): HTMLDivElement {
   const d = document.createElement('div');
@@ -56,6 +66,10 @@ export class Hud {
   onMenuButton: () => void = () => {};
   /** ミニマップが 押された（ワールドマップを 開く） */
   onMapButton: () => void = () => {};
+  /** ライド騎乗／下車ボタンが 押された */
+  onRideButton: () => void = () => {};
+  /** ライド切替ボタンが 押された */
+  onRideCycleButton: () => void = () => {};
 
   private root: HTMLElement;
   private atk!: Btn;
@@ -65,6 +79,9 @@ export class Hud {
   private stance!: Btn;
   private ball!: Btn;
   private lock!: Btn;
+  private rideBtn!: Btn;
+  private rideCycleBtn!: Btn;
+  private descBtn!: Btn;
   private menuBtn!: Btn;
   private all: Btn[] = [];
   private me: HTMLDivElement;
@@ -78,6 +95,16 @@ export class Hud {
   private meTags: HTMLDivElement;
   private objBar: HTMLDivElement;
   private objLast = '';
+  private weatherPill: HTMLDivElement;
+  private weatherLast = '';
+  private ridePill: HTMLDivElement;
+  private rideLast = '';
+  private bossBar: HTMLDivElement;
+  private bossPic: HTMLImageElement;
+  private bossId = '';
+  private bossName: HTMLDivElement;
+  private bossHp: HTMLElement;
+  private bossPoise: HTMLElement;
   private mmBox: HTMLDivElement;
   private mmCanvas: HTMLCanvasElement;
   private mmCtx: CanvasRenderingContext2D;
@@ -110,7 +137,7 @@ export class Hud {
     };
     // 位置は 右下からの 距離（高さ 400px を 1 と した 単位）
     this.atk = mk(70, 70, 44, BTN.ATTACK, 'こうげき');
-    this.dodge = mk(168, 48, 32, BTN.DODGE, 'かいひ');
+    this.dodge = mk(168, 48, 32, BTN.DODGE | BTN.JUMP, 'かいひ');
     this.moves = [
       mk(176, 122, 31, BTN.M1, ''), mk(128, 178, 31, BTN.M2, ''), mk(60, 182, 31, BTN.M3, ''), mk(238, 70, 31, BTN.M4, ''),
     ];
@@ -119,11 +146,15 @@ export class Hud {
     this.stance = mk(246, 152, 28, BTN.STANCE, 'いけ！');
     this.ball = mk(308, 92, 27, BTN.BALL, '', 'ball');
     this.lock = mk(236, 236, 22, 0, '', '', undefined, undefined, () => { input.lockPressed = true; });
+    this.rideBtn = mk(314, 166, 28, 0, 'ライド', '', undefined, undefined, () => this.onRideButton());
+    this.rideCycleBtn = mk(314, 230, 22, 0, '切替', '', undefined, undefined, () => this.onRideCycleButton());
+    this.descBtn = mk(244, 48, 26, BTN.DESCEND, '下降');
     this.menuBtn = mk(28, 0, 20, 0, '≡', '', undefined, undefined, () => this.onMenuButton());
     this.setIcon(this.atk, iconUrl('icon_attack'));
     this.setIcon(this.dodge, iconUrl('icon_dodge'));
     this.setIcon(this.ball, iconUrl('icon_ball'));
     this.setIcon(this.lock, iconUrl('icon_lock'));
+    this.setIcon(this.rideBtn, iconUrl('tool_ride'));
 
     this.me = el('me', root);
     this.mePic = document.createElement('img');
@@ -137,6 +168,18 @@ export class Hud {
     this.meTags = el('tags', col);
 
     this.objBar = el('obj-bar', root);
+    this.weatherPill = el('weather-pill', root);
+    this.ridePill = el('ride-pill', root);
+
+    this.bossBar = el('boss-bar', root);
+    this.bossPic = document.createElement('img');
+    this.bossPic.alt = '';
+    this.bossBar.appendChild(this.bossPic);
+    const bcol = el('bcol', this.bossBar);
+    this.bossName = el('bname', bcol);
+    this.bossHp = el('bhp', bcol, '<i></i>').firstElementChild as HTMLElement;
+    this.bossPoise = el('bpoise', bcol, '<i></i>').firstElementChild as HTMLElement;
+
     this.mmBox = el('minimap', root);
     this.mmCanvas = document.createElement('canvas');
     this.mmCanvas.width = 104; this.mmCanvas.height = 104;
@@ -280,6 +323,11 @@ export class Hud {
           this.say(e.reason === 'trainer' ? '人の モンスターには 投げられない' : e.reason === 'boss' ? 'ヌシは、体勢を くずさないと 入らない' : e.reason === 'far' ? '遠すぎる（もっと 近くで）' : 'カプセルを 投げる 相手が いない', 1.4, true);
           break;
         case 'caught': this.say(`${SPECIES[e.species].name}を 捕まえた！${e.boxed ? '（預かり所へ 送った）' : ''}`, 2.6, true); break;
+        case 'enrage': {
+          const a = world.actors[e.id];
+          if (a) this.say(`${a.species.name}は 怒りで 力を 解放した！`, 2.4, true);
+          break;
+        }
         default: break;
       }
     }
@@ -289,6 +337,9 @@ export class Hud {
     const side = world.playerSide();
     const act = world.playerActive();
     const battle = world.mode === 'battle';
+    const tr = world.trainer;
+    const rp = world.rideProfile();
+    const rideables = world.rideableSpecies();
 
     // ── 自分 ──
     if (act) {
@@ -314,8 +365,14 @@ export class Hud {
       this.setLabel(this.atk, talk ? (ctx.talkAction ?? 'はなす') : 'こうげき');
       this.setLabel(this.ball, `<span class="sub cnt">×${ctx.balls}</span>`);
       this.ball.el.classList.toggle('off', ctx.balls <= 0 || world.balls.length > 0);
-      this.cool(this.dodge, act.dodges > 0 ? 0 : act.dodgeRegen > 0 ? 1 - act.dodgeRegen / 150 : 0, dim || act.dodges <= 0, false);
-      this.setLabel(this.dodge, `かいひ<span class="sub">${'●'.repeat(act.dodges)}${'○'.repeat(Math.max(0, 2 - act.dodges))}</span>`);
+      if (battle) {
+        this.cool(this.dodge, act.dodges > 0 ? 0 : act.dodgeRegen > 0 ? 1 - act.dodgeRegen / 150 : 0, act.dodges <= 0, false);
+        this.setLabel(this.dodge, `かいひ<span class="sub">${'●'.repeat(act.dodges)}${'○'.repeat(Math.max(0, 2 - act.dodges))}</span>`);
+      } else {
+        this.cool(this.dodge, 0, false, false);
+        const jLbl = rp?.kind === 'fly' ? (tr?.flying ? '上昇' : '離陸') : rp?.kind === 'glide' && tr && tr.alt > 0.2 ? '滑空' : 'ジャンプ';
+        this.setLabel(this.dodge, `${jLbl}<span class="sub">Space</span>`);
+      }
       for (let i = 0; i < 4; i++) {
         const b = this.moves[i], mv = act.moves[i];
         if (!mv) { b.el.style.display = 'none'; continue; }
@@ -349,12 +406,65 @@ export class Hud {
       this.setLabel(this.stance, battle ? (world.manual && world.engagedCount() === 0 && world.npcBattle < 0 ? 'もどれ' : '戦闘中') : 'いけ！');
       this.stance.el.classList.toggle('off', battle && !(world.manual && world.engagedCount() === 0 && world.npcBattle < 0));
       this.lock.el.classList.toggle('off', !battle);
+
+      // ── モンスターライドボタン（探索時） ──
+      const showRide = !battle;
+      this.rideBtn.el.style.display = showRide ? 'flex' : 'none';
+      this.rideCycleBtn.el.style.display = showRide && rideables.length >= 2 ? 'flex' : 'none';
+      this.descBtn.el.style.display = showRide && !!tr?.flying ? 'flex' : 'none';
+      if (showRide) {
+        const activeRideSp = world.rideSpecies ? SPECIES[world.rideSpecies] : rideables[0];
+        if (activeRideSp?.ride) {
+          this.setIcon(this.rideBtn, world.rideSpecies ? portraitUrl(activeRideSp.id) : iconUrl(RIDE_KIND_ICON[activeRideSp.ride.kind]));
+          const tag = RIDE_KIND_LABEL[activeRideSp.ride.kind];
+          this.setLabel(this.rideBtn, `${world.rideSpecies ? '降りる' : '乗る'}<span class="sub">${tag}</span>`);
+          this.rideBtn.el.classList.toggle('ride-on', !!world.rideSpecies);
+          this.rideBtn.el.classList.toggle('off', false);
+        } else {
+          this.setIcon(this.rideBtn, iconUrl('tool_ride'));
+          this.setLabel(this.rideBtn, 'ライド<span class="sub">なし</span>');
+          this.rideBtn.el.classList.remove('ride-on');
+          this.rideBtn.el.classList.add('off');
+        }
+        this.setLabel(this.rideCycleBtn, '切替<span class="sub">V</span>');
+        this.setLabel(this.descBtn, '下降<span class="sub">C</span>');
+      }
+      if (!battle && world.rideSpecies && rp) {
+        const sp = SPECIES[world.rideSpecies];
+        const status = tr?.flying ? `飛行中 高度 ${tr.alt.toFixed(1)}m` : tr?.gliding ? '滑空中' : tr?.onWater ? '水上滑走中' : '騎乗中';
+        const rHtml = `<b>${sp.name}【${RIDE_KIND_LABEL[rp.kind]}】</b>${status}<br>${rp.feel}`;
+        if (this.rideLast !== rHtml) { this.rideLast = rHtml; this.ridePill.innerHTML = rHtml; }
+        this.ridePill.classList.add('show');
+      } else {
+        this.ridePill.classList.remove('show');
+      }
     }
 
-    // ── 目標ガイド & ミニマップ ──
+    // ── ボス専用トップバー ──
+    const boss = battle ? world.actors.find((a) => a.side !== 0 && a.boss && a.onField && a.state !== 'faint' && world.isEngaged(a)) : null;
+    if (boss) {
+      if (this.bossId !== boss.species.id) { this.bossId = boss.species.id; this.bossPic.src = portraitUrl(boss.species.id); }
+      const tag = boss.enraged ? '<span class="btag">怒り</span>' : boss.state === 'break' ? '<span class="btag" style="background:#d4a020;color:#111">ブレイク</span>' : '';
+      const bHtml = `<span>ヌシ ${boss.species.name} Lv${boss.level}</span>${tag}`;
+      if (this.bossName.innerHTML !== bHtml) this.bossName.innerHTML = bHtml;
+      this.bossHp.style.width = `${Math.max(0, boss.hp / boss.maxHp) * 100}%`;
+      this.bossPoise.style.width = `${Math.max(0, boss.poise / boss.maxPoise) * 100}%`;
+      this.bossBar.classList.add('show');
+      this.bossBar.classList.toggle('enraged', !!boss.enraged);
+    } else {
+      this.bossBar.classList.remove('show', 'enraged');
+    }
+
+    // ── 目標ガイド & 天候ピル & ミニマップ ──
     if (ctx.zone) {
       const objHtml = `<b>${ctx.zone.def.name}</b>${ctx.objective ?? ''}`;
       if (this.objLast !== objHtml) { this.objLast = objHtml; this.objBar.innerHTML = objHtml; }
+      const wi = WEATHER_INFO[ctx.zone.def.weather ?? 'sunny'] ?? WEATHER_INFO.sunny;
+      const isNight = scene.env.night > 0.45;
+      const tIcon = isNight ? 'time_night' : 'time_day';
+      const todLbl = scene.env.tod < 0.12 ? '朝' : scene.env.tod < 0.56 ? '昼' : scene.env.tod < 0.72 ? '夕' : '夜';
+      const wHtml = `<img src="${iconUrl(tIcon)}" alt=""><span>${todLbl}</span><img src="${iconUrl(wi.icon)}" alt=""><span class="wboost">${wi.boost}</span>`;
+      if (this.weatherLast !== wHtml) { this.weatherLast = wHtml; this.weatherPill.innerHTML = wHtml; }
       this.drawMinimap(ctx.zone, world, ctx.flags ?? {}, dt);
     }
 
@@ -380,7 +490,7 @@ export class Hud {
       t.poise.style.width = `${Math.max(0, a.poise / a.maxPoise) * 100}%`;
       t.el.classList.toggle('target', a.id === targetId);
       t.el.classList.toggle('broken', a.state === 'break');
-      const st = a.state === 'break' ? 'ブレイク' : a.status ? STATUS_NAME[a.status] : world.isEngaged(a) ? '' : a.behavior === 'docile' ? '（おとなしい）' : '';
+      const st = a.state === 'break' ? 'ブレイク' : a.enraged ? '怒り' : a.status ? STATUS_NAME[a.status] : world.isEngaged(a) ? '' : a.behavior === 'docile' ? '（おとなしい）' : '';
       if (t.st.textContent !== st) t.st.textContent = st;
     }
 
@@ -404,7 +514,10 @@ export class Hud {
 
     const hint = battle
       ? (world.manual && world.engagedCount() === 0 && world.npcBattle < 0 ? 'モンスターを 操作中 ／ 「もどれ」で 主人公に もどる' : '相手の 攻撃の 直前に、受けられる 仲間へ 交代すると「ジャスト交代」')
-      : ctx.talk ? `${ctx.talk}：「${ctx.talkAction ?? 'はなす'}」` : world.field?.camp ? '「いけ！」で モンスターを 動かす ／ 右上マップで ワープ ／ たき火で 回復' : 'スティックで 歩く ／ 右上マップで ワープ ／ 人の 近くで「はなす」';
+      : ctx.talk ? `${ctx.talk}：「${ctx.talkAction ?? 'はなす'}」`
+      : world.rideSpecies && rp ? (rp.kind === 'fly' ? '飛行ライド：Space 上昇 ／ C 下降 ／ V 乗り換え ／ Shift 下車' : rp.kind === 'glide' ? '滑空ライド：Space ジャンプ＆長押し滑空 ／ V 乗り換え ／ Shift 下車' : 'ライド中：Space ジャンプ ／ V 乗り換え ／ Shift 下車')
+      : rideables.length > 0 ? 'Shift（ライドボタン）で モンスターに 乗れる ／ Space ジャンプ ／ 右上マップで ワープ'
+      : 'スティックで 歩く ／ 乗れるモンスターを 仲間にすると ライド解放 ／ 右上マップで ワープ';
     if (this.hint.textContent !== hint) this.hint.textContent = hint;
 
     this.perf.style.display = this.opts.perf ? 'block' : 'none';
@@ -447,6 +560,12 @@ export class Hud {
     // 出入口（水色）
     ctx.fillStyle = '#6cf0ff';
     for (const e of zone.exits) ctx.fillRect(e.x * inv - 2.5, e.z * inv - 2.5, 5, 5);
+    // ジャンプ台（明るいシアン）
+    ctx.fillStyle = '#50ffe8';
+    for (const jp of zone.jumpPads) { ctx.beginPath(); ctx.arc(jp.x * inv, jp.z * inv, 2.2, 0, Math.PI * 2); ctx.fill(); }
+    // 未解除クリスタルスイッチ（紫）
+    ctx.fillStyle = '#d480ff';
+    for (const sw of zone.switches) if (!flags[`sw_${sw.key}`]) ctx.fillRect(sw.x * inv - 2.5, sw.z * inv - 2.5, 5, 5);
     // たき火・いやしの泉（緑）
     ctx.fillStyle = '#58ff9a';
     if (zone.field.camp) { ctx.beginPath(); ctx.arc(zone.field.camp.x * inv, zone.field.camp.z * inv, 3, 0, Math.PI * 2); ctx.fill(); }

@@ -10,8 +10,9 @@ import { iconUrl, portraitUrl } from '../ui/hud';
 import { STARTERS, ZONE_ORDER, ZONES } from '../world/zones';
 import type { Game } from './game';
 import { BALLS, ITEMS, SHOP } from './items';
+import { QUESTS, claimQuest, claimableCount, isClaimed } from './quests';
 
-export type Tab = 'party' | 'bag' | 'map' | 'dex' | 'opts';
+export type Tab = 'party' | 'bag' | 'map' | 'quests' | 'dex' | 'opts';
 
 const BIOME_BADGE: Record<string, string> = {
   meadow: 'badge_meadow',
@@ -20,6 +21,11 @@ const BIOME_BADGE: Record<string, string> = {
   volcano: 'badge_volcano',
   sanctum: 'badge_sky',
 };
+const RIDE_BADGE = { land: '陸ライド', water: '水ライド', glide: '滑空ライド', fly: '飛行ライド' } as const;
+const STAT_META: [string, string][] = [
+  ['HP', '#5cd66c'], ['こうげき', '#f07848'], ['ぼうぎょ', '#f0c048'],
+  ['とくこう', '#58b4f8'], ['とくぼう', '#94d868'], ['すばやさ', '#e878b8'],
+];
 
 function h<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, parent: HTMLElement, text = ''): HTMLElementTagNameMap[K] {
   const d = document.createElement(tag);
@@ -55,7 +61,8 @@ function memberCard(parent: HTMLElement, species: string, level: number, hpFrac:
   const card = h('div', `card${hpFrac <= 0 ? ' down' : ''}`, parent);
   const img = h('img', '', card); img.src = portraitUrl(species); img.alt = '';
   const info = h('div', 'info', card);
-  info.innerHTML = `<b>${sp.name}</b> Lv${level}　${typesOf(species)}${extra ? `<br>${extra}` : ''}`;
+  const rTag = sp.ride ? `<span class="ride-tag">${RIDE_BADGE[sp.ride.kind]}</span>` : '';
+  info.innerHTML = `<b>${sp.name}</b> Lv${level}　${typesOf(species)}${rTag}${extra ? `<br>${extra}` : ''}`;
   const bar = h('div', 'bar', info); const fill = h('i', '', bar);
   fill.style.width = `${Math.max(0, hpFrac) * 100}%`;
   fill.style.background = hpFrac > 0.5 ? '#58d868' : hpFrac > 0.2 ? '#f0c838' : '#f05848';
@@ -74,17 +81,25 @@ function moveText(id: string): string {
 
 // ── メイン メニュー ──
 
-export function openMainMenu(g: Game, tab: Tab = 'party', sub = -1): void {
+export function openMainMenu(g: Game, tab: Tab = 'party', sub = -1, dexId?: string): void {
   g.hud.setMenu((p) => {
     head(g, p, 'メニュー');
     const tabs = h('div', 'tabs', p);
-    const names: [Tab, string][] = [['party', 'てもち'], ['bag', 'バッグ'], ['map', 'ちず'], ['dex', 'ずかん'], ['opts', 'せってい']];
-    for (const [t, n] of names) button(tabs, n, () => { g.sfx.select(); openMainMenu(g, t); }, t === tab);
+    const claimable = claimableCount(g.save);
+    const names: [Tab, string][] = [['party', 'てもち'], ['bag', 'バッグ'], ['map', 'ちず'], ['quests', 'クエスト'], ['dex', 'ずかん'], ['opts', 'せってい']];
+    for (const [t, n] of names) {
+      const b = button(tabs, n, () => { g.sfx.select(); openMainMenu(g, t); }, t === tab);
+      if (t === 'quests' && claimable > 0) h('span', 'tab-dot', b);
+    }
     button(tabs, 'とじる', () => g.hud.toggleMenu(false));
     if (tab === 'party') partyTab(g, p, sub);
     else if (tab === 'bag') bagTab(g, p, sub);
     else if (tab === 'map') mapTab(g, p);
-    else if (tab === 'dex') dexTab(g, p);
+    else if (tab === 'quests') questsTab(g, p);
+    else if (tab === 'dex') {
+      if (dexId && SPECIES[dexId]) dexDetail(g, p, dexId);
+      else dexTab(g, p);
+    }
     else optsTab(g, p);
   });
 }
@@ -95,7 +110,22 @@ function partyTab(g: Game, p: HTMLElement, editing: number): void {
   party.forEach((a, i) => {
     const e0 = expForLevel(a.species.growth, a.level), e1 = expForLevel(a.species.growth, a.level + 1);
     const evo = a.species.evo ? `／ Lv${a.species.evo.level}で 進化` : '';
-    const { acts } = actorCard(p, a, `HP ${Math.max(0, Math.ceil(a.hp))}/${a.maxHp}　つぎの レベルまで ${Math.max(0, e1 - a.exp)}（${Math.round(((a.exp - e0) / Math.max(1, e1 - e0)) * 100)}%）${evo}<br>${a.moves.map((m) => m.name).join('・')}`);
+    const rideFeel = a.species.ride ? `<br>ライド：${a.species.ride.feel}` : '';
+    const { acts } = actorCard(p, a, `HP ${Math.max(0, Math.ceil(a.hp))}/${a.maxHp}　つぎの レベルまで ${Math.max(0, e1 - a.exp)}（${Math.round(((a.exp - e0) / Math.max(1, e1 - e0)) * 100)}%）${evo}<br>${a.moves.map((m) => m.name).join('・')}${rideFeel}`);
+    if (a.species.ride) {
+      const ridingThis = w.rideSpecies === a.species.id;
+      button(acts, ridingThis ? '降りる' : '乗る', () => {
+        if (ridingThis) {
+          if (!w.dismountRide(false)) { g.sfx.deny(); return; }
+          g.sfx.rideMount(false);
+        } else {
+          if (!w.mountRide(a.species.id)) { g.sfx.deny(); return; }
+          g.sfx.rideMount(true);
+          void g.ensureSpecies(a.species.id);
+        }
+        g.hud.toggleMenu(false);
+      }, ridingThis, !explore || a.fainted);
+    }
     button(acts, 'わざ', () => { g.sfx.select(); openMainMenu(g, 'party', editing === i ? -1 : i); }, editing === i);
     button(acts, '先頭へ', () => {
       const order = [i, ...party.map((_, k) => k).filter((k) => k !== i)];
@@ -195,10 +225,70 @@ function mapTab(g: Game, p: HTMLElement): void {
   if (!explore) h('div', 'note', p, '戦いの あいだは ワープ できません。');
 }
 
+function questsTab(g: Game, p: HTMLElement): void {
+  const s = g.save;
+  const doneN = QUESTS.filter((q) => isClaimed(s, q)).length;
+  h('div', 'note', p, `達成・受取済み ${doneN}/${QUESTS.length}。条件を 満たしたら 報酬を 受け取ろう！`);
+  for (const q of QUESTS) {
+    const prog = q.check(s);
+    const claimed = isClaimed(s, q);
+    const card = h('div', `card${claimed ? ' down' : ''}`, p);
+    const info = h('div', 'info', card);
+    info.innerHTML = `<b>${q.title}</b>　(${prog.cur}/${prog.max})<br>${q.desc}<br><small style="color:#ffe478">報酬：${q.reward.label}</small>`;
+    const bar = h('div', 'bar', info);
+    const fill = h('i', '', bar);
+    fill.style.width = `${Math.min(100, (prog.cur / Math.max(1, prog.max)) * 100)}%`;
+    fill.style.background = prog.done ? '#58e880' : '#64b8ff';
+    const acts = h('div', 'acts', card);
+    if (claimed) {
+      button(acts, '受取済', () => {}, false, true);
+    } else if (prog.done) {
+      button(acts, '報酬をもらう', () => {
+        if (claimQuest(s, q)) {
+          g.sfx.caught();
+          g.syncBalls();
+          g.persist();
+          g.hud.say(`クエスト報酬：${q.reward.label}`, 2.4, true);
+          openMainMenu(g, 'quests');
+        }
+      }, true);
+    } else {
+      button(acts, '進行中', () => {}, false, true);
+    }
+  }
+}
+
+function findEvoChain(speciesId: string): { id: string; evoLv?: number }[] {
+  const all = Object.values(SPECIES);
+  let root = speciesId;
+  for (let guard = 0; guard < 4; guard++) {
+    const prev = all.find((s) => s.evo?.to === root);
+    if (!prev) break;
+    root = prev.id;
+  }
+  const chain: { id: string; evoLv?: number }[] = [];
+  let cur: string | undefined = root;
+  for (let guard = 0; guard < 4 && cur && SPECIES[cur]; guard++) {
+    const sp: typeof SPECIES[string] = SPECIES[cur];
+    chain.push({ id: sp.id, evoLv: sp.evo?.level });
+    cur = sp.evo?.to;
+  }
+  return chain;
+}
+
+function habitatsOf(speciesId: string): string[] {
+  const out: string[] = [];
+  for (const zid of ZONE_ORDER) {
+    const z = ZONES[zid];
+    if (z.herds.some((hd) => hd.species === speciesId)) out.push(z.name);
+  }
+  return out;
+}
+
 function dexTab(g: Game, p: HTMLElement): void {
   const d = g.save.dex, all = Object.values(SPECIES);
   const seen = all.filter((sp) => d[sp.id]).length, got = all.filter((sp) => d[sp.id] >= 2).length;
-  h('div', 'note', p, `見つけた ${seen} ／ 捕まえた ${got} ／ ぜんぶで ${all.length} 種類`);
+  h('div', 'note', p, `見つけた ${seen} ／ 捕まえた ${got} ／ ぜんぶで ${all.length} 種類（タップで 詳細）`);
   const grid = h('div', 'dex', p);
   for (const sp of all) {
     const v = d[sp.id] ?? 0;
@@ -211,6 +301,74 @@ function dexTab(g: Game, p: HTMLElement): void {
         const ti = h('img', '', tr); ti.src = iconUrl(`type_${ty}`); ti.alt = TYPE_NAMES[ty]; ti.loading = 'lazy';
       }
     }
+    c.onclick = () => { g.sfx.select(); openMainMenu(g, 'dex', -1, sp.id); };
+  }
+}
+
+function dexDetail(g: Game, p: HTMLElement, speciesId: string): void {
+  const sp = SPECIES[speciesId];
+  const d = g.save.dex;
+  const known = (d[speciesId] ?? 0) > 0 || g.ephemeral;
+  const backRow = h('div', 'row', p);
+  button(backRow, '← ずかん一覧へ', () => { g.sfx.select(); openMainMenu(g, 'dex'); }, true);
+
+  const hd = h('div', 'dex-detail-head', p);
+  const img = h('img', '', hd);
+  img.src = portraitUrl(sp.id);
+  img.alt = '';
+  if (!known) img.style.filter = 'brightness(0) opacity(0.4)';
+  const meta = h('div', 'dmeta', hd);
+  const bst = sp.base.reduce((a, b) => a + b, 0);
+  const stLbl = (d[speciesId] ?? 0) >= 2 ? '捕獲済み' : (d[speciesId] ?? 0) === 1 ? '発見済み' : '未発見';
+  meta.innerHTML = `<b>${known ? sp.name : '？？？'}</b>　<small>${stLbl}</small><br>`
+    + `タイプ：${known ? typesOf(sp.id) : '？？？'}　／　サイズ：${sp.size}　／　種族値合計：${known ? bst : '???'}`
+    + `<br>生息地：${habitatsOf(sp.id).join('・') || '進化または 特別な出会い'}`;
+
+  if (known && sp.ride) {
+    const r = sp.ride;
+    const extra = r.kind === 'fly' ? ` ／ 飛行高度 ${r.maxAlt ?? 16}m` : r.kind === 'glide' ? ' ／ 空中グライド' : r.water ? ' ／ 水上移動OK' : '';
+    h('div', 'dex-ride-box', p, `【${RIDE_BADGE[r.kind]}対応】 速度 ×${r.speed.toFixed(2)} ／ 跳躍 ${r.jumpVel.toFixed(1)}${extra} — ${r.feel}`);
+  }
+
+  if (known) {
+    const list = h('div', 'stat-list', p);
+    sp.base.forEach((val, idx) => {
+      const [label, color] = STAT_META[idx];
+      const row = h('div', 'stat-row', list);
+      h('span', '', row, label);
+      h('b', '', row, String(val));
+      const bar = h('div', 'sbar', row);
+      const fill = h('i', '', bar);
+      fill.style.width = `${Math.min(100, (val / 150) * 100)}%`;
+      fill.style.background = color;
+    });
+
+    const chain = findEvoChain(sp.id);
+    if (chain.length > 1) {
+      h('div', 'note', p, '進化の 系統：');
+      const strip = h('div', 'evo-strip', p);
+      chain.forEach((node, idx) => {
+        const nsp = SPECIES[node.id];
+        const card = h('div', `evo-node${node.id === sp.id ? ' cur' : ''}`, strip);
+        const im = h('img', '', card); im.src = portraitUrl(node.id); im.alt = '';
+        h('span', '', card, nsp.name);
+        card.onclick = () => { g.sfx.select(); openMainMenu(g, 'dex', -1, node.id); };
+        if (idx + 1 < chain.length) h('span', '', strip, `→ (Lv${node.evoLv}) →`);
+      });
+    }
+
+    h('div', 'note', p, `覚える 技（全 ${sp.learn.length} 種）：`);
+    const chips = h('div', 'chips', p);
+    for (const [lv, mid] of sp.learn) {
+      const m = MOVES[mid];
+      if (!m) continue;
+      const b = button(chips, `Lv${lv} ${m.name}`, () => {}, false, true);
+      b.style.opacity = '0.92';
+      b.style.borderLeftColor = TYPE_COLORS[m.type];
+      h('small', '', b, moveText(mid));
+    }
+  } else {
+    h('div', 'note', p, 'まだ 出会っていない モンスター。生息地を 探してみよう！');
   }
 }
 
@@ -243,7 +401,8 @@ function optsTab(g: Game, p: HTMLElement): void {
   h('div', 'note', p, [
     'そうさ（タッチ）：左で 移動、右を なぞると カメラ。右上の ミニマップを タップで ワールドマップ。',
     'そうさ（キー）：WASD 移動 ／ J こうげき・はなす ／ K かいひ ／ U I O P わざ ／ Q E 交代 ／ F いけ・もどれ ／ R カプセル ／ Tab 狙い ／ Enter はなす ／ Esc メニュー。',
-    'ゲームパッド：左スティック 移動、右スティック カメラ、□ こうげき・はなす、× かいひ、△ ○ R1 R2 わざ、L1 L2 交代、L3 カプセル。',
+    'モンスターライド（探索時）：Shift 乗る・降りる ／ V ライド切替 ／ Space ジャンプ・滑空・飛行上昇 ／ C 飛行下降。',
+    'ゲームパッド：左スティック 移動、右スティック カメラ、□ こうげき・はなす、× かいひ・ジャンプ、△ ○ R1 R2 わざ、L1 L2 交代、L3 カプセル。',
     'セーブは 自動（場所を 移った・休んだ・捕まえた・勝った・メニューを 閉じた とき）。',
     `シード ${g.seed} ／ 版 ${__BUILD__}`,
   ].join('\n'));
@@ -335,5 +494,29 @@ export function openStarter(g: Game, done: (species: string) => void): void {
       info.innerHTML = `<b>${sp.name}</b><br>${typesOf(id)} タイプ<br>${STARTER_NOTE[id] ?? ''}`;
       button(card, 'この 子に する', () => { g.sfx.caught(); g.hud.toggleMenu(false); done(id); }, true);
     }
+  });
+}
+
+// ── 殿堂入り・クリア記念画面 ──
+
+export function openEnding(g: Game): void {
+  const s = g.save;
+  const got = Object.values(s.dex).filter((v) => v >= 2).length;
+  const total = Object.keys(SPECIES).length;
+  const questsDone = QUESTS.filter((q) => isClaimed(s, q) || q.check(s).done).length;
+  g.hud.setMenu((p) => {
+    h('h2', '', p, '殿堂入り おめでとう！');
+    h('div', 'note', p, `決戦の覇者 ホムラを 打ち破り、天穹の 頂点へ 辿り着いた！\nプレイ時間 ${playTime(s.time)} ／ あかし ${g.badges()}/3 ／ ずかん捕獲 ${got}/${total} ／ クエスト ${questsDone}/${QUESTS.length}`);
+    const grid = h('div', 'ending-grid', p);
+    for (const a of g.party()) {
+      const box = h('div', 'ending-mon', grid);
+      const im = h('img', '', box);
+      im.src = portraitUrl(a.species.id);
+      im.alt = '';
+      box.innerHTML += `<b>${a.species.name}</b><br>Lv${a.level}`;
+    }
+    h('div', 'note', p, '【クリア後の お楽しみ】\nホムラに もう一度 話しかけると「コロシアム 5 連戦（ボスラッシュ）」に 何度でも 挑めるぞ！\n3 体の 伝説モンスター捕獲や 全 61 種ずかんコンプリート、大空の 飛行ライド探索も 楽しもう！');
+    const r = h('div', 'row', p);
+    button(r, '冒険を つづける', () => { g.sfx.caught(); g.hud.toggleMenu(false); }, true);
   });
 }

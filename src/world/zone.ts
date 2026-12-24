@@ -4,7 +4,7 @@
  * three.js には 依存しない（計算と 描画の 両方が 読む）。同じ 定義なら いつも 同じ 地形に なる。
  */
 import { clamp, dcos, dsin, hash2 } from '../sim/math';
-import type { FieldConfig, Ground, NpcDef, WildSpawn } from '../sim/state';
+import type { FieldConfig, Ground, NpcDef, WeatherId, WildSpawn } from '../sim/state';
 
 export interface Prop {
   kind: 'tree' | 'pine' | 'rock';
@@ -49,6 +49,20 @@ export interface TreasureDef {
   label: string;
 }
 export interface SpringDef { x: number; z: number }
+/** ジャンプ台（乗ると (tx, tz) へ 大ジャンプする ショートカット） */
+export interface JumpPadDef { x: number; z: number; tx: number; tz: number }
+/** クリスタルスイッチ＆封印ゲート（調べると 封印を 解き 報酬を 獲得） */
+export interface SwitchDef {
+  key: string;
+  x: number;
+  z: number;
+  gateX: number;
+  gateZ: number;
+  rewardItem?: string;
+  rewardCount?: number;
+  rewardMoney?: number;
+  label: string;
+}
 /** 勝負を する 人（計算の 側の NpcDef に、見た目と せりふを 足した もの） */
 export interface TrainerDef extends NpcDef {
   model: string; face?: number; role?: 'trainer' | 'leader';
@@ -59,6 +73,8 @@ export interface TrainerDef extends NpcDef {
 export interface Person extends PersonDef { npc: number; y: number }
 export interface Treasure extends TreasureDef { y: number }
 export interface Spring extends SpringDef { y: number }
+export interface JumpPad extends JumpPadDef { y: number; ty: number }
+export interface Switch extends SwitchDef { y: number; gateY: number }
 
 export interface ZoneDef {
   id: string;
@@ -67,6 +83,8 @@ export interface ZoneDef {
   size: number;
   kind: 'field' | 'town';
   biome?: BiomeId;
+  /** バイオームの 天候（属性威力補正・環境パーティクル） */
+  weather?: WeatherId;
   /** 推奨レベル帯 [最小, 最大]（地図に 表示） */
   levelRange?: [number, number];
   desc?: string;
@@ -88,6 +106,8 @@ export interface ZoneDef {
   people?: PersonDef[];
   treasures?: TreasureDef[];
   springs?: SpringDef[];
+  jumpPads?: JumpPadDef[];
+  switches?: SwitchDef[];
   warpStone?: { x: number; z: number };
   /** 曲 */
   bgm?: string;
@@ -130,6 +150,8 @@ export interface Zone {
   exits: ExitDef[];
   treasures: Treasure[];
   springs: Spring[];
+  jumpPads: JumpPad[];
+  switches: Switch[];
   warpStone?: { x: number; y: number; z: number };
 }
 
@@ -226,17 +248,27 @@ export function buildZone(def: ZoneDef): Zone {
   // 歩ける 場所（1m 格子）：水の 中・急な 斜面・ふちは 歩けない
   const wn = size;
   const walk = new Uint8Array(wn * wn);
+  const waterWalk = new Uint8Array(wn * wn);
   for (let j = 0; j < wn; j++) {
     for (let i = 0; i < wn; i++) {
       const x = i + 0.5, z = j + 0.5;
-      const ok = heightAt(x, z) > sea - 0.25 && slopeAt(x, z) < 0.95 && x > 8 && z > 8 && x < size - 8 && z < size - 8;
-      walk[j * wn + i] = ok ? 1 : 0;
+      const inside = x > 8 && z > 8 && x < size - 8 && z < size - 8;
+      const h = heightAt(x, z);
+      const gentle = slopeAt(x, z) < 0.95;
+      walk[j * wn + i] = inside && h > sea - 0.25 && gentle ? 1 : 0;
+      waterWalk[j * wn + i] = inside && (h <= sea + 0.1 || gentle) ? 1 : 0;
     }
   }
   const walkable = (x: number, z: number): boolean => {
     if (x < 0 || z < 0 || x >= size || z >= size) return false;
     return walk[Math.floor(z) * wn + Math.floor(x)] === 1;
   };
+  const waterWalkable = (x: number, z: number): boolean => {
+    if (x < 0 || z < 0 || x >= size || z >= size) return false;
+    return waterWalk[Math.floor(z) * wn + Math.floor(x)] === 1;
+  };
+  const flyWalkable = (x: number, z: number): boolean => x > 10 && z > 10 && x < size - 10 && z < size - 10;
+  const isWater = (x: number, z: number): boolean => heightAt(x, z) < sea + 0.05;
 
   // 草木と 岩（規則で 置く）
   const props: Prop[] = [];
@@ -250,6 +282,14 @@ export function buildZone(def: ZoneDef): Zone {
     for (const q of def.people ?? []) if ((x - q.x) * (x - q.x) + (z - q.z) * (z - q.z) < 9) return false;
     for (const q of def.treasures ?? []) if ((x - q.x) * (x - q.x) + (z - q.z) * (z - q.z) < 12) return false;
     for (const q of def.springs ?? []) if ((x - q.x) * (x - q.x) + (z - q.z) * (z - q.z) < 16) return false;
+    for (const q of def.jumpPads ?? []) {
+      if ((x - q.x) * (x - q.x) + (z - q.z) * (z - q.z) < 16) return false;
+      if ((x - q.tx) * (x - q.tx) + (z - q.tz) * (z - q.tz) < 16) return false;
+    }
+    for (const q of def.switches ?? []) {
+      if ((x - q.x) * (x - q.x) + (z - q.z) * (z - q.z) < 16) return false;
+      if ((x - q.gateX) * (x - q.gateX) + (z - q.gateZ) * (z - q.gateZ) < 25) return false;
+    }
     if (def.warpStone && (x - def.warpStone.x) * (x - def.warpStone.x) + (z - def.warpStone.z) * (z - def.warpStone.z) < 16) return false;
     return true;
   };
@@ -344,7 +384,7 @@ export function buildZone(def: ZoneDef): Zone {
       p.x = o.x + (dx / d) * need; p.z = o.z + (dz / d) * need;
     }
   };
-  const ground: Ground = { walkable, pushOut };
+  const ground: Ground = { walkable, waterWalkable, flyWalkable, isWater, pushOut };
 
   // 歩ける 場所へ ずらす（うずまきに 探す）
   const settle = (x: number, z: number): { x: number; z: number } => {
@@ -377,7 +417,7 @@ export function buildZone(def: ZoneDef): Zone {
     return { name: npc.name, x: q.x, z: q.z, party: npc.party, aiLevel: npc.aiLevel, key: npc.key ?? npc.name, auto: npc.auto, defeated: npc.defeated };
   });
 
-  // フィールドの 宝箱・いやしの泉・ワープストーンを 配置
+  // フィールドの 宝箱・いやしの泉・ワープストーン・ジャンプ台・クリスタルスイッチを 配置
   const treasures: Treasure[] = (def.treasures ?? []).map((t) => {
     const q = settle(t.x, t.z);
     const y = heightAt(q.x, q.z);
@@ -390,6 +430,23 @@ export function buildZone(def: ZoneDef): Zone {
     placed.push({ model: 'prop_healing_spring', x: q.x, y, z: q.z, rot: 0, s: 1.15 });
     return { x: q.x, z: q.z, y };
   });
+  const jumpPads: JumpPad[] = (def.jumpPads ?? []).map((jp) => {
+    const q = settle(jp.x, jp.z);
+    const tq = settle(jp.tx, jp.tz);
+    const y = heightAt(q.x, q.z);
+    const ty = heightAt(tq.x, tq.z);
+    placed.push({ model: 'prop_jump_pad', x: q.x, y, z: q.z, rot: 0, s: 1.15 });
+    return { x: q.x, z: q.z, y, tx: tq.x, tz: tq.z, ty };
+  });
+  const switches: Switch[] = (def.switches ?? []).map((sw) => {
+    const q = settle(sw.x, sw.z);
+    const gq = settle(sw.gateX, sw.gateZ);
+    const y = heightAt(q.x, q.z);
+    const gateY = heightAt(gq.x, gq.z);
+    placed.push({ model: 'prop_crystal_switch', x: q.x, y, z: q.z, rot: 0, s: 1.15 });
+    placed.push({ model: 'prop_locked_gate', x: gq.x, y: gateY, z: gq.z, rot: 0, s: 1.25 });
+    return { ...sw, x: q.x, z: q.z, y, gateX: gq.x, gateZ: gq.z, gateY };
+  });
   let warpStone: { x: number; y: number; z: number } | undefined;
   if (def.warpStone) {
     const q = settle(def.warpStone.x, def.warpStone.z);
@@ -401,6 +458,6 @@ export function buildZone(def: ZoneDef): Zone {
   return {
     def, size, cell, n, heights, sea, heightAt, pathDist, forest, slopeAt, ground, props,
     field: { camp, start: settle(def.start.x, def.start.z), home: def.home ? settle(def.home.x, def.home.z) : undefined, wild, npcs },
-    placed, people, exits: def.exits ?? [], treasures, springs, warpStone,
+    placed, people, exits: def.exits ?? [], treasures, springs, jumpPads, switches, warpStone,
   };
 }
