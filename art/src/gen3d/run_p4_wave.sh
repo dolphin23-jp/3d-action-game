@@ -43,11 +43,14 @@ for ID in "$@"; do
     fi
   )
 
-  # 2) Finish highdef (decimate, 1024px bake, base armature, sockets)
-  env -u VIRTUAL_ENV -u PYTHONPATH PATH="/usr/local/bin:/usr/bin:/bin" \
-    blender --background --python "$REPO/art/src/gen3d/finish_highdef.py" -- \
-    "$WORK/out/${ID}_raw.glb" "$ID" "$H" "$TRIS" "$OUT_GLB" \
-    | grep -E "COMPONENTS|WEIGHTS|RESULT|\[GRID\]|\[WARN\]|Error|Traceback" || true
+  # 2) Finish highdef (decimate, 1024px bake, base armature, sockets) — must run from $WORK
+  (
+    cd "$WORK"
+    env -u VIRTUAL_ENV -u PYTHONPATH PATH="/usr/local/bin:/usr/bin:/bin" \
+      blender --background --python "$REPO/art/src/gen3d/finish_highdef.py" -- \
+      "out/${ID}_raw.glb" "$ID" "$H" "$TRIS" "$OUT_GLB" \
+      | grep -E "COMPONENTS|WEIGHTS|RESULT|\[GRID\]|\[WARN\]|Error|Traceback" || true
+  )
 
   # 3) Coherent 360° texture rebake (eliminates oblique double-eyes & multi-view seams)
   (
