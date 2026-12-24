@@ -1,0 +1,1599 @@
+{
+  "version": 2,
+  "core_clips": [
+    "idle",
+    "move",
+    "attack_a",
+    "attack_b",
+    "special",
+    "hit",
+    "faint"
+  ],
+  "combat_state_clips": {
+    "dodge": "dodge",
+    "enter": "enter",
+    "stagger_light": "hit",
+    "stagger_heavy": "hit_heavy",
+    "break": "break_loop",
+    "faint": "faint"
+  },
+  "move_shape_clips": {
+    "arc_light": "attack_a",
+    "arc_heavy": "attack_b",
+    "dash": "skill_dash",
+    "shot": "skill_shot",
+    "beam": "skill_beam",
+    "ring": "skill_ring",
+    "spot": "skill_spot",
+    "self": "skill_buff",
+    "ultimate": "special"
+  },
+  "species": {
+    "chr_healer": {
+      "archetype": "human",
+      "unique_clips": [
+        "throw_ball",
+        "command",
+        "cheer",
+        "talk"
+      ],
+      "clips": [
+        "idle",
+        "move",
+        "attack_a",
+        "attack_b",
+        "special",
+        "hit",
+        "faint",
+        "hit_heavy",
+        "break_loop",
+        "dodge",
+        "enter",
+        "throw_ball",
+        "command",
+        "cheer",
+        "talk"
+      ],
+      "kb": 1182
+    },
+    "chr_keeper": {
+      "archetype": "human",
+      "unique_clips": [
+        "throw_ball",
+        "command",
+        "cheer",
+        "talk"
+      ],
+      "clips": [
+        "idle",
+        "move",
+        "attack_a",
+        "attack_b",
+        "special",
+        "hit",
+        "faint",
+        "hit_heavy",
+        "break_loop",
+        "dodge",
+        "enter",
+        "throw_ball",
+        "command",
+        "cheer",
+        "talk"
+      ],
+      "kb": 1219
+    },
+    "chr_player": {
+      "archetype": "human",
+      "unique_clips": [
+        "throw_ball",
+        "command",
+        "cheer",
+        "talk"
+      ],
+      "clips": [
+        "idle",
+        "move",
+        "attack_a",
+        "attack_b",
+        "special",
+        "hit",
+        "faint",
+        "hit_heavy",
+        "break_loop",
+        "dodge",
+        "enter",
+        "throw_ball",
+        "command",
+        "cheer",
+        "talk"
+      ],
+      "kb": 1148
+    },
+    "chr_professor": {
+      "archetype": "human",
+      "unique_clips": [
+        "throw_ball",
+        "command",
+        "cheer",
+        "talk"
+      ],
+      "clips": [
+        "idle",
+        "move",
+        "attack_a",
+        "attack_b",
+        "special",
+        "hit",
+        "faint",
+        "hit_heavy",
+        "break_loop",
+        "dodge",
+        "enter",
+        "throw_ball",
+        "command",
+        "cheer",
+        "talk"
+      ],
+      "kb": 1119
+    },
+    "chr_rival": {
+      "archetype": "human",
+      "unique_clips": [
+        "throw_ball",
+        "command",
+        "cheer",
+        "talk"
+      ],
+      "clips": [
+        "idle",
+        "move",
+        "attack_a",
+        "attack_b",
+        "special",
+        "hit",
+        "faint",
+        "hit_heavy",
+        "break_loop",
+        "dodge",
+        "enter",
+        "throw_ball",
+        "command",
+        "cheer",
+        "talk"
+      ],
+      "kb": 1178
+    },
+    "chr_sailor": {
+      "archetype": "human",
+      "unique_clips": [
+        "throw_ball",
+        "command",
+        "cheer",
+        "talk"
+      ],
+      "clips": [
+        "idle",
+        "move",
+        "attack_a",
+        "attack_b",
+        "special",
+        "hit",
+        "faint",
+        "hit_heavy",
+        "break_loop",
+        "dodge",
+        "enter",
+        "throw_ball",
+        "command",
+        "cheer",
+        "talk"
+      ],
+      "kb": 1161
+    },
+    "chr_shopkeeper": {
+      "archetype": "human",
+      "unique_clips": [
+        "throw_ball",
+        "command",
+        "cheer",
+        "talk"
+      ],
+      "clips": [
+        "idle",
+        "move",
+        "attack_a",
+        "attack_b",
+        "special",
+        "hit",
+        "faint",
+        "hit_heavy",
+        "break_loop",
+        "dodge",
+        "enter",
+        "throw_ball",
+        "command",
+        "cheer",
+        "talk"
+      ],
+      "kb": 1096
+    },
+    "chr_trainer_boy": {
+      "archetype": "human",
+      "unique_clips": [
+        "throw_ball",
+        "command",
+        "cheer",
+        "talk"
+      ],
+      "clips": [
+        "idle",
+        "move",
+        "attack_a",
+        "attack_b",
+        "special",
+        "hit",
+        "faint",
+        "hit_heavy",
+        "break_loop",
+        "dodge",
+        "enter",
+        "throw_ball",
+        "command",
+        "cheer",
+        "talk"
+      ],
+      "kb": 1007
+    },
+    "chr_trial_leader": {
+      "archetype": "human",
+      "unique_clips": [
+        "throw_ball",
+        "command",
+        "cheer",
+        "talk"
+      ],
+      "clips": [
+        "idle",
+        "move",
+        "attack_a",
+        "attack_b",
+        "special",
+        "hit",
+        "faint",
+        "hit_heavy",
+        "break_loop",
+        "dodge",
+        "enter",
+        "throw_ball",
+        "command",
+        "cheer",
+        "talk"
+      ],
+      "kb": 1099
+    },
+    "amakakeru": {
+      "archetype": "winged_dragon",
+      "unique_clips": [
+        "takeoff",
+        "fly_loop",
+        "land",
+        "dive_attack"
+      ],
+      "clips": [
+        "idle",
+        "move",
+        "attack_a",
+        "attack_b",
+        "special",
+        "hit",
+        "faint",
+        "hit_heavy",
+        "break_loop",
+        "dodge",
+        "enter",
+        "skill_dash",
+        "skill_shot",
+        "skill_beam",
+        "skill_ring",
+        "skill_spot",
+        "skill_buff",
+        "takeoff",
+        "fly_loop",
+        "land",
+        "dive_attack"
+      ],
+      "kb": 1298
+    },
+    "bakedanu": {
+      "archetype": "biped_cute",
+      "unique_clips": [
+        "belly_drum"
+      ],
+      "clips": [
+        "idle",
+        "move",
+        "attack_a",
+        "attack_b",
+        "special",
+        "hit",
+        "faint",
+        "hit_heavy",
+        "break_loop",
+        "dodge",
+        "enter",
+        "skill_dash",
+        "skill_shot",
+        "skill_beam",
+        "skill_ring",
+        "skill_spot",
+        "skill_buff",
+        "belly_drum"
+      ],
+      "kb": 1267
+    },
+    "chikari": {
+      "archetype": "insect_fairy",
+      "unique_clips": [
+        "takeoff",
+        "fly_loop",
+        "land",
+        "dive_attack"
+      ],
+      "clips": [
+        "idle",
+        "move",
+        "attack_a",
+        "attack_b",
+        "special",
+        "hit",
+        "faint",
+        "hit_heavy",
+        "break_loop",
+        "dodge",
+        "enter",
+        "skill_dash",
+        "skill_shot",
+        "skill_beam",
+        "skill_ring",
+        "skill_spot",
+        "skill_buff",
+        "takeoff",
+        "fly_loop",
+        "land",
+        "dive_attack"
+      ],
+      "kb": 1077
+    },
+    "dengasa": {
+      "archetype": "spirit_floater",
+      "unique_clips": [
+        "pulse_rise"
+      ],
+      "clips": [
+        "idle",
+        "move",
+        "attack_a",
+        "attack_b",
+        "special",
+        "hit",
+        "faint",
+        "hit_heavy",
+        "break_loop",
+        "dodge",
+        "enter",
+        "skill_dash",
+        "skill_shot",
+        "skill_beam",
+        "skill_ring",
+        "skill_spot",
+        "skill_buff",
+        "pulse_rise"
+      ],
+      "kb": 1108
+    },
+    "dokugasa": {
+      "archetype": "biped_cute",
+      "unique_clips": [
+        "spore_spin"
+      ],
+      "clips": [
+        "idle",
+        "move",
+        "attack_a",
+        "attack_b",
+        "special",
+        "hit",
+        "faint",
+        "hit_heavy",
+        "break_loop",
+        "dodge",
+        "enter",
+        "skill_dash",
+        "skill_shot",
+        "skill_beam",
+        "skill_ring",
+        "skill_spot",
+        "skill_buff",
+        "spore_spin"
+      ],
+      "kb": 1105
+    },
+    "dontsuku": {
+      "archetype": "hopper_blob",
+      "unique_clips": [
+        "drum_beat"
+      ],
+      "clips": [
+        "idle",
+        "move",
+        "attack_a",
+        "attack_b",
+        "special",
+        "hit",
+        "faint",
+        "hit_heavy",
+        "break_loop",
+        "dodge",
+        "enter",
+        "skill_dash",
+        "skill_shot",
+        "skill_beam",
+        "skill_ring",
+        "skill_spot",
+        "skill_buff",
+        "drum_beat"
+      ],
+      "kb": 1277
+    },
+    "enzan": {
+      "archetype": "quadruped_heavy",
+      "unique_clips": [
+        "earth_stomp"
+      ],
+      "clips": [
+        "idle",
+        "move",
+        "attack_a",
+        "attack_b",
+        "special",
+        "hit",
+        "faint",
+        "hit_heavy",
+        "break_loop",
+        "dodge",
+        "enter",
+        "skill_dash",
+        "skill_shot",
+        "skill_beam",
+        "skill_ring",
+        "skill_spot",
+        "skill_buff",
+        "earth_stomp"
+      ],
+      "kb": 1299
+    },
+    "fubukimashira": {
+      "archetype": "biped_heavy",
+      "unique_clips": [
+        "chest_drum"
+      ],
+      "clips": [
+        "idle",
+        "move",
+        "attack_a",
+        "attack_b",
+        "special",
+        "hit",
+        "faint",
+        "hit_heavy",
+        "break_loop",
+        "dodge",
+        "enter",
+        "skill_dash",
+        "skill_shot",
+        "skill_beam",
+        "skill_ring",
+        "skill_spot",
+        "skill_buff",
+        "chest_drum"
+      ],
+      "kb": 1194
+    },
+    "furappe": {
+      "archetype": "biped_cute",
+      "unique_clips": [
+        "takeoff",
+        "fly_loop",
+        "land",
+        "dive_attack"
+      ],
+      "clips": [
+        "idle",
+        "move",
+        "attack_a",
+        "attack_b",
+        "special",
+        "hit",
+        "faint",
+        "hit_heavy",
+        "break_loop",
+        "dodge",
+        "enter",
+        "skill_dash",
+        "skill_shot",
+        "skill_beam",
+        "skill_ring",
+        "skill_spot",
+        "skill_buff",
+        "takeoff",
+        "fly_loop",
+        "land",
+        "dive_attack"
+      ],
+      "kb": 1223
+    },
+    "ginsetsu": {
+      "archetype": "quadruped_agile",
+      "unique_clips": [
+        "antler_rear"
+      ],
+      "clips": [
+        "idle",
+        "move",
+        "attack_a",
+        "attack_b",
+        "special",
+        "hit",
+        "faint",
+        "hit_heavy",
+        "break_loop",
+        "dodge",
+        "enter",
+        "skill_dash",
+        "skill_shot",
+        "skill_beam",
+        "skill_ring",
+        "skill_spot",
+        "skill_buff",
+        "antler_rear"
+      ],
+      "kb": 1192
+    },
+    "hibanagiri": {
+      "archetype": "biped_agile",
+      "unique_clips": [
+        "blade_combo"
+      ],
+      "clips": [
+        "idle",
+        "move",
+        "attack_a",
+        "attack_b",
+        "special",
+        "hit",
+        "faint",
+        "hit_heavy",
+        "break_loop",
+        "dodge",
+        "enter",
+        "skill_dash",
+        "skill_shot",
+        "skill_beam",
+        "skill_ring",
+        "skill_spot",
+        "skill_buff",
+        "blade_combo"
+      ],
+      "kb": 1331
+    },
+    "hiitachi": {
+      "archetype": "quadruped_agile",
+      "unique_clips": [
+        "pounce"
+      ],
+      "clips": [
+        "idle",
+        "move",
+        "attack_a",
+        "attack_b",
+        "special",
+        "hit",
+        "faint",
+        "hit_heavy",
+        "break_loop",
+        "dodge",
+        "enter",
+        "skill_dash",
+        "skill_shot",
+        "skill_beam",
+        "skill_ring",
+        "skill_spot",
+        "skill_buff",
+        "pounce"
+      ],
+      "kb": 1094
+    },
+    "hikarimai": {
+      "archetype": "insect_fairy",
+      "unique_clips": [
+        "takeoff",
+        "fly_loop",
+        "land",
+        "dive_attack"
+      ],
+      "clips": [
+        "idle",
+        "move",
+        "attack_a",
+        "attack_b",
+        "special",
+        "hit",
+        "faint",
+        "hit_heavy",
+        "break_loop",
+        "dodge",
+        "enter",
+        "skill_dash",
+        "skill_shot",
+        "skill_beam",
+        "skill_ring",
+        "skill_spot",
+        "skill_buff",
+        "takeoff",
+        "fly_loop",
+        "land",
+        "dive_attack"
+      ],
+      "kb": 1085
+    },
+    "hokuchi": {
+      "archetype": "biped_agile",
+      "unique_clips": [
+        "joy_twirl"
+      ],
+      "clips": [
+        "idle",
+        "move",
+        "attack_a",
+        "attack_b",
+        "special",
+        "hit",
+        "faint",
+        "hit_heavy",
+        "break_loop",
+        "dodge",
+        "enter",
+        "skill_dash",
+        "skill_shot",
+        "skill_beam",
+        "skill_ring",
+        "skill_spot",
+        "skill_buff",
+        "joy_twirl"
+      ],
+      "kb": 1124
+    },
+    "jariko": {
+      "archetype": "hopper_blob",
+      "unique_clips": [
+        "roll_tackle"
+      ],
+      "clips": [
+        "idle",
+        "move",
+        "attack_a",
+        "attack_b",
+        "special",
+        "hit",
+        "faint",
+        "hit_heavy",
+        "break_loop",
+        "dodge",
+        "enter",
+        "skill_dash",
+        "skill_shot",
+        "skill_beam",
+        "skill_ring",
+        "skill_spot",
+        "skill_buff",
+        "roll_tackle"
+      ],
+      "kb": 998
+    },
+    "kagamimori": {
+      "archetype": "biped_heavy",
+      "unique_clips": [
+        "mirror_guard"
+      ],
+      "clips": [
+        "idle",
+        "move",
+        "attack_a",
+        "attack_b",
+        "special",
+        "hit",
+        "faint",
+        "hit_heavy",
+        "break_loop",
+        "dodge",
+        "enter",
+        "skill_dash",
+        "skill_shot",
+        "skill_beam",
+        "skill_ring",
+        "skill_spot",
+        "skill_buff",
+        "mirror_guard"
+      ],
+      "kb": 1454
+    },
+    "kageegitsune": {
+      "archetype": "quadruped_agile",
+      "unique_clips": [
+        "pounce"
+      ],
+      "clips": [
+        "idle",
+        "move",
+        "attack_a",
+        "attack_b",
+        "special",
+        "hit",
+        "faint",
+        "hit_heavy",
+        "break_loop",
+        "dodge",
+        "enter",
+        "skill_dash",
+        "skill_shot",
+        "skill_beam",
+        "skill_ring",
+        "skill_spot",
+        "skill_buff",
+        "pounce"
+      ],
+      "kb": 1005
+    },
+    "kamakenpou": {
+      "archetype": "biped_agile",
+      "unique_clips": [
+        "blade_combo"
+      ],
+      "clips": [
+        "idle",
+        "move",
+        "attack_a",
+        "attack_b",
+        "special",
+        "hit",
+        "faint",
+        "hit_heavy",
+        "break_loop",
+        "dodge",
+        "enter",
+        "skill_dash",
+        "skill_shot",
+        "skill_beam",
+        "skill_ring",
+        "skill_spot",
+        "skill_buff",
+        "blade_combo"
+      ],
+      "kb": 1104
+    },
+    "kamakko": {
+      "archetype": "biped_agile",
+      "unique_clips": [
+        "blade_combo"
+      ],
+      "clips": [
+        "idle",
+        "move",
+        "attack_a",
+        "attack_b",
+        "special",
+        "hit",
+        "faint",
+        "hit_heavy",
+        "break_loop",
+        "dodge",
+        "enter",
+        "skill_dash",
+        "skill_shot",
+        "skill_beam",
+        "skill_ring",
+        "skill_spot",
+        "skill_buff",
+        "blade_combo"
+      ],
+      "kb": 1185
+    },
+    "kanoko": {
+      "archetype": "quadruped_agile",
+      "unique_clips": [
+        "antler_rear"
+      ],
+      "clips": [
+        "idle",
+        "move",
+        "attack_a",
+        "attack_b",
+        "special",
+        "hit",
+        "faint",
+        "hit_heavy",
+        "break_loop",
+        "dodge",
+        "enter",
+        "skill_dash",
+        "skill_shot",
+        "skill_beam",
+        "skill_ring",
+        "skill_spot",
+        "skill_buff",
+        "antler_rear"
+      ],
+      "kb": 1075
+    },
+    "kazamidori": {
+      "archetype": "bird",
+      "unique_clips": [
+        "takeoff",
+        "fly_loop",
+        "land",
+        "dive_attack"
+      ],
+      "clips": [
+        "idle",
+        "move",
+        "attack_a",
+        "attack_b",
+        "special",
+        "hit",
+        "faint",
+        "hit_heavy",
+        "break_loop",
+        "dodge",
+        "enter",
+        "skill_dash",
+        "skill_shot",
+        "skill_beam",
+        "skill_ring",
+        "skill_spot",
+        "skill_buff",
+        "takeoff",
+        "fly_loop",
+        "land",
+        "dive_attack"
+      ],
+      "kb": 1294
+    },
+    "kintsugi": {
+      "archetype": "hopper_blob",
+      "unique_clips": [
+        "roll_tackle"
+      ],
+      "clips": [
+        "idle",
+        "move",
+        "attack_a",
+        "attack_b",
+        "special",
+        "hit",
+        "faint",
+        "hit_heavy",
+        "break_loop",
+        "dodge",
+        "enter",
+        "skill_dash",
+        "skill_shot",
+        "skill_beam",
+        "skill_ring",
+        "skill_spot",
+        "skill_buff",
+        "roll_tackle"
+      ],
+      "kb": 1010
+    },
+    "kororin": {
+      "archetype": "biped_cute",
+      "unique_clips": [
+        "joy_twirl"
+      ],
+      "clips": [
+        "idle",
+        "move",
+        "attack_a",
+        "attack_b",
+        "special",
+        "hit",
+        "faint",
+        "hit_heavy",
+        "break_loop",
+        "dodge",
+        "enter",
+        "skill_dash",
+        "skill_shot",
+        "skill_beam",
+        "skill_ring",
+        "skill_spot",
+        "skill_buff",
+        "joy_twirl"
+      ],
+      "kb": 1150
+    },
+    "moushishi": {
+      "archetype": "quadruped_heavy",
+      "unique_clips": [
+        "earth_stomp"
+      ],
+      "clips": [
+        "idle",
+        "move",
+        "attack_a",
+        "attack_b",
+        "special",
+        "hit",
+        "faint",
+        "hit_heavy",
+        "break_loop",
+        "dodge",
+        "enter",
+        "skill_dash",
+        "skill_shot",
+        "skill_beam",
+        "skill_ring",
+        "skill_spot",
+        "skill_buff",
+        "earth_stomp"
+      ],
+      "kb": 1215
+    },
+    "namihashi": {
+      "archetype": "biped_cute",
+      "unique_clips": [
+        "swim_dash",
+        "splash_shake"
+      ],
+      "clips": [
+        "idle",
+        "move",
+        "attack_a",
+        "attack_b",
+        "special",
+        "hit",
+        "faint",
+        "hit_heavy",
+        "break_loop",
+        "dodge",
+        "enter",
+        "skill_dash",
+        "skill_shot",
+        "skill_beam",
+        "skill_ring",
+        "skill_spot",
+        "skill_buff",
+        "swim_dash",
+        "splash_shake"
+      ],
+      "kb": 1095
+    },
+    "naridaiko": {
+      "archetype": "biped_heavy",
+      "unique_clips": [
+        "drum_beat"
+      ],
+      "clips": [
+        "idle",
+        "move",
+        "attack_a",
+        "attack_b",
+        "special",
+        "hit",
+        "faint",
+        "hit_heavy",
+        "break_loop",
+        "dodge",
+        "enter",
+        "skill_dash",
+        "skill_shot",
+        "skill_beam",
+        "skill_ring",
+        "skill_spot",
+        "skill_buff",
+        "drum_beat"
+      ],
+      "kb": 1317
+    },
+    "narukamo": {
+      "archetype": "biped_agile",
+      "unique_clips": [
+        "swim_dash",
+        "splash_shake"
+      ],
+      "clips": [
+        "idle",
+        "move",
+        "attack_a",
+        "attack_b",
+        "special",
+        "hit",
+        "faint",
+        "hit_heavy",
+        "break_loop",
+        "dodge",
+        "enter",
+        "skill_dash",
+        "skill_shot",
+        "skill_beam",
+        "skill_ring",
+        "skill_spot",
+        "skill_buff",
+        "swim_dash",
+        "splash_shake"
+      ],
+      "kb": 1158
+    },
+    "nishikimori": {
+      "archetype": "quadruped_agile",
+      "unique_clips": [
+        "antler_rear"
+      ],
+      "clips": [
+        "idle",
+        "move",
+        "attack_a",
+        "attack_b",
+        "special",
+        "hit",
+        "faint",
+        "hit_heavy",
+        "break_loop",
+        "dodge",
+        "enter",
+        "skill_dash",
+        "skill_shot",
+        "skill_beam",
+        "skill_ring",
+        "skill_spot",
+        "skill_buff",
+        "antler_rear"
+      ],
+      "kb": 1249
+    },
+    "numapyon": {
+      "archetype": "hopper_blob",
+      "unique_clips": [
+        "super_hop"
+      ],
+      "clips": [
+        "idle",
+        "move",
+        "attack_a",
+        "attack_b",
+        "special",
+        "hit",
+        "faint",
+        "hit_heavy",
+        "break_loop",
+        "dodge",
+        "enter",
+        "skill_dash",
+        "skill_shot",
+        "skill_beam",
+        "skill_ring",
+        "skill_spot",
+        "skill_buff",
+        "super_hop"
+      ],
+      "kb": 1032
+    },
+    "oboromusha": {
+      "archetype": "biped_agile",
+      "unique_clips": [
+        "blade_combo"
+      ],
+      "clips": [
+        "idle",
+        "move",
+        "attack_a",
+        "attack_b",
+        "special",
+        "hit",
+        "faint",
+        "hit_heavy",
+        "break_loop",
+        "dodge",
+        "enter",
+        "skill_dash",
+        "skill_shot",
+        "skill_beam",
+        "skill_ring",
+        "skill_spot",
+        "skill_buff",
+        "blade_combo"
+      ],
+      "kb": 1245
+    },
+    "oobake": {
+      "archetype": "biped_heavy",
+      "unique_clips": [
+        "belly_drum"
+      ],
+      "clips": [
+        "idle",
+        "move",
+        "attack_a",
+        "attack_b",
+        "special",
+        "hit",
+        "faint",
+        "hit_heavy",
+        "break_loop",
+        "dodge",
+        "enter",
+        "skill_dash",
+        "skill_shot",
+        "skill_beam",
+        "skill_ring",
+        "skill_spot",
+        "skill_buff",
+        "belly_drum"
+      ],
+      "kb": 1273
+    },
+    "pachahashi": {
+      "archetype": "biped_cute",
+      "unique_clips": [
+        "swim_dash",
+        "splash_shake"
+      ],
+      "clips": [
+        "idle",
+        "move",
+        "attack_a",
+        "attack_b",
+        "special",
+        "hit",
+        "faint",
+        "hit_heavy",
+        "break_loop",
+        "dodge",
+        "enter",
+        "skill_dash",
+        "skill_shot",
+        "skill_beam",
+        "skill_ring",
+        "skill_spot",
+        "skill_buff",
+        "swim_dash",
+        "splash_shake"
+      ],
+      "kb": 1011
+    },
+    "pokapii": {
+      "archetype": "quadruped_heavy",
+      "unique_clips": [
+        "onsen_relax"
+      ],
+      "clips": [
+        "idle",
+        "move",
+        "attack_a",
+        "attack_b",
+        "special",
+        "hit",
+        "faint",
+        "hit_heavy",
+        "break_loop",
+        "dodge",
+        "enter",
+        "skill_dash",
+        "skill_shot",
+        "skill_beam",
+        "skill_ring",
+        "skill_spot",
+        "skill_buff",
+        "onsen_relax"
+      ],
+      "kb": 1146
+    },
+    "ponha": {
+      "archetype": "biped_cute",
+      "unique_clips": [
+        "belly_drum"
+      ],
+      "clips": [
+        "idle",
+        "move",
+        "attack_a",
+        "attack_b",
+        "special",
+        "hit",
+        "faint",
+        "hit_heavy",
+        "break_loop",
+        "dodge",
+        "enter",
+        "skill_dash",
+        "skill_shot",
+        "skill_beam",
+        "skill_ring",
+        "skill_spot",
+        "skill_buff",
+        "belly_drum"
+      ],
+      "kb": 1087
+    },
+    "runemask": {
+      "archetype": "spirit_floater",
+      "unique_clips": [
+        "orbit_cast"
+      ],
+      "clips": [
+        "idle",
+        "move",
+        "attack_a",
+        "attack_b",
+        "special",
+        "hit",
+        "faint",
+        "hit_heavy",
+        "break_loop",
+        "dodge",
+        "enter",
+        "skill_dash",
+        "skill_shot",
+        "skill_beam",
+        "skill_ring",
+        "skill_spot",
+        "skill_buff",
+        "orbit_cast"
+      ],
+      "kb": 1174
+    },
+    "sumougaeru": {
+      "archetype": "biped_heavy",
+      "unique_clips": [
+        "shiko_stomp"
+      ],
+      "clips": [
+        "idle",
+        "move",
+        "attack_a",
+        "attack_b",
+        "special",
+        "hit",
+        "faint",
+        "hit_heavy",
+        "break_loop",
+        "dodge",
+        "enter",
+        "skill_dash",
+        "skill_shot",
+        "skill_beam",
+        "skill_ring",
+        "skill_spot",
+        "skill_buff",
+        "shiko_stomp"
+      ],
+      "kb": 1209
+    },
+    "tsukigane": {
+      "archetype": "spirit_floater",
+      "unique_clips": [
+        "bell_toll"
+      ],
+      "clips": [
+        "idle",
+        "move",
+        "attack_a",
+        "attack_b",
+        "special",
+        "hit",
+        "faint",
+        "hit_heavy",
+        "break_loop",
+        "dodge",
+        "enter",
+        "skill_dash",
+        "skill_shot",
+        "skill_beam",
+        "skill_ring",
+        "skill_spot",
+        "skill_buff",
+        "bell_toll"
+      ],
+      "kb": 1223
+    },
+    "tsumujidori": {
+      "archetype": "bird",
+      "unique_clips": [
+        "takeoff",
+        "fly_loop",
+        "land",
+        "dive_attack"
+      ],
+      "clips": [
+        "idle",
+        "move",
+        "attack_a",
+        "attack_b",
+        "special",
+        "hit",
+        "faint",
+        "hit_heavy",
+        "break_loop",
+        "dodge",
+        "enter",
+        "skill_dash",
+        "skill_shot",
+        "skill_beam",
+        "skill_ring",
+        "skill_spot",
+        "skill_buff",
+        "takeoff",
+        "fly_loop",
+        "land",
+        "dive_attack"
+      ],
+      "kb": 1286
+    },
+    "tsuraragi": {
+      "archetype": "biped_agile",
+      "unique_clips": [
+        "blade_combo"
+      ],
+      "clips": [
+        "idle",
+        "move",
+        "attack_a",
+        "attack_b",
+        "special",
+        "hit",
+        "faint",
+        "hit_heavy",
+        "break_loop",
+        "dodge",
+        "enter",
+        "skill_dash",
+        "skill_shot",
+        "skill_beam",
+        "skill_ring",
+        "skill_spot",
+        "skill_buff",
+        "blade_combo"
+      ],
+      "kb": 1260
+    },
+    "unryu": {
+      "archetype": "serpent_dragon",
+      "unique_clips": [
+        "takeoff",
+        "fly_loop",
+        "land",
+        "dive_attack"
+      ],
+      "clips": [
+        "idle",
+        "move",
+        "attack_a",
+        "attack_b",
+        "special",
+        "hit",
+        "faint",
+        "hit_heavy",
+        "break_loop",
+        "dodge",
+        "enter",
+        "skill_dash",
+        "skill_shot",
+        "skill_beam",
+        "skill_ring",
+        "skill_spot",
+        "skill_buff",
+        "takeoff",
+        "fly_loop",
+        "land",
+        "dive_attack"
+      ],
+      "kb": 1159
+    },
+    "urinbo": {
+      "archetype": "quadruped_heavy",
+      "unique_clips": [
+        "earth_stomp"
+      ],
+      "clips": [
+        "idle",
+        "move",
+        "attack_a",
+        "attack_b",
+        "special",
+        "hit",
+        "faint",
+        "hit_heavy",
+        "break_loop",
+        "dodge",
+        "enter",
+        "skill_dash",
+        "skill_shot",
+        "skill_beam",
+        "skill_ring",
+        "skill_spot",
+        "skill_buff",
+        "earth_stomp"
+      ],
+      "kb": 1139
+    },
+    "watabo": {
+      "archetype": "hopper_blob",
+      "unique_clips": [
+        "puff_float"
+      ],
+      "clips": [
+        "idle",
+        "move",
+        "attack_a",
+        "attack_b",
+        "special",
+        "hit",
+        "faint",
+        "hit_heavy",
+        "break_loop",
+        "dodge",
+        "enter",
+        "skill_dash",
+        "skill_shot",
+        "skill_beam",
+        "skill_ring",
+        "skill_spot",
+        "skill_buff",
+        "puff_float"
+      ],
+      "kb": 963
+    },
+    "watagumo": {
+      "archetype": "insect_fairy",
+      "unique_clips": [
+        "takeoff",
+        "fly_loop",
+        "land",
+        "dive_attack"
+      ],
+      "clips": [
+        "idle",
+        "move",
+        "attack_a",
+        "attack_b",
+        "special",
+        "hit",
+        "faint",
+        "hit_heavy",
+        "break_loop",
+        "dodge",
+        "enter",
+        "skill_dash",
+        "skill_shot",
+        "skill_beam",
+        "skill_ring",
+        "skill_spot",
+        "skill_buff",
+        "takeoff",
+        "fly_loop",
+        "land",
+        "dive_attack"
+      ],
+      "kb": 1075
+    },
+    "watahime": {
+      "archetype": "biped_cute",
+      "unique_clips": [
+        "joy_twirl"
+      ],
+      "clips": [
+        "idle",
+        "move",
+        "attack_a",
+        "attack_b",
+        "special",
+        "hit",
+        "faint",
+        "hit_heavy",
+        "break_loop",
+        "dodge",
+        "enter",
+        "skill_dash",
+        "skill_shot",
+        "skill_beam",
+        "skill_ring",
+        "skill_spot",
+        "skill_buff",
+        "joy_twirl"
+      ],
+      "kb": 1255
+    },
+    "yomiakari": {
+      "archetype": "spirit_floater",
+      "unique_clips": [
+        "spirit_glide"
+      ],
+      "clips": [
+        "idle",
+        "move",
+        "attack_a",
+        "attack_b",
+        "special",
+        "hit",
+        "faint",
+        "hit_heavy",
+        "break_loop",
+        "dodge",
+        "enter",
+        "skill_dash",
+        "skill_shot",
+        "skill_beam",
+        "skill_ring",
+        "skill_spot",
+        "skill_buff",
+        "spirit_glide"
+      ],
+      "kb": 996
+    },
+    "yuagari": {
+      "archetype": "quadruped_heavy",
+      "unique_clips": [
+        "onsen_relax"
+      ],
+      "clips": [
+        "idle",
+        "move",
+        "attack_a",
+        "attack_b",
+        "special",
+        "hit",
+        "faint",
+        "hit_heavy",
+        "break_loop",
+        "dodge",
+        "enter",
+        "skill_dash",
+        "skill_shot",
+        "skill_beam",
+        "skill_ring",
+        "skill_spot",
+        "skill_buff",
+        "onsen_relax"
+      ],
+      "kb": 1193
+    },
+    "yunohana": {
+      "archetype": "biped_cute",
+      "unique_clips": [
+        "joy_twirl"
+      ],
+      "clips": [
+        "idle",
+        "move",
+        "attack_a",
+        "attack_b",
+        "special",
+        "hit",
+        "faint",
+        "hit_heavy",
+        "break_loop",
+        "dodge",
+        "enter",
+        "skill_dash",
+        "skill_shot",
+        "skill_beam",
+        "skill_ring",
+        "skill_spot",
+        "skill_buff",
+        "joy_twirl"
+      ],
+      "kb": 1264
+    }
+  }
+}
