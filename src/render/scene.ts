@@ -97,6 +97,11 @@ export class SceneView {
   private zoneGroup = new THREE.Group();
   private balls: THREE.Object3D[] = [];
   private exitArrows: THREE.Mesh[] = [];
+  private thermalGroups: { group: THREE.Group; baseY: number; rings: THREE.Mesh[]; boostAlt: number }[] = [];
+  private gatherMeshes: { key: string; mesh: THREE.Mesh; baseY: number }[] = [];
+  private shinyAcc = 0;
+  /** カットシーン用カメラ上書き（進化・ボス登場演出） */
+  cinematicCam: { x: number; y: number; z: number; yaw: number; pitch: number; dist: number } | null = null;
   private hint: THREE.Mesh;
   /** 話しかけられる 相手の 上に 出す しるしの 位置（なければ null） */
   hintAt: { x: number; y: number; z: number } | null = null;
@@ -275,6 +280,49 @@ export class SceneView {
       this.scene.add(m);
       return m;
     });
+
+    // 上昇気流リング（3段の回転リング＋風の柱）
+    for (const tg of this.thermalGroups) this.scene.remove(tg.group);
+    this.thermalGroups = zone.thermals.map((th) => {
+      const g = new THREE.Group();
+      g.position.set(th.x, th.y, th.z);
+      const col = zone.def.biome === 'sky_spire' ? 0xffe07a : 0x62f2ff;
+      const rings: THREE.Mesh[] = [];
+      for (let i = 0; i < 3; i++) {
+        const ring = new THREE.Mesh(
+          new THREE.TorusGeometry(th.r * 0.78, 0.12, 8, 28),
+          new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.72 }),
+        );
+        ring.rotation.x = Math.PI / 2;
+        ring.position.y = 1.2 + i * 3.0;
+        g.add(ring);
+        rings.push(ring);
+      }
+      const pillar = new THREE.Mesh(
+        new THREE.CylinderGeometry(th.r * 0.65, th.r * 0.85, Math.min(14, th.boostAlt * 0.7), 16, 1, true),
+        new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.14, side: THREE.DoubleSide, depthWrite: false }),
+      );
+      pillar.position.y = Math.min(14, th.boostAlt * 0.7) * 0.5;
+      g.add(pillar);
+      this.scene.add(g);
+      return { group: g, baseY: th.y, rings, boostAlt: th.boostAlt };
+    });
+
+    // フィールド採集ノード（発光クリスタル・薬草・貝・羽）
+    const MAT_COL: Record<string, number> = {
+      mat_herb: 0x52e878, mat_berry: 0xff7098, mat_ore: 0xf4b242,
+      mat_crystal: 0x68e4ff, mat_feather: 0xeaf4ff, mat_shell: 0x60f0d8,
+    };
+    for (const gm of this.gatherMeshes) this.scene.remove(gm.mesh);
+    this.gatherMeshes = zone.gatherables.map((gn) => {
+      const m = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.42, 0),
+        new THREE.MeshBasicMaterial({ color: MAT_COL[gn.mat] ?? 0x80ffaa, transparent: true, opacity: 0.92 }),
+      );
+      m.position.set(gn.x, gn.y + 0.75, gn.z);
+      this.scene.add(m);
+      return { key: gn.key, mesh: m, baseY: gn.y + 0.75 };
+    });
     this.buildPeople();
 
     const tr = world.trainer;
@@ -282,6 +330,13 @@ export class SceneView {
       this.focus.set(tr.x, zone.heightAt(tr.x, tr.z), tr.z);
       this.yaw = Math.atan2(tr.fx, tr.fz);
       this.trainerView.place(tr.x, this.focus.y, tr.z, tr.fx, tr.fz, 1);
+    }
+  }
+
+  /** 採集済みのノードを非表示にする */
+  syncGathers(flags: Record<string, number>): void {
+    for (const gm of this.gatherMeshes) {
+      gm.mesh.visible = !flags[`gather_${gm.key}`];
     }
   }
 
@@ -823,7 +878,12 @@ export class SceneView {
     const act = world.playerActive();
     const battle = world.mode === 'battle' && act && act.onField;
     let fx: number, fz: number, wantDist: number, wantY = 0;
-    if (battle) {
+    if (this.cinematicCam) {
+      fx = this.cinematicCam.x; fz = this.cinematicCam.z; wantY = this.cinematicCam.y;
+      wantDist = this.cinematicCam.dist;
+      this.yaw = this.cinematicCam.yaw;
+      this.pitch = this.cinematicCam.pitch;
+    } else if (battle) {
       const v = this.views.get(act.id);
       fx = v ? v.group.position.x : act.x; fz = v ? v.group.position.z : act.z;
       wantY = zone.heightAt(fx, fz);
@@ -850,6 +910,46 @@ export class SceneView {
       wantY = baseY + tr.alt + (rp ? rp.seatY * 0.45 : 0);
       wantDist = rp ? (tr.flying || tr.gliding ? 11.4 + Math.min(3.5, tr.alt * 0.2) : tr.onWater ? 9.5 : 8.8) : 7.5;
     } else { fx = 0; fz = 0; wantY = 0; wantDist = 14; }
+
+    // 上昇気流リング＆採集ノードのアニメーション
+    for (const tg of this.thermalGroups) {
+      const hSpan = Math.min(12, tg.boostAlt * 0.65);
+      tg.rings.forEach((ring, i) => {
+        const phase = ((time * 0.55 + i / 3) % 1);
+        ring.position.y = 0.7 + phase * hSpan;
+        ring.rotation.z = time * (1.8 + i * 0.5);
+        const s = 0.85 + Math.sin(phase * Math.PI) * 0.25;
+        ring.scale.set(s, s, 1);
+        (ring.material as THREE.MeshBasicMaterial).opacity = Math.sin(phase * Math.PI) * 0.85;
+      });
+    }
+    for (let i = 0; i < this.gatherMeshes.length; i++) {
+      const gm = this.gatherMeshes[i];
+      if (!gm.mesh.visible) continue;
+      gm.mesh.rotation.y = time * 2.2 + i;
+      gm.mesh.position.y = gm.baseY + Math.sin(time * 3.1 + i * 1.3) * 0.18;
+    }
+    // 色違いモンスター周囲の黄金キラキラパーティクル
+    this.shinyAcc += dt * 9;
+    if (this.shinyAcc >= 1) {
+      this.shinyAcc -= 1;
+      for (const a of world.actors) {
+        if (!a.onField || !a.shiny || a.state === 'faint') continue;
+        const dx = a.x - this.focus.x, dz = a.z - this.focus.z;
+        if (dx * dx + dz * dz > 1600) continue;
+        const ang = Math.random() * Math.PI * 2;
+        const rad = 0.55 + Math.random() * 0.55;
+        this.particles.spawn({
+          shape: 1,
+          x: a.x + Math.cos(ang) * rad,
+          y: zone.heightAt(a.x, a.z) + 0.5 + Math.random() * 1.1,
+          z: a.z + Math.sin(ang) * rad,
+          vx: (Math.random() - 0.5) * 0.4, vy: 0.9 + Math.random() * 0.6, vz: (Math.random() - 0.5) * 0.4,
+          life: 0.9, size: 0.26, r: 1, g: 0.92, b: 0.42, spin: 4.5,
+        });
+      }
+    }
+
     const k = Math.min(1, dt * 9);
     this.focus.x += (fx - this.focus.x) * k; this.focus.z += (fz - this.focus.z) * k;
     this.focus.y += (wantY - this.focus.y) * Math.min(1, dt * 6);

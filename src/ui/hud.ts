@@ -76,6 +76,10 @@ export class Hud {
   onQuickHealButton: () => void = () => {};
   /** カプセル切替ボタンが 押された */
   onBallCycleButton: () => void = () => {};
+  /** しのび足（ステルス）ボタンが 押された */
+  onCrouchButton: () => void = () => {};
+  /** 作戦切替ボタンが 押された */
+  onTacticButton: () => void = () => {};
 
   private root: HTMLElement;
   private atk!: Btn;
@@ -86,6 +90,8 @@ export class Hud {
   private ball!: Btn;
   private ballCycleBtn!: Btn;
   private quickHealBtn!: Btn;
+  private crouchBtn!: Btn;
+  private tacticBtn!: Btn;
   private lock!: Btn;
   private rideBtn!: Btn;
   private rideCycleBtn!: Btn;
@@ -155,6 +161,8 @@ export class Hud {
     this.ball = mk(308, 92, 27, BTN.BALL, '', 'ball');
     this.ballCycleBtn = mk(364, 92, 20, 0, '切替', '', undefined, undefined, () => this.onBallCycleButton());
     this.quickHealBtn = mk(314, 166, 25, 0, '回復', '', undefined, undefined, () => this.onQuickHealButton());
+    this.crouchBtn = mk(374, 166, 22, 0, 'しのび', '', undefined, undefined, () => this.onCrouchButton());
+    this.tacticBtn = mk(374, 166, 22, 0, '作戦', '', undefined, undefined, () => this.onTacticButton());
     this.lock = mk(236, 236, 22, 0, '', '', undefined, undefined, () => { input.lockPressed = true; });
     this.rideBtn = mk(314, 166, 28, 0, 'ライド', '', undefined, undefined, () => this.onRideButton());
     this.rideCycleBtn = mk(314, 230, 22, 0, '切替', '', undefined, undefined, () => this.onRideCycleButton());
@@ -305,11 +313,13 @@ export class Hud {
           const to = world.actors[e.to];
           const cls = to.side === 0 ? 'me-hit' : e.eff > 1 ? 'se' : e.eff < 1 ? 'nve' : '';
           this.num(e.x, scene.headY(to) - 0.2, e.z, `${e.dmg}${e.crit ? '!' : ''}`, cls);
+          if (e.combo) this.num(e.x, scene.headY(to) + 0.55, e.z, e.combo, 'se', 1.25);
           break;
         }
         case 'immune': { const a = world.actors[e.to]; this.num(a.x, scene.headY(a), a.z, 'こうかなし', 'nve'); break; }
         case 'dodge': if (e.just) { const a = world.actors[e.id]; this.num(a.x, scene.headY(a) + 0.3, a.z, 'ジャスト回避！', 'good', 0.9); } break;
         case 'break': { const a = world.actors[e.id]; this.num(a.x, scene.headY(a) + 0.5, a.z, 'ブレイク！', 'se', 1.2); break; }
+        case 'sash': { const a = world.actors[e.id]; this.say(`${a.species.name}は きあいのタスキで 持ちこたえた！`, 1.8, true); break; }
         case 'status': { const a = world.actors[e.id]; this.num(a.x, scene.headY(a) + 0.3, a.z, STATUS_NAME[e.status], 'txt', 1.1); break; }
         case 'boost': { const a = world.actors[e.id]; this.num(a.x, scene.headY(a) + 0.3, a.z, `${BOOST_NAME[e.stat]} ${e.stages > 0 ? '↑' : '↓'}`, e.stages > 0 ? 'good' : 'nve', 1.1); break; }
         case 'heal': { const a = world.actors[e.id]; if (e.amount > 0) this.num(a.x, scene.headY(a), a.z, `+${e.amount}`, 'good', 1.0); break; }
@@ -328,7 +338,10 @@ export class Hud {
           break;
         }
         case 'evolve': this.say(`✨ ${SPECIES[e.from].name}は ${SPECIES[e.to].name}に 進化した！`, 3.2, true); break;
-        case 'ballIn': if (e.behind) this.say('背後からの 不意打ち！捕獲率アップ！', 1.4, true); break;
+        case 'ballIn':
+          if (e.stealth) this.say('👁 ステルス隠密捕獲！捕獲率 大幅アップ！', 1.6, true);
+          else if (e.behind) this.say('背後からの 不意打ち！捕獲率アップ！', 1.4, true);
+          break;
         case 'ballShake': this.say('・'.repeat(e.n), 0.5, true); break;
         case 'ballBreak': this.say('ああっ、出てきて しまった！', 1.2, true); break;
         case 'ballRefuse':
@@ -352,6 +365,7 @@ export class Hud {
     const tr = world.trainer;
     const rp = world.rideProfile();
     const rideables = world.rideableSpecies();
+    const tg = targetId >= 0 ? world.actors[targetId] ?? null : null;
 
     // ── 自分 ──
     if (act) {
@@ -381,9 +395,16 @@ export class Hud {
       this.ballCycleBtn.el.style.display = 'flex';
       const heals = ctx.heals ?? 0;
       this.quickHealBtn.el.style.display = battle ? 'flex' : 'none';
+      this.tacticBtn.el.style.display = battle ? 'flex' : 'none';
+      this.crouchBtn.el.style.display = !battle && !world.rideSpecies ? 'flex' : 'none';
       if (battle) {
         this.setLabel(this.quickHealBtn, `回復<span class="sub">×${heals}</span>`);
         this.quickHealBtn.el.classList.toggle('off', heals <= 0 || act.fainted || act.hp >= act.maxHp);
+        const tLbl = world.tactic === 'aggressive' ? 'ガンガン' : world.tactic === 'defensive' ? 'まもり' : '温存';
+        this.setLabel(this.tacticBtn, `${tLbl}<span class="sub">作戦G</span>`);
+      } else if (!world.rideSpecies) {
+        this.setLabel(this.crouchBtn, `${tr?.crouching ? '解除' : 'しのび'}<span class="sub">Z</span>`);
+        this.crouchBtn.el.classList.toggle('ride-on', !!tr?.crouching);
       }
       if (battle) {
         this.cool(this.dodge, act.dodges > 0 ? 0 : act.dodgeRegen > 0 ? 1 - act.dodgeRegen / 150 : 0, act.dodges <= 0, false);
@@ -397,7 +418,14 @@ export class Hud {
         const b = this.moves[i], mv = act.moves[i];
         if (!mv) { b.el.style.display = 'none'; continue; }
         b.el.style.display = 'flex';
-        this.setLabel(b, `<span class="${mv.name.length >= 6 ? 'long' : ''}">${mv.name}</span><span class="sub">${TYPE_NAMES[mv.type]}</span>`);
+        let effBadge = '';
+        if (battle && tg && tg.onField && !tg.fainted && mv.category !== 'status') {
+          const ef = effectiveness(mv.type, tg.types);
+          if (ef === 0) effBadge = '<span style="color:#ff6a6a;font-weight:800"> ✕むこう</span>';
+          else if (ef > 1) effBadge = '<span style="color:#6cf8ff;font-weight:800"> ◎抜群</span>';
+          else if (ef < 1) effBadge = '<span style="color:#9aa4b4"> △半減</span>';
+        }
+        this.setLabel(b, `<span class="${mv.name.length >= 6 ? 'long' : ''}">${mv.name}</span><span class="sub">${TYPE_NAMES[mv.type]}${effBadge}</span>`);
         this.setIcon(b, iconUrl(`type_${mv.type}`));
         b.el.style.borderColor = TYPE_COLORS[mv.type];
         this.cool(b, act.cd[i] > 0 ? act.cd[i] / mv.cooldown : 0, dim, battle);
@@ -455,16 +483,25 @@ export class Hud {
         const rHtml = `<b>${sp.name}【${RIDE_KIND_LABEL[rp.kind]}】</b>${status}<br>${rp.feel}`;
         if (this.rideLast !== rHtml) { this.rideLast = rHtml; this.ridePill.innerHTML = rHtml; }
         this.ridePill.classList.add('show');
+      } else if (!battle && tr && (tr.crouching || tr.inGrass)) {
+        const mode = tr.crouching && tr.inGrass ? '草むら＋しゃがみ隠密' : tr.crouching ? 'しのび足中' : '草むら隠密中';
+        const rHtml = `<b>👁 ${mode}</b><br>気配を消している（背後からカプセルで超ボーナス！）`;
+        if (this.rideLast !== rHtml) { this.rideLast = rHtml; this.ridePill.innerHTML = rHtml; }
+        this.ridePill.classList.add('show');
       } else {
         this.ridePill.classList.remove('show');
       }
     }
 
-    // ── ボス専用トップバー ──
+    // ── ボス専用トップバー（技の予兆名もリアルタイム表示） ──
     const boss = battle ? world.actors.find((a) => a.side !== 0 && a.boss && a.onField && a.state !== 'faint' && world.isEngaged(a)) : null;
     if (boss) {
       if (this.bossId !== boss.species.id) { this.bossId = boss.species.id; this.bossPic.src = portraitUrl(boss.species.id); }
-      const tag = boss.enraged ? '<span class="btag">怒り</span>' : boss.state === 'break' ? '<span class="btag" style="background:#d4a020;color:#111">ブレイク</span>' : '';
+      const windup = boss.state === 'attack' && boss.attack && boss.t <= boss.attack.move.startup;
+      const tag = windup
+        ? `<span class="btag" style="background:#ff9428;color:#111">⚡ ${boss.attack!.move.name}！</span>`
+        : boss.enraged ? '<span class="btag">怒り</span>'
+        : boss.state === 'break' ? '<span class="btag" style="background:#d4a020;color:#111">ブレイク</span>' : '';
       const bHtml = `<span>ヌシ ${boss.species.name} Lv${boss.level}</span>${tag}`;
       if (this.bossName.innerHTML !== bHtml) this.bossName.innerHTML = bHtml;
       this.bossHp.style.width = `${Math.max(0, boss.hp / boss.maxHp) * 100}%`;
@@ -488,7 +525,7 @@ export class Hud {
       this.drawMinimap(ctx.zone, world, ctx.flags ?? {}, dt);
     }
 
-    // ── 相手の 表示 ──
+    // ── 相手の 表示（技予兆名も表示） ──
     const cands: Actor[] = [];
     if (act) {
       for (const a of world.actors) {
@@ -504,13 +541,14 @@ export class Hud {
       t.id = a.id;
       t.el.style.display = 'block';
       t.el.style.transform = `translate3d(${this.pt.x.toFixed(1)}px, ${(this.pt.y - 34).toFixed(1)}px, 0)`;
-      const nm = `${a.boss ? 'ヌシ ' : ''}${a.species.name} Lv${a.level}`;
+      const nm = `${a.shiny ? '★' : ''}${a.boss ? 'ヌシ ' : ''}${a.species.name} Lv${a.level}`;
       if (t.nm.textContent !== nm) t.nm.textContent = nm;
       t.hp.style.width = `${Math.max(0, a.hp / a.maxHp) * 100}%`;
       t.poise.style.width = `${Math.max(0, a.poise / a.maxPoise) * 100}%`;
       t.el.classList.toggle('target', a.id === targetId);
       t.el.classList.toggle('broken', a.state === 'break');
-      const st = a.state === 'break' ? 'ブレイク' : a.enraged ? '怒り' : a.status ? STATUS_NAME[a.status] : world.isEngaged(a) ? '' : a.behavior === 'docile' ? '（おとなしい）' : '';
+      const windup = a.state === 'attack' && a.attack && a.t <= a.attack.move.startup;
+      const st = windup ? `⚡ ${a.attack!.move.name}！` : a.state === 'break' ? 'ブレイク' : a.enraged ? '怒り' : a.status ? STATUS_NAME[a.status] : world.isEngaged(a) ? '' : a.behavior === 'docile' ? '（おとなしい）' : '';
       if (t.st.textContent !== st) t.st.textContent = st;
     }
 
@@ -533,11 +571,11 @@ export class Hud {
     }
 
     const hint = battle
-      ? (world.manual && world.engagedCount() === 0 && world.npcBattle < 0 ? 'モンスターを 操作中 ／ 「もどれ」で 主人公に もどる' : '相手の 攻撃の 直前に、受けられる 仲間へ 交代すると「ジャスト交代」')
+      ? (world.manual && world.engagedCount() === 0 && world.npcBattle < 0 ? 'モンスターを 操作中 ／ 「もどれ」で 主人公に もどる' : 'Tab ターゲット切替 ／ H クイック回復 ／ G 作戦切替 ／ 攻撃直前の交代で「ジャスト交代」')
       : ctx.talk ? `${ctx.talk}：「${ctx.talkAction ?? 'はなす'}」`
-      : world.rideSpecies && rp ? (rp.kind === 'fly' ? '飛行ライド：Space 上昇 ／ C 下降 ／ V 乗り換え ／ Shift 下車' : rp.kind === 'glide' ? '滑空ライド：Space ジャンプ＆長押し滑空 ／ V 乗り換え ／ Shift 下車' : 'ライド中：Space ジャンプ ／ V 乗り換え ／ Shift 下車')
-      : rideables.length > 0 ? 'Shift（ライドボタン）で モンスターに 乗れる ／ Space ジャンプ ／ 右上マップで ワープ'
-      : 'スティックで 歩く ／ 乗れるモンスターを 仲間にすると ライド解放 ／ 右上マップで ワープ';
+      : world.rideSpecies && rp ? (rp.kind === 'fly' ? '飛行ライド：Space 上昇 ／ C 下降 ／ V 乗り換え ／ Shift 下車 ／ 上昇気流リングで大上昇！' : rp.kind === 'glide' ? '滑空ライド：Space ジャンプ＆長押し滑空 ／ 上昇気流リングで高所へ ／ Shift 下車' : 'ライド中：Space ジャンプ ／ V 乗り換え ／ Shift 下車')
+      : rideables.length > 0 ? 'Shift ライド ／ Z しのび足（ステルス捕獲）／ X 玉替 ／ 光る結晶で素材採集＆クラフト'
+      : 'スティックで 歩く ／ Z しのび足 ／ 光るポイントで採集 ／ 右上マップでワープ';
     if (this.hint.textContent !== hint) this.hint.textContent = hint;
 
     this.perf.style.display = this.opts.perf ? 'block' : 'none';
@@ -548,9 +586,11 @@ export class Hud {
   private bakeMinimap(zone: Zone): void {
     const W = 104, ctx = this.mmBg.getContext('2d')!;
     const b = zone.def.biome ?? 'meadow';
-    const land = b === 'snow' ? '#b8d0e4' : b === 'harbor' ? '#cbb278' : b === 'volcano' ? '#584b4c' : b === 'sanctum' ? '#529488' : '#589448';
-    const wall = b === 'snow' ? '#5c7288' : b === 'harbor' ? '#6e5c42' : b === 'volcano' ? '#2c2528' : b === 'sanctum' ? '#3a3c62' : '#2f4e32';
-    const road = b === 'snow' ? '#e8f0f8' : b === 'sanctum' ? '#dcd8f0' : '#d8c28c';
+    const land = b === 'snow' ? '#b8d0e4' : b === 'harbor' ? '#cbb278' : b === 'volcano' ? '#584b4c' : b === 'sanctum' ? '#529488'
+      : b === 'canyon' ? '#b66e46' : b === 'mist' ? '#4a6b66' : b === 'ruins' ? '#4b5a82' : b === 'sea_cave' ? '#2c6076' : b === 'sky_spire' ? '#92bee2' : '#589448';
+    const wall = b === 'snow' ? '#5c7288' : b === 'harbor' ? '#6e5c42' : b === 'volcano' ? '#2c2528' : b === 'sanctum' ? '#3a3c62'
+      : b === 'canyon' ? '#623a28' : b === 'mist' ? '#2c3d44' : b === 'ruins' ? '#282f4c' : b === 'sea_cave' ? '#142a3a' : b === 'sky_spire' ? '#567298' : '#2f4e32';
+    const road = b === 'snow' ? '#e8f0f8' : b === 'sanctum' || b === 'ruins' || b === 'sky_spire' ? '#dcd8f0' : b === 'sea_cave' ? '#68c8d8' : '#d8c28c';
     ctx.fillStyle = wall;
     ctx.fillRect(0, 0, W, W);
     const step = 2;
@@ -583,6 +623,13 @@ export class Hud {
     // ジャンプ台（明るいシアン）
     ctx.fillStyle = '#50ffe8';
     for (const jp of zone.jumpPads) { ctx.beginPath(); ctx.arc(jp.x * inv, jp.z * inv, 2.2, 0, Math.PI * 2); ctx.fill(); }
+    // 上昇気流リング（シアン輪）
+    ctx.strokeStyle = '#70f8ff';
+    ctx.lineWidth = 1.2;
+    for (const th of zone.thermals) { ctx.beginPath(); ctx.arc(th.x * inv, th.z * inv, 3, 0, Math.PI * 2); ctx.stroke(); }
+    // 未採集の採集ポイント（明るい緑）
+    ctx.fillStyle = '#7cff88';
+    for (const gn of zone.gatherables) if (!flags[`gather_${gn.key}`]) { ctx.fillRect(gn.x * inv - 1.5, gn.z * inv - 1.5, 3, 3); }
     // 未解除クリスタルスイッチ（紫）
     ctx.fillStyle = '#d480ff';
     for (const sw of zone.switches) if (!flags[`sw_${sw.key}`]) ctx.fillRect(sw.x * inv - 2.5, sw.z * inv - 2.5, 5, 5);

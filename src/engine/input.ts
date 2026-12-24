@@ -39,6 +39,10 @@ export class Input {
   quickHealPressed = false;
   /** カプセル切替（X） */
   ballCyclePressed = false;
+  /** しゃがみ・しのび足切替（Z / Ctrl） */
+  crouchPressed = false;
+  /** 戦闘中の作戦切替（G） */
+  tacticPressed = false;
   /** さいごに 触った 手段（ボタンの 表示を 変える） */
   usingTouch = false;
 
@@ -114,6 +118,8 @@ export class Input {
       if (e.code === 'KeyV') this.rideCyclePressed = true;
       if (e.code === 'KeyH') this.quickHealPressed = true;
       if (e.code === 'KeyX') this.ballCyclePressed = true;
+      if (e.code === 'KeyZ' || e.code === 'ControlLeft' || e.code === 'ControlRight') this.crouchPressed = true;
+      if (e.code === 'KeyG') this.tacticPressed = true;
       if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
     });
     window.addEventListener('keyup', (e) => this.keys.delete(e.code));

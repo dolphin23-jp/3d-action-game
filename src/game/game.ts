@@ -15,8 +15,9 @@ import { BTN, type Actor, type FieldConfig, type InputFrame, type PartyMember } 
 import { World } from '../sim/world';
 import { Dialog } from '../ui/dialog';
 import { Hud, portraitUrl, type HudCtx } from '../ui/hud';
-import { buildZone, type ExitDef, type Person, type Spring, type Switch, type Treasure, type Zone } from '../world/zone';
+import { buildZone, type ExitDef, type GatherNode, type Person, type Spring, type Switch, type Treasure, type Zone } from '../world/zone';
 import { STARTER_LEVEL, TEST_PARTY, ZONES } from '../world/zones';
+import { CHAPTERS, playBossIntroCutscene, playEvolutionCutscene, showChapterBanner } from './cutscene';
 import { BALLS, HEALS, ITEMS } from './items';
 import { openBox, openEnding, openMainMenu, openShop, openStarter } from './menus';
 import { clearSave, loadSave, newSave, storeSave, type SaveData } from './save';
@@ -95,12 +96,15 @@ export class Game {
   private talkTo: Person | null = null;
   private talkIdx = -1;
   private nearTreasure: Treasure | null = null;
+  private nearGather: GatherNode | null = null;
   private nearSpring: Spring | null = null;
   private nearSwitch: Switch | null = null;
   private nearWarp = false;
   private hitstopT = 0;
   private padFlight: { sx: number; sz: number; tx: number; tz: number; t: number; dur: number } | null = null;
   private padCd = 0;
+  private thermalCd = 0;
+  private seenBossIntros = new Set<string>();
   private colosseumRound = -1;
   private colosseumNpcId = -1;
   private lastButtons = 0;
@@ -138,6 +142,8 @@ export class Game {
     this.hud.onRideCycleButton = () => { if (this.busy === 0 && this.started) this.handleRideCycle(); };
     this.hud.onQuickHealButton = () => { if (this.busy === 0 && this.started) this.handleQuickHeal(); };
     this.hud.onBallCycleButton = () => { if (this.busy === 0 && this.started) this.handleBallCycle(); };
+    this.hud.onCrouchButton = () => { if (this.busy === 0 && this.started) this.handleCrouch(); };
+    this.hud.onTacticButton = () => { if (this.busy === 0 && this.started) this.handleTacticCycle(); };
     this.loadOptions();
     this.buildWorld(this.save.zone, this.save.x >= 0 ? { x: this.save.x, z: this.save.z } : null);
     this.scene.env.tod = this.save.tod;
@@ -289,6 +295,7 @@ export class Game {
     if (!(s.items[s.ball] > 0)) s.ball = BALLS.find((b) => s.items[b] > 0) ?? 'capsule';
     this.world.ballCount = s.items[s.ball] ?? 0;
     this.world.ballBonus = ITEMS[s.ball].ball ?? 1;
+    this.world.stealthBall = !!ITEMS[s.ball].stealthBall;
     this.ctx.balls = this.world.ballCount;
     this.ctx.ballName = ITEMS[s.ball].name;
     this.ctx.heals = HEALS.reduce((sum, id) => sum + (s.items[id] ?? 0), 0);
@@ -321,21 +328,25 @@ export class Game {
       playerCtrl: 'player',
       field,
       weather: zone.def.weather,
+      shinyCharm: (s.items.shiny_charm ?? 0) > 0,
     });
     this.syncBalls();
     this.prev = new Float32Array((this.world.actors.length + 8) * 2);
     this.targetId = -1;
     this.talkTo = null;
     this.nearTreasure = null;
+    this.nearGather = null;
     this.nearSpring = null;
     this.nearSwitch = null;
     this.nearWarp = false;
     this.padFlight = null;
     this.padCd = 0;
+    this.thermalCd = 0;
     this.colosseumRound = -1;
     this.colosseumNpcId = -1;
     this.capture();
     this.scene.setZone(zone, this.world);
+    this.scene.syncGathers(s.flags);
   }
 
   /** 指定種族の 3D モデルを 先読みする（メニューの ライド選択などから 呼ぶ） */
@@ -409,6 +420,21 @@ export class Game {
     this.hud.say(`${ITEMS[s.ball].name}（×${s.items[s.ball]}）に 切り替えた`, 1.4, true);
   }
 
+  private handleCrouch(): void {
+    const w = this.world;
+    if (w.mode !== 'explore' || w.rideSpecies) { this.sfx.deny(); return; }
+    const on = w.toggleCrouch();
+    this.sfx.select();
+    this.hud.say(on ? '👁 しのび足モード（気配を消して背後捕獲を狙おう！）' : 'しのび足を 解除した', 1.4, true);
+  }
+
+  private handleTacticCycle(): void {
+    const t = this.world.cycleTactic();
+    this.sfx.select();
+    const msg = t === 'aggressive' ? '作戦：ガンガンいこうぜ！（火力重視）' : t === 'defensive' ? '作戦：いのちだいじに！（回避・守り重視）' : '作戦：技を温存（通常攻撃主体）';
+    this.hud.say(msg, 1.4, true);
+  }
+
   private async startColosseumRound(roundIdx: number): Promise<void> {
     const rd = COLOSSEUM_ROUNDS[roundIdx];
     if (!rd) return;
@@ -438,6 +464,11 @@ export class Game {
     this.zoneName.textContent = this.zone.def.name;
     this.zoneName.classList.add('show');
     this.zoneNameT = 3.2;
+    const ch = CHAPTERS.find((c) => c.zones.includes(this.zone.def.id));
+    if (ch && !this.save.flags[`ch_${ch.id}`]) {
+      this.save.flags[`ch_${ch.id}`] = 1;
+      showChapterBanner(ch);
+    }
   }
 
   private travel(e: ExitDef): void {
@@ -641,10 +672,12 @@ export class Game {
     const person = this.zone.people.find((p) => p.npc === npc);
     if (!def) return;
     s.flags[`npc_${zid}_${def.key ?? npc}`] = 1;
-    s.money += def.prize;
+    const hasCoin = this.party().some((a) => a.heldItem === 'amulet_coin');
+    const prize = Math.round(def.prize * (hasCoin ? 1.3 : 1));
+    s.money += prize;
     this.sfx.win();
     this.scene.triggerPlayerClip('cheer', 1.1);
-    this.hud.say(`${def.name}に 勝った！　賞金 ${def.prize}円`, 2.6);
+    this.hud.say(`${def.name}に 勝った！　賞金 ${prize}円${hasCoin ? '（おまもりこばんボーナス！）' : ''}`, 2.6);
     if (def.role === 'leader' && person) {
       const badgeFlag = def.badge;
       const badgeName = def.badgeName;
@@ -660,20 +693,28 @@ export class Game {
           await this.dlg.say('', [`「${badgeName}」を 手に 入れた！\n店に 新しい 品が 並ぶ ように なった。`]);
         }
         this.persist();
-        if (firstClear) openEnding(this);
+        if (firstClear) { this.bgm.play('ending'); openEnding(this); }
       });
     } else this.persist();
   }
 
-  // ── 曲 ──
+  // ── 曲（バイオーム別・昼夜別・強敵別 BGM） ──
 
   private pickBgm(force = false): void {
     const w = this.world;
     let id = this.zone.def.bgm ?? '';
-    if (w.npcBattle >= 0) {
+    // 夜間専用アレンジがあるバイオームは夜に切り替え
+    if (this.scene.env.night > 0.55) {
+      if (this.zone.def.id === 'field') id = 'mh_plains_night';
+      else if (this.zone.def.id === 'mist') id = 'mh_fogsea_night';
+    }
+    if (this.colosseumRound >= 0) {
+      id = 'champion_battle';
+    } else if (w.npcBattle >= 0) {
       const def = this.zone.def.npcs[w.npcBattle];
       const key = def?.key ?? '';
-      if (key.includes('kurogane')) id = 'villain_battle';
+      if (key === 'champion_homura' || key === 'sky_spire_master') id = 'champion_battle';
+      else if (key.includes('kurogane')) id = 'villain_battle';
       else if (key.startsWith('rival_')) id = 'rival_battle';
       else id = def?.role === 'leader' ? 'leader_battle' : 'trainer_battle';
     } else if (w.mode === 'battle' && w.engagedCount() > 0) {
@@ -789,7 +830,21 @@ export class Game {
             else this.sfx.jump();
             break;
           case 'faint': this.sfx.faint(); break;
-          case 'engage': this.sfx.engage(); this.see(w.actors[e.id].species.id, 1); this.bgmT = 0; break;
+          case 'engage': {
+            this.sfx.engage();
+            const ea = w.actors[e.id];
+            this.see(ea.species.id, 1);
+            this.bgmT = 0;
+            if (ea?.boss) {
+              const introKey = `${this.zone.def.id}_${ea.species.id}`;
+              if (!this.seenBossIntros.has(introKey)) {
+                this.seenBossIntros.add(introKey);
+                this.sfx.enrage();
+                void this.script(() => playBossIntroCutscene(this, ea));
+              }
+            }
+            break;
+          }
           case 'npcBattle': {
             this.sfx.engage();
             const def = this.zone.def.npcs[e.npc];
@@ -813,9 +868,7 @@ export class Game {
             void this.ensure(e.to);
             const evA = w.actors[e.id];
             if (evA) {
-              const ey = this.zone.heightAt(evA.x, evA.z);
-              this.scene.vfx.onRideJump(evA.x, ey, evA.z, 'fly');
-              this.scene.addShake(0.28);
+              void this.script(() => playEvolutionCutscene(this, evA, e.from, e.to));
             }
             break;
           }
@@ -838,7 +891,8 @@ export class Game {
         }
       }
     }
-    // 出入口 & ジャンプ台
+    // 出入口 & ジャンプ台 & 上昇気流リング & 採集オート回収
+    if (this.thermalCd > 0) this.thermalCd = Math.max(0, this.thermalCd - STEP);
     const tr = w.trainer;
     if (tr && w.mode === 'explore' && this.busy === 0) {
       if (tr.alt < 2.2) {
@@ -856,14 +910,54 @@ export class Game {
           }
         }
       }
+      // 上昇気流リング（滑空・飛行ライドで大上昇！）
+      for (const th of this.zone.thermals) {
+        const dx = tr.x - th.x, dz = tr.z - th.z;
+        if (dx * dx + dz * dz < th.r * th.r && tr.alt < th.boostAlt) {
+          const rp = w.rideProfile();
+          tr.alt = Math.min(th.boostAlt, tr.alt + 14 * STEP);
+          tr.vy = Math.max(tr.vy, rp?.kind === 'fly' ? 9.5 : 11.5);
+          if (rp?.kind === 'glide') tr.gliding = true;
+          else if (rp?.kind === 'fly') tr.flying = true;
+          if (this.thermalCd <= 0) {
+            this.thermalCd = 1.6;
+            this.sfx.rideGlide();
+            this.scene.vfx.onRideJump(th.x, th.y + tr.alt * 0.4, th.z, 'fly');
+            this.hud.say(`🌪 ${th.label}に 乗った！`, 1.4, true);
+          }
+          break;
+        }
+      }
+      // 採集ポイントに すぐ近づいたらワンタッチ自動採集
+      if (tr.alt < 1.5) {
+        for (const gn of this.zone.gatherables) {
+          if (this.save.flags[`gather_${gn.key}`]) continue;
+          const dx = tr.x - gn.x, dz = tr.z - gn.z;
+          if (dx * dx + dz * dz < 1.8 * 1.8) {
+            this.harvestGather(gn);
+            break;
+          }
+        }
+      }
     }
   }
 
-  /** 話しかけられる 相手・宝箱・クリスタルスイッチ・いやしの泉・ワープストーンを 探す */
+  private harvestGather(gn: GatherNode): void {
+    const s = this.save;
+    s.flags[`gather_${gn.key}`] = 1;
+    s.items[gn.mat] = (s.items[gn.mat] ?? 0) + gn.count;
+    this.scene.syncGathers(s.flags);
+    this.sfx.select();
+    this.scene.vfx.onHeal(gn.x, gn.y, gn.z);
+    this.hud.say(`✨ 採集！ ${gn.label} ×${gn.count} を 手に入れた！`, 1.8, true);
+    this.persist();
+  }
+
+  /** 話しかけられる 相手・宝箱・採集・クリスタルスイッチ・いやしの泉・ワープストーンを 探す */
   private findTalk(): void {
     const w = this.world, tr = w.trainer;
     this.talkTo = null; this.talkIdx = -1;
-    this.nearTreasure = null; this.nearSpring = null; this.nearSwitch = null; this.nearWarp = false;
+    this.nearTreasure = null; this.nearGather = null; this.nearSpring = null; this.nearSwitch = null; this.nearWarp = false;
     if (!tr || w.mode !== 'explore' || tr.alt > 2.2) {
       this.scene.hintAt = null; this.ctx.talk = null; this.ctx.talkAction = undefined; return;
     }
@@ -900,6 +994,17 @@ export class Game {
         this.ctx.talk = 'たからばこ';
         this.ctx.talkAction = 'あける';
         this.scene.hintAt = { x: t.x, y: t.y + 1.35, z: t.z };
+        return;
+      }
+    }
+    for (const gn of this.zone.gatherables) {
+      if (this.save.flags[`gather_${gn.key}`]) continue;
+      const d = (gn.x - tr.x) * (gn.x - tr.x) + (gn.z - tr.z) * (gn.z - tr.z);
+      if (d < TALK_RANGE * TALK_RANGE) {
+        this.nearGather = gn;
+        this.ctx.talk = gn.label;
+        this.ctx.talkAction = '採集';
+        this.scene.hintAt = { x: gn.x, y: gn.y + 1.4, z: gn.z };
         return;
       }
     }
@@ -961,6 +1066,10 @@ export class Game {
       });
       return;
     }
+    if (this.nearGather) {
+      this.harvestGather(this.nearGather);
+      return;
+    }
     if (this.nearSpring) {
       const sp = this.nearSpring;
       this.world.healParty();
@@ -999,6 +1108,10 @@ export class Game {
     inp.quickHealPressed = false;
     const ballCycleKey = inp.ballCyclePressed;
     inp.ballCyclePressed = false;
+    const crouchKey = inp.crouchPressed;
+    inp.crouchPressed = false;
+    const tacticKey = inp.tacticPressed;
+    inp.tacticPressed = false;
     if (inp.pausePressed) {
       inp.pausePressed = false;
       if (this.hud.menuOpen) this.hud.toggleMenu(false);
@@ -1016,8 +1129,10 @@ export class Game {
       if (rideCycleKey && this.world.mode === 'explore') this.handleRideCycle();
       if (healKey) this.handleQuickHeal();
       if (ballCycleKey) this.handleBallCycle();
+      if (crouchKey && this.world.mode === 'explore') this.handleCrouch();
+      if (tacticKey && this.world.mode === 'battle') this.handleTacticCycle();
       this.findTalk();
-      if (talkKey && this.world.mode === 'explore' && (this.talkTo || this.nearSwitch || this.nearTreasure || this.nearSpring || this.nearWarp)) this.interact();
+      if (talkKey && this.world.mode === 'explore' && (this.talkTo || this.nearSwitch || this.nearTreasure || this.nearGather || this.nearSpring || this.nearWarp)) this.interact();
     }
     if (running && this.busy === 0) {
       this.updateTarget(cycle);

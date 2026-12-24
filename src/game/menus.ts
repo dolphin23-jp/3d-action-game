@@ -9,10 +9,10 @@ import { TYPE_COLORS, TYPE_NAMES } from '../sim/types';
 import { iconUrl, portraitUrl } from '../ui/hud';
 import { STARTERS, ZONE_ORDER, ZONES } from '../world/zones';
 import type { Game } from './game';
-import { BALLS, ITEMS, SHOP } from './items';
+import { BALLS, ITEMS, MATERIALS, RECIPES, SHOP } from './items';
 import { QUESTS, claimQuest, claimableCount, isClaimed } from './quests';
 
-export type Tab = 'party' | 'bag' | 'map' | 'quests' | 'dex' | 'opts';
+export type Tab = 'party' | 'bag' | 'craft' | 'map' | 'quests' | 'dex' | 'opts';
 
 const BIOME_BADGE: Record<string, string> = {
   meadow: 'badge_meadow',
@@ -23,6 +23,8 @@ const BIOME_BADGE: Record<string, string> = {
   canyon: 'badge_volcano',
   mist: 'badge_snow',
   ruins: 'badge_sky',
+  sea_cave: 'badge_harbor',
+  sky_spire: 'badge_sky',
 };
 const RIDE_BADGE = { land: '陸ライド', water: '水ライド', glide: '滑空ライド', fly: '飛行ライド' } as const;
 const STAT_META: [string, string][] = [
@@ -92,7 +94,7 @@ export function openMainMenu(g: Game, tab: Tab = 'party', sub = -1, dexId?: stri
     head(g, p, 'メニュー');
     const tabs = h('div', 'tabs', p);
     const claimable = claimableCount(g.save);
-    const names: [Tab, string][] = [['party', 'てもち'], ['bag', 'バッグ'], ['map', 'ちず'], ['quests', 'クエスト'], ['dex', 'ずかん'], ['opts', 'せってい']];
+    const names: [Tab, string][] = [['party', 'てもち'], ['bag', 'バッグ'], ['craft', 'クラフト'], ['map', 'ちず'], ['quests', 'クエスト'], ['dex', 'ずかん'], ['opts', 'せってい']];
     for (const [t, n] of names) {
       const b = button(tabs, n, () => { g.sfx.select(); openMainMenu(g, t); }, t === tab);
       if (t === 'quests' && claimable > 0) h('span', 'tab-dot', b);
@@ -100,6 +102,7 @@ export function openMainMenu(g: Game, tab: Tab = 'party', sub = -1, dexId?: stri
     button(tabs, 'とじる', () => g.hud.toggleMenu(false));
     if (tab === 'party') partyTab(g, p, sub);
     else if (tab === 'bag') bagTab(g, p, sub);
+    else if (tab === 'craft') craftTab(g, p);
     else if (tab === 'map') mapTab(g, p);
     else if (tab === 'quests') questsTab(g, p);
     else if (tab === 'dex') {
@@ -183,8 +186,14 @@ function bagTab(g: Game, p: HTMLElement, using: number): void {
     const acts = h('div', 'acts', card);
     if (it.ball) {
       button(acts, s.ball === id ? '使用中' : 'これを 使う', () => { g.persist(); s.ball = id; g.syncBalls(); g.sfx.select(); openMainMenu(g, 'bag'); }, s.ball === id);
+    } else if (it.keyItem) {
+      button(acts, '✨発動中', () => {}, true, true);
+    } else if (it.mat) {
+      button(acts, 'クラフトへ', () => { g.sfx.select(); openMainMenu(g, 'craft'); });
     } else if (it.held) {
       button(acts, '持たせる', () => { g.sfx.select(); openMainMenu(g, 'bag', using === k ? -1 : k); }, using === k, !explore);
+    } else if (it.mint) {
+      button(acts, 'つかう', () => { g.sfx.select(); openMainMenu(g, 'bag', using === k ? -1 : k); }, using === k, !explore);
     } else {
       button(acts, 'つかう', () => { g.sfx.select(); openMainMenu(g, 'bag', using === k ? -1 : k); }, using === k);
     }
@@ -199,7 +208,19 @@ function bagTab(g: Game, p: HTMLElement, using: number): void {
           openMainMenu(g, 'bag', s.items[id] > 0 ? k : -1);
         }, false, !explore || a.heldItem === id);
       });
-    } else if (using === k && !it.ball) {
+    } else if (using === k && it.mint) {
+      g.party().forEach((a, i) => {
+        const curNat = a.nature && NATURES[a.nature] ? NATURES[a.nature].name : 'まじめ';
+        const { acts: ac } = actorCard(p, a, `現在の性格：${curNat} → ${NATURES[it.mint!].name}`);
+        button(ac, '変更', () => {
+          if (!w.setNature(i, it.mint!)) { g.sfx.deny(); return; }
+          s.items[id]--;
+          g.sfx.levelUp(); g.partyChanged();
+          g.hud.say(`${a.species.name}の 性格が「${NATURES[it.mint!].name}」に 変わった！`, 2.4, true);
+          openMainMenu(g, 'bag', s.items[id] > 0 ? k : -1);
+        }, false, !explore || a.nature === it.mint);
+      });
+    } else if (using === k && !it.ball && !it.mat && !it.keyItem) {
       g.party().forEach((a, i) => {
         const ok = it.revive ? a.fainted : !a.fainted && a.hp < a.maxHp;
         const { acts: ac } = actorCard(p, a, `HP ${Math.max(0, Math.ceil(a.hp))}/${a.maxHp}`);
@@ -213,6 +234,40 @@ function bagTab(g: Game, p: HTMLElement, using: number): void {
     }
   });
   void BALLS;
+}
+
+function craftTab(g: Game, p: HTMLElement): void {
+  const s = g.save;
+  const matText = MATERIALS.map((m) => `${ITEMS[m].name}×${s.items[m] ?? 0}`).join(' ／ ');
+  h('div', 'note', p, `各地の 光る採集ポイントで 素材を 集めて、強力な カプセル・もちもの・性格ミント・ひかるおまもりを クラフトしよう！\n所持素材：${matText}`);
+  for (const r of RECIPES) {
+    const out = ITEMS[r.out];
+    if (!out) continue;
+    const alreadyKey = !!out.keyItem && (s.items[r.out] ?? 0) > 0;
+    const can = !alreadyKey && Object.entries(r.cost).every(([m, n]) => (s.items[m] ?? 0) >= n);
+    const reqs = Object.entries(r.cost).map(([m, n]) => {
+      const have = s.items[m] ?? 0;
+      const col = have >= n ? '#78f098' : '#ff8a7a';
+      return `<span style="color:${col}">${ITEMS[m]?.name ?? m} ${have}/${n}</span>`;
+    }).join('　');
+    const card = h('div', `card${can ? '' : ' down'}`, p);
+    const ic = h('img', 'item-ic', card); ic.src = iconUrl(out.icon); ic.alt = '';
+    const info = h('div', 'info', card);
+    info.innerHTML = `<b>${out.name}${r.count > 1 ? ` ×${r.count}` : ''}</b>　<small>所持 ${s.items[r.out] ?? 0}</small><br>${r.note}<br>${reqs}`;
+    const acts = h('div', 'acts', card);
+    button(acts, alreadyKey ? '所持済' : 'つくる', () => {
+      if (!can) { g.sfx.deny(); return; }
+      for (const [m, n] of Object.entries(r.cost)) s.items[m] = Math.max(0, (s.items[m] ?? 0) - n);
+      s.items[r.out] = (s.items[r.out] ?? 0) + r.count;
+      s.flags.craft_count = (s.flags.craft_count ?? 0) + 1;
+      if (r.out === 'shiny_charm') g.world.shinyCharm = true;
+      g.sfx.caught();
+      g.syncBalls();
+      g.persist();
+      g.hud.say(`クラフト成功！ ${out.name}${r.count > 1 ? ` ×${r.count}` : ''}を 作った！`, 2.4, true);
+      openMainMenu(g, 'craft');
+    }, can, !can);
+  }
 }
 
 function mapTab(g: Game, p: HTMLElement): void {

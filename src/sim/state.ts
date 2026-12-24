@@ -101,6 +101,8 @@ export interface Actor {
   nature?: NatureId;
   /** もちもの（バトル効果を発揮） */
   heldItem?: string;
+  /** きあいのタスキ発動済みフラグ */
+  sashUsed?: boolean;
 
   maxHp: number;
   hp: number;
@@ -231,7 +233,13 @@ export interface Trainer {
   onWater: boolean;
   /** 旋回バンク角（-1〜+1。描画用） */
   bank: number;
+  /** しゃがみ・しのび足中（徒歩時：敵の索敵半径を大幅縮小＆捕獲ボーナス） */
+  crouching: boolean;
+  /** 背の高い草むらに隠れている（ステルス隠密中） */
+  inGrass: boolean;
 }
+
+export type AiTactic = 'aggressive' | 'defensive' | 'conserve';
 
 export interface Npc {
   id: number;
@@ -257,12 +265,13 @@ export interface Threat {
 
 export type SimEvent =
   | { t: 'attack'; id: number; slot: number; move: string }
-  | { t: 'hit'; from: number; to: number; dmg: number; eff: number; crit: boolean; x: number; z: number; type: TypeId }
+  | { t: 'hit'; from: number; to: number; dmg: number; eff: number; crit: boolean; x: number; z: number; type: TypeId; combo?: string }
   | { t: 'immune'; to: number }
   | { t: 'dodge'; id: number; just: boolean }
   | { t: 'spot'; x: number; z: number; radius: number; type: TypeId }
   | { t: 'ring'; x: number; z: number; radius: number; type: TypeId }
   | { t: 'break'; id: number }
+  | { t: 'sash'; id: number }
   | { t: 'faint'; id: number }
   | { t: 'swap'; side: number; from: number; to: number; just: boolean; misread: boolean }
   | { t: 'status'; id: number; status: StatusId }
@@ -279,7 +288,7 @@ export type SimEvent =
   | { t: 'learn'; id: number; move: string; equipped: boolean }
   | { t: 'evolve'; id: number; from: string; to: string }
   | { t: 'ballThrow'; ball: number; target: number }
-  | { t: 'ballIn'; ball: number; target: number; behind?: boolean }
+  | { t: 'ballIn'; ball: number; target: number; behind?: boolean; stealth?: boolean }
   | { t: 'ballShake'; ball: number; n: number }
   | { t: 'ballBreak'; ball: number; target: number }
   | { t: 'ballRefuse'; reason: 'none' | 'trainer' | 'boss' | 'far' }
@@ -298,6 +307,8 @@ export interface Ground {
   flyWalkable?(x: number, z: number): boolean;
   /** 水面上かどうか（波しぶき・水上ライド判定用） */
   isWater?(x: number, z: number): boolean;
+  /** 草むら隠密エリアかどうか（ステルス捕獲・索敵低下） */
+  tallGrassAt?(x: number, z: number): boolean;
   /** 円の 障害物から 押し出す（p を 書きかえる） */
   pushOut(p: { x: number; z: number }, r: number): void;
 }
@@ -368,6 +379,10 @@ export interface WorldConfig {
   /** カプセルの 数と、捕まえやすさの 倍率 */
   balls?: number;
   ballBonus?: number;
+  /** ステルス特化カプセル装備中 */
+  stealthBall?: boolean;
+  /** ひかるおまもり所持（色違い率 4 倍） */
+  shinyCharm?: boolean;
   /** 1 対 1 の 試合（画面なしの 計測など） */
   foe?: { party: PartyMember[]; aiLevel: number };
   /** バイオームの 天候（属性威力補正） */

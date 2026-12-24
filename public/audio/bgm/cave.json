@@ -1,0 +1,12 @@
+{
+  "loopStart": 2.716735,
+  "loopEnd": 48.716735,
+  "sampleRate": 44100,
+  "loopStartSample": 119808,
+  "loopEndSample": 2148408,
+  "matchScore": 0.9941,
+  "waveCorr": 0.9102,
+  "source": "cave.mp3",
+  "model": "lyria-3.5",
+  "loudnessTarget": -16.0
+}

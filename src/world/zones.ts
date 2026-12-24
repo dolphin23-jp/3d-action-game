@@ -210,6 +210,10 @@ export const ZONE_FIELD: ZoneDef = {
     { x: 278, z: 258, tx: 340, tz: 222 },
     { x: 212, z: 294, tx: 146, tz: 286 },
   ],
+  thermals: [
+    { x: 266, z: 236, boostAlt: 14, label: '草原の上昇気流' },
+    { x: 356, z: 272, boostAlt: 16, label: '丘の上昇気流' },
+  ],
   exits: [
     { x: 244, z: 91.5, r: 3, to: 'town', tx: 203, tz: 128, label: 'コモレビの さと' },
     { x: 422, z: 242, r: 3.4, to: 'harbor', tx: 76, tz: 192, label: 'シオカゼの みなと・さばく' },
@@ -321,9 +325,14 @@ export const ZONE_HARBOR: ZoneDef = {
   jumpPads: [
     { x: 220, z: 196, tx: 274, tz: 192 },
   ],
+  thermals: [
+    { x: 184, z: 148, boostAlt: 15, label: '海風の上昇気流' },
+    { x: 264, z: 168, boostAlt: 16, label: '砂丘の上昇気流' },
+  ],
   exits: [
     { x: 66, z: 192, r: 3.4, to: 'field', tx: 412, tz: 242, label: 'ワカクサの はら' },
     { x: 192, z: 304, r: 3.4, to: 'canyon', tx: 256, tz: 92, label: 'ミハテの けいこく' },
+    { x: 192, z: 86, r: 3.6, to: 'sea_cave', tx: 192, tz: 302, label: 'うみどりの かいていどうくつ' },
   ],
   people: [
     {
@@ -659,6 +668,11 @@ export const ZONE_SANCTUM: ZoneDef = {
     { x: 214, z: 192, tx: 274, tz: 192 },
     { x: 192, z: 166, tx: 192, tz: 120 },
   ],
+  thermals: [
+    { x: 164, z: 192, boostAlt: 18, label: '天穹の上昇気流' },
+    { x: 236, z: 146, boostAlt: 20, label: '星風の上昇気流' },
+    { x: 148, z: 146, boostAlt: 20, label: '龍脈の上昇気流' },
+  ],
   switches: [
     { key: 'sanctum_gate', x: 174, z: 176, gateX: 164, gateZ: 164, rewardItem: 'elixir', rewardCount: 3, rewardMoney: 3000, label: '天穹の封印を解いた！まんたんのくすり 3こと 3000円' },
   ],
@@ -666,6 +680,7 @@ export const ZONE_SANCTUM: ZoneDef = {
     { x: 192, z: 314, r: 3.4, to: 'snow', tx: 192, tz: 76, label: 'ギンセツの とうげ' },
     { x: 66, z: 192, r: 3.4, to: 'volcano', tx: 192, tz: 306, label: 'エンザンと ゆのさと' },
     { x: 302, z: 244, r: 3.4, to: 'ruins', tx: 96, tz: 256, label: 'こだい せいしょういせき' },
+    { x: 284, z: 146, r: 3.6, to: 'sky_spire', tx: 192, tz: 308, label: 'てんくうの そらとう' },
   ],
   people: [
     {
@@ -720,7 +735,7 @@ export const ZONE_CANYON: ZoneDef = {
   camp: { x: 256, z: 256 },
   start: { x: 256, z: 92 },
   warpStone: { x: 248, z: 248 },
-  bgm: 'mh_plains',
+  bgm: 'mh_canyon',
   basins: [
     { x: 156, z: 176, r: 34, depth: 16 },
   ],
@@ -760,6 +775,10 @@ export const ZONE_CANYON: ZoneDef = {
   jumpPads: [
     { x: 256, z: 296, tx: 256, tz: 368 },
     { x: 300, z: 256, tx: 376, tz: 256 },
+  ],
+  thermals: [
+    { x: 318, z: 204, boostAlt: 18, label: '渓谷の熱上昇気流' },
+    { x: 196, z: 320, boostAlt: 18, label: '岩棚の上昇気流' },
   ],
   switches: [
     { key: 'canyon_gate', x: 152, z: 256, gateX: 138, gateZ: 256, rewardItem: 'wise_glasses', rewardCount: 1, rewardMoney: 2000, label: '渓谷の封印を解いた！ものしりメガネと 2000円' },
@@ -815,7 +834,7 @@ export const ZONE_MIST: ZoneDef = {
   camp: { x: 256, z: 256 },
   start: { x: 96, z: 256 },
   warpStone: { x: 248, z: 248 },
-  bgm: 'mh_mystery',
+  bgm: 'mh_fogsea',
   basins: [
     { x: 164, z: 164, r: 34, depth: 15 },
     { x: 348, z: 348, r: 34, depth: 15 },
@@ -953,12 +972,18 @@ export const ZONE_RUINS: ZoneDef = {
     { x: 256, z: 204, tx: 256, tz: 132 },
     { x: 304, z: 256, tx: 376, tz: 256 },
   ],
+  thermals: [
+    { x: 214, z: 214, boostAlt: 18, label: '星晶の上昇気流' },
+    { x: 298, z: 214, boostAlt: 18, label: '星晶の上昇気流' },
+    { x: 256, z: 148, boostAlt: 22, label: '遺跡大気流' },
+  ],
   switches: [
     { key: 'ruins_gate', x: 256, z: 214, gateX: 256, gateZ: 196, rewardItem: 'elixir', rewardCount: 5, rewardMoney: 6000, label: '星晶遺跡の封印を解いた！まんたんのくすり 5こと 6000円' },
   ],
   exits: [
     { x: 256, z: 428, r: 3.6, to: 'mist', tx: 256, tz: 92, label: 'きりの こと' },
     { x: 78, z: 256, r: 3.6, to: 'sanctum', tx: 290, tz: 240, label: 'テンキュウの せいどう' },
+    { x: 256, z: 96, r: 3.6, to: 'sky_spire', tx: 192, tz: 308, label: 'てんくうの そらとう' },
   ],
   people: [
     {
@@ -988,19 +1013,217 @@ export const ZONE_RUINS: ZoneDef = {
   ],
 };
 
+// ── フェーズ 3 新ダンジョン 2 箇所（水上ライド海底洞窟 ＆ 飛行・滑空ライド天空螺旋塔） ──
+
+export const ZONE_SEA_CAVE: ZoneDef = {
+  id: 'sea_cave',
+  name: 'うみどりの かいていどうくつ',
+  kind: 'field',
+  biome: 'sea_cave',
+  weather: 'rain',
+  levelRange: [30, 50],
+  desc: '蒼く発光する海底晶洞ダンジョン。水上ライドで潮の水路を渡り、封印と深海の主ワダツミに挑む。',
+  seed: 20261231,
+  size: 384,
+  relief: 0.5,
+  rim: 42,
+  woods: 0.2,
+  camp: { x: 192, z: 252 },
+  start: { x: 192, z: 302 },
+  warpStone: { x: 184, z: 258 },
+  bgm: 'cave',
+  basins: [
+    { x: 118, z: 188, r: 34, depth: 14 },
+    { x: 266, z: 188, r: 34, depth: 14 },
+  ],
+  hills: [
+    { x: 192, z: 108, r: 44, h: 6 },
+  ],
+  flats: [
+    { x: 192, z: 306, r: 18 },
+    { x: 192, z: 252, r: 24 },
+    { x: 192, z: 188, r: 22 },
+    { x: 192, z: 108, r: 24 },
+    { x: 108, z: 120, r: 18 },
+    { x: 276, z: 120, r: 18 },
+  ],
+  paths: [
+    [[192, 310], [192, 252], [192, 188], [192, 108]],
+    [[192, 188], [148, 152], [108, 120]],
+    [[192, 188], [236, 152], [276, 120]],
+  ],
+  buildings: [
+    { model: 'bld_cave_mouth', x: 192, z: 320, rot: 180, w: 7.0, d: 5.5, s: 1.15 },
+    { model: 'bld_boss_altar', x: 192, z: 92, rot: 0, w: 5.0, d: 5.0, s: 1.15 },
+  ],
+  placed: [
+    { model: 'prop_crystal_cluster', x: 176, z: 224, r: 0.7 },
+    { model: 'prop_crystal_cluster', x: 208, z: 224, r: 0.7 },
+    { model: 'prop_crystal_cluster', x: 176, z: 148, r: 0.7, s: 1.3 },
+    { model: 'prop_crystal_cluster', x: 208, z: 148, r: 0.7, s: 1.3 },
+    { model: 'prop_nushi_nest', x: 192, z: 108, s: 1.35 },
+  ],
+  treasures: [
+    { key: 'sea_cave_chest_1', x: 108, z: 120, model: 'prop_treasure_crystal', item: 'focus_sash', count: 1, label: 'きあいのタスキ（もちもの）' },
+    { key: 'sea_cave_chest_2', x: 276, z: 120, model: 'prop_treasure_crystal', item: 'mint_modest', count: 1, money: 3500, label: 'ひかえめミントと 3500円' },
+  ],
+  springs: [{ x: 210, z: 256 }],
+  jumpPads: [
+    { x: 192, z: 228, tx: 192, tz: 162 },
+  ],
+  thermals: [
+    { x: 152, z: 188, boostAlt: 15, label: '海底間欠泉の気流' },
+    { x: 232, z: 188, boostAlt: 15, label: '海底間欠泉の気流' },
+  ],
+  switches: [
+    { key: 'sea_cave_gate_1', x: 166, z: 188, gateX: 180, gateZ: 176, rewardItem: 'ultra_capsule', rewardCount: 5, rewardMoney: 2500, label: '西の潮封印を解いた！ウルトラカプセル 5こと 2500円' },
+    { key: 'sea_cave_gate_2', x: 218, z: 188, gateX: 204, gateZ: 176, rewardItem: 'mat_crystal', rewardCount: 4, rewardMoney: 2500, label: '東の潮封印を解いた！ひかりの欠片 4こと 2500円' },
+  ],
+  exits: [
+    { x: 192, z: 312, r: 3.6, to: 'harbor', tx: 192, tz: 98, label: 'シオカゼの みなと・さばく' },
+  ],
+  people: [
+    {
+      key: 'sea_cave_diver', name: '深海調査員 アオイ', model: 'chr_sailor', x: 178, z: 262, face: 20, role: 'heal',
+      lines: ['ここは 海底晶洞「うみどりの かいていどうくつ」だ！', '水上ライドで 水脈を 駆け抜けて 探索しよう。傷ついた 仲間を 回復するぞ！'],
+    },
+  ],
+  herds: [
+    { species: 'umimou', level: 32, count: 2, x: 168, z: 224, behavior: 'docile' },
+    { species: 'sangohime', level: 38, count: 2, x: 216, z: 224, behavior: 'docile' },
+    { species: 'tamategame', level: 38, count: 2, x: 156, z: 160, behavior: 'territorial' },
+    { species: 'tsurugiuo', level: 40, count: 2, x: 228, z: 160, behavior: 'territorial' },
+    { species: 'gangaze', level: 40, count: 2, x: 132, z: 134, behavior: 'territorial' },
+    { species: 'shiokaze', level: 42, count: 1, x: 252, z: 134, behavior: 'territorial' },
+    { species: 'ikariika', level: 44, count: 1, x: 192, z: 152, behavior: 'territorial', boss: true, moves: ['oonami_zabun', 'hagane_issen', 'mizukiri_yaiba', 'mamori_kamae'] },
+    { species: 'wadatsumi', level: 48, count: 1, x: 192, z: 108, behavior: 'territorial', boss: true, moves: ['suiryuu_hou', 'oonami_zabun', 'ryuu_tosshin', 'hoshi_ryuusei'] },
+  ],
+  npcs: [
+    {
+      key: 'sea_cave_guard', name: '潮洞の守護者 シオネ', model: 'chr_fisher', role: 'leader', x: 192, z: 188, face: 0, aiLevel: 3, auto: false, prize: 5500,
+      party: [{ species: 'sangohime', level: 42 }, { species: 'ikariika', level: 44 }, { species: 'shiokaze', level: 46 }],
+      lines: ['海底洞窟の 最深部へ 進むなら、私の 海流チームを 打ち破ってみせなさい！'],
+      after: ['お見事……！ 奥の 祭壇には 深海の 守護竜 ワダツミが 眠っています。'],
+    },
+  ],
+};
+
+export const ZONE_SKY_SPIRE: ZoneDef = {
+  id: 'sky_spire',
+  name: 'てんくうの そらとう',
+  kind: 'field',
+  biome: 'sky_spire',
+  weather: 'wind',
+  levelRange: [48, 66],
+  desc: '上昇気流リングが幾重にも連なる白亜の空中螺旋塔。滑空・飛行ライドで天頂の星龍に挑む最終ダンジョン。',
+  seed: 20261232,
+  size: 384,
+  relief: 0.48,
+  rim: 42,
+  woods: 0.25,
+  camp: { x: 192, z: 266 },
+  start: { x: 192, z: 308 },
+  warpStone: { x: 184, z: 272 },
+  bgm: 'tower',
+  basins: [
+    { x: 112, z: 248, r: 28, depth: 12 },
+    { x: 272, z: 248, r: 28, depth: 12 },
+  ],
+  hills: [
+    { x: 192, z: 112, r: 64, h: 14 },
+  ],
+  flats: [
+    { x: 192, z: 310, r: 18 },
+    { x: 192, z: 266, r: 24 },
+    { x: 118, z: 188, r: 20 },
+    { x: 266, z: 188, r: 20 },
+    { x: 192, z: 188, r: 22 },
+    { x: 192, z: 112, r: 28 },
+  ],
+  paths: [
+    [[192, 314], [192, 266], [192, 188], [192, 112]],
+    [[192, 188], [118, 188], [150, 140], [192, 112]],
+    [[192, 188], [266, 188], [234, 140], [192, 112]],
+  ],
+  buildings: [
+    { model: 'bld_sky_observatory', x: 192, z: 88, rot: 0, w: 7.4, d: 7.4, s: 1.2 },
+    { model: 'bld_crystal_sanctum', x: 118, z: 168, rot: 0, w: 9.0, d: 7.4, s: 1.0 },
+    { model: 'bld_temple_dragon', x: 266, z: 168, rot: 0, w: 8.6, d: 7.0, s: 1.0 },
+    { model: 'bld_boss_altar', x: 192, z: 112, rot: 0, w: 5.0, d: 5.0, s: 1.2 },
+  ],
+  placed: [
+    { model: 'prop_sky_pillar', x: 176, z: 230, r: 0.7 },
+    { model: 'prop_sky_pillar', x: 208, z: 230, r: 0.7 },
+    { model: 'prop_sky_pillar', x: 172, z: 146, r: 0.7 },
+    { model: 'prop_sky_pillar', x: 212, z: 146, r: 0.7 },
+    { model: 'prop_floating_rock', x: 150, z: 112 },
+    { model: 'prop_floating_rock', x: 234, z: 112 },
+    { model: 'prop_nushi_nest', x: 192, z: 112, s: 1.45 },
+  ],
+  treasures: [
+    { key: 'sky_spire_chest_1', x: 118, z: 196, model: 'prop_treasure_crystal', item: 'life_orb', count: 1, label: 'いのちのしずく（もちもの）' },
+    { key: 'sky_spire_chest_2', x: 266, z: 196, model: 'prop_treasure_crystal', item: 'amulet_coin', count: 1, money: 8000, label: 'おまもりこばんと 8000円' },
+    { key: 'sky_spire_chest_3', x: 192, z: 142, model: 'prop_treasure_crystal', item: 'mint_timid', count: 2, label: 'おくびょうミント 2こ' },
+  ],
+  springs: [{ x: 212, z: 270 }],
+  jumpPads: [
+    { x: 192, z: 240, tx: 192, tz: 196 },
+    { x: 192, z: 168, tx: 192, tz: 126 },
+  ],
+  thermals: [
+    { x: 158, z: 232, boostAlt: 18, label: '第1層 上昇気流リング' },
+    { x: 226, z: 232, boostAlt: 18, label: '第1層 上昇気流リング' },
+    { x: 132, z: 188, boostAlt: 22, label: '第2層 天空気流リング' },
+    { x: 252, z: 188, boostAlt: 22, label: '第2層 天空気流リング' },
+    { x: 192, z: 152, boostAlt: 26, label: '頂上 大気流リング' },
+  ],
+  switches: [
+    { key: 'sky_spire_gate_1', x: 132, z: 178, gateX: 146, gateZ: 178, rewardItem: 'ultra_capsule', rewardCount: 6, rewardMoney: 4000, label: '左翼の星封印を解いた！ウルトラカプセル 6こと 4000円' },
+    { key: 'sky_spire_gate_2', x: 252, z: 178, gateX: 238, gateZ: 178, rewardItem: 'elixir', rewardCount: 4, rewardMoney: 4000, label: '右翼の星封印を解いた！まんたんのくすり 4こと 4000円' },
+  ],
+  exits: [
+    { x: 192, z: 314, r: 3.6, to: 'sanctum', tx: 274, tz: 154, label: 'テンキュウの せいどう' },
+    { x: 192, z: 98, r: 3.4, to: 'ruins', tx: 256, tz: 112, label: 'こだい せいしょういせき' },
+  ],
+  people: [
+    {
+      key: 'sky_spire_sage', name: '天空塔の賢者 ソラ', model: 'chr_professor', x: 176, z: 274, face: 20, role: 'heal',
+      lines: ['よくぞ「てんくうの そらとう」へ 辿り着いた！', '上昇気流リングに 飛びこみ、滑空や 飛行ライドで 頂上の 星龍へ 挑むがよい！ 回復してやろう。'],
+    },
+  ],
+  herds: [
+    { species: 'arashiwashi', level: 50, count: 2, x: 162, z: 222, behavior: 'territorial' },
+    { species: 'birisuzume', level: 50, count: 2, x: 222, z: 222, behavior: 'territorial' },
+    { species: 'mizusashi', level: 52, count: 2, x: 138, z: 204, behavior: 'docile' },
+    { species: 'tonboryu', level: 54, count: 2, x: 246, z: 204, behavior: 'territorial' },
+    { species: 'shidenka', level: 58, count: 1, x: 192, z: 188, behavior: 'territorial', boss: true, moves: ['rakurai', 'ikazuchi_ya', 'hikari_no_wa', 'kaze_kiri'] },
+    { species: 'hoshiryu', level: 64, count: 1, x: 192, z: 112, behavior: 'territorial', boss: true, moves: ['hoshi_ryuusei', 'ryuu_tosshin', 'rune_hikari', 'hikari_no_wa'] },
+  ],
+  npcs: [
+    {
+      key: 'sky_spire_master', name: '天空塔主 アマツ', model: 'chr_trial_leader', role: 'leader', x: 192, z: 146, face: 0, aiLevel: 3, auto: false, prize: 12000,
+      party: [{ species: 'arashiwashi', level: 56 }, { species: 'amakakeru', level: 58 }, { species: 'hoshiryu', level: 62 }],
+      lines: ['大空を 制する 翼を持つ 者よ……この 天空塔の 頂で、最終試練を 受けよ！'],
+      after: ['天晴れだ……！ 大地も 海も 大空も、すべてが きみの 翼の下に 開かれた！'],
+    },
+  ],
+};
+
 export const ZONES: Record<string, ZoneDef> = {
   town: ZONE_TOWN,
   field: ZONE_FIELD,
   harbor: ZONE_HARBOR,
+  sea_cave: ZONE_SEA_CAVE,
   snow: ZONE_SNOW,
   volcano: ZONE_VOLCANO,
   sanctum: ZONE_SANCTUM,
   canyon: ZONE_CANYON,
   mist: ZONE_MIST,
   ruins: ZONE_RUINS,
+  sky_spire: ZONE_SKY_SPIRE,
 };
 
-export const ZONE_ORDER = ['town', 'field', 'harbor', 'snow', 'volcano', 'sanctum', 'canyon', 'mist', 'ruins'] as const;
+export const ZONE_ORDER = ['town', 'field', 'harbor', 'sea_cave', 'snow', 'volcano', 'sanctum', 'canyon', 'mist', 'ruins', 'sky_spire'] as const;
 
 /** 画面なしの 計測と テストで 使う、きまった 手持ち */
 export const TEST_PARTY = [
