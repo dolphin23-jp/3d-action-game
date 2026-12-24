@@ -37,7 +37,7 @@ export interface PersonDef {
   /** 色あい（同じ モデルを 別人に 見せる） */
   tint?: number;
 }
-export type BiomeId = 'meadow' | 'harbor' | 'snow' | 'volcano' | 'sanctum' | 'canyon' | 'mist' | 'ruins';
+export type BiomeId = 'meadow' | 'harbor' | 'snow' | 'volcano' | 'sanctum' | 'canyon' | 'mist' | 'ruins' | 'sea_cave' | 'sky_spire';
 export interface TreasureDef {
   key: string;
   x: number;
@@ -51,6 +51,10 @@ export interface TreasureDef {
 export interface SpringDef { x: number; z: number }
 /** ジャンプ台（乗ると (tx, tz) へ 大ジャンプする ショートカット） */
 export interface JumpPadDef { x: number; z: number; tx: number; tz: number }
+/** 上昇気流リング（入ると 大きく 舞い上がり 滑空・飛行ライドで 高台や 浮島へ 到達できる） */
+export interface ThermalDef { x: number; z: number; r?: number; boostAlt: number; label?: string }
+/** フィールド採集ノード（調べて クラフト素材を 手に入れる） */
+export interface GatherDef { key: string; x: number; z: number; mat: string; count: number; label: string }
 /** クリスタルスイッチ＆封印ゲート（調べると 封印を 解き 報酬を 獲得） */
 export interface SwitchDef {
   key: string;
@@ -74,6 +78,8 @@ export interface Person extends PersonDef { npc: number; y: number }
 export interface Treasure extends TreasureDef { y: number }
 export interface Spring extends SpringDef { y: number }
 export interface JumpPad extends JumpPadDef { y: number; ty: number }
+export interface Thermal { x: number; z: number; y: number; r: number; boostAlt: number; label: string }
+export interface GatherNode extends GatherDef { y: number }
 export interface Switch extends SwitchDef { y: number; gateY: number }
 
 export interface ZoneDef {
@@ -107,6 +113,8 @@ export interface ZoneDef {
   treasures?: TreasureDef[];
   springs?: SpringDef[];
   jumpPads?: JumpPadDef[];
+  thermals?: ThermalDef[];
+  gatherables?: GatherDef[];
   switches?: SwitchDef[];
   warpStone?: { x: number; z: number };
   /** 曲 */
@@ -140,6 +148,8 @@ export interface Zone {
   pathDist(x: number, z: number): number;
   /** 森の 濃さ（0〜1） */
   forest(x: number, z: number): number;
+  /** 草むら隠密（ステルス捕獲が 有利になる 茂み） */
+  tallGrassAt(x: number, z: number): boolean;
   slopeAt(x: number, z: number): number;
   ground: Ground;
   props: Prop[];
@@ -151,6 +161,8 @@ export interface Zone {
   treasures: Treasure[];
   springs: Spring[];
   jumpPads: JumpPad[];
+  thermals: Thermal[];
+  gatherables: GatherNode[];
   switches: Switch[];
   warpStone?: { x: number; y: number; z: number };
 }
@@ -384,7 +396,9 @@ export function buildZone(def: ZoneDef): Zone {
       p.x = o.x + (dx / d) * need; p.z = o.z + (dz / d) * need;
     }
   };
-  const ground: Ground = { walkable, waterWalkable, flyWalkable, isWater, pushOut };
+  const tallGrassAt = (x: number, z: number): boolean =>
+    def.kind === 'field' && heightAt(x, z) > sea + 0.5 && pathDist(x, z) > 4.2 && forest(x, z) > 0.32;
+  const ground: Ground = { walkable, waterWalkable, flyWalkable, isWater, tallGrassAt, pushOut };
 
   // 歩ける 場所へ ずらす（うずまきに 探す）
   const settle = (x: number, z: number): { x: number; z: number } => {
@@ -447,6 +461,44 @@ export function buildZone(def: ZoneDef): Zone {
     placed.push({ model: 'prop_locked_gate', x: gq.x, y: gateY, z: gq.z, rot: 0, s: 1.25 });
     return { ...sw, x: q.x, z: q.z, y, gateX: gq.x, gateZ: gq.z, gateY };
   });
+  const thermals: Thermal[] = (def.thermals ?? []).map((th) => {
+    const q = heightAt(th.x, th.z) < sea + 0.2 ? { x: th.x, z: th.z } : settle(th.x, th.z);
+    const y = Math.max(sea, heightAt(q.x, q.z));
+    return { x: q.x, z: q.z, y, r: th.r ?? 3.6, boostAlt: th.boostAlt, label: th.label ?? '上昇気流' };
+  });
+
+  // フィールド採集ノード（明示配置 ＋ バイオーム別の自動生成 6 箇所）
+  const BIOME_MATS: Record<string, [string, string][]> = {
+    meadow: [['mat_herb', 'やくそうの葉'], ['mat_berry', 'あまい木の実']],
+    harbor: [['mat_shell', 'しんじゅ貝'], ['mat_ore', 'せいれい鉱石']],
+    sea_cave: [['mat_shell', 'しんじゅ貝'], ['mat_crystal', 'ひかりの欠片']],
+    snow: [['mat_crystal', 'ひかりの欠片'], ['mat_herb', 'やくそうの葉']],
+    volcano: [['mat_ore', 'せいれい鉱石'], ['mat_crystal', 'ひかりの欠片']],
+    canyon: [['mat_ore', 'せいれい鉱石'], ['mat_feather', 'かぜの羽']],
+    mist: [['mat_herb', 'やくそうの葉'], ['mat_feather', 'かぜの羽']],
+    sanctum: [['mat_crystal', 'ひかりの欠片'], ['mat_feather', 'かぜの羽']],
+    ruins: [['mat_crystal', 'ひかりの欠片'], ['mat_ore', 'せいれい鉱石']],
+    sky_spire: [['mat_feather', 'かぜの羽'], ['mat_crystal', 'ひかりの欠片']],
+  };
+  const gatherables: GatherNode[] = (def.gatherables ?? []).map((g) => {
+    const q = settle(g.x, g.z);
+    return { ...g, x: q.x, z: q.z, y: heightAt(q.x, q.z) };
+  });
+  if (def.kind === 'field') {
+    const pool = BIOME_MATS[def.biome ?? 'meadow'] ?? BIOME_MATS.meadow;
+    const cx = camp?.x ?? size * 0.5, cz = camp?.z ?? size * 0.5;
+    for (let k = 0; k < 6; k++) {
+      const ang = (k / 6) * 6.2832 + (hash2(k, seed, 31) % 100) * 0.01;
+      const dist = 22 + (hash2(k, seed, 47) % 42);
+      const q = settle(cx + dcos(ang) * dist, cz + dsin(ang) * dist);
+      const [mat, label] = pool[k % pool.length];
+      gatherables.push({
+        key: `${def.id}_mat_${k}`, x: q.x, z: q.z, y: heightAt(q.x, q.z),
+        mat, count: 2 + (k % 2), label,
+      });
+    }
+  }
+
   let warpStone: { x: number; y: number; z: number } | undefined;
   if (def.warpStone) {
     const q = settle(def.warpStone.x, def.warpStone.z);
@@ -456,8 +508,8 @@ export function buildZone(def: ZoneDef): Zone {
   }
 
   return {
-    def, size, cell, n, heights, sea, heightAt, pathDist, forest, slopeAt, ground, props,
+    def, size, cell, n, heights, sea, heightAt, pathDist, forest, tallGrassAt, slopeAt, ground, props,
     field: { camp, start: settle(def.start.x, def.start.z), home: def.home ? settle(def.home.x, def.home.z) : undefined, wild, npcs },
-    placed, people, exits: def.exits ?? [], treasures, springs, jumpPads, switches, warpStone,
+    placed, people, exits: def.exits ?? [], treasures, springs, jumpPads, thermals, gatherables, switches, warpStone,
   };
 }

@@ -1,0 +1,14 @@
+{
+  "loopStart": 26.470748,
+  "loopEnd": 66.470839,
+  "sampleRate": 44100,
+  "loopStartSample": 1167360,
+  "loopEndSample": 2931364,
+  "matchScore": 0.9775,
+  "waveCorr": 0.5147,
+  "source": "mh_fogsea_night.mp3",
+  "tailMs": 500.0,
+  "model": "stem-remix",
+  "loudnessTarget": -16.0,
+  "remixOf": "mh_fogsea"
+}

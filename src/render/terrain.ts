@@ -76,7 +76,7 @@ export function buildTerrain(zone: Zone): TerrainView {
     : biome === 'snow' ? 'ground_snow'
     : biome === 'harbor' || biome === 'canyon' ? 'ground_sand'
     : biome === 'volcano' ? 'ground_volcano'
-    : biome === 'sanctum' || biome === 'ruins' ? 'ground_crystal'
+    : biome === 'sanctum' || biome === 'ruins' || biome === 'sea_cave' || biome === 'sky_spire' ? 'ground_crystal'
     : 'ground_grass';
   const groundTex = new THREE.TextureLoader().load(`${import.meta.env.BASE_URL}textures/terrain/${texName}.png`);
   groundTex.wrapS = groundTex.wrapT = THREE.RepeatWrapping;
@@ -119,6 +119,10 @@ export function buildTerrain(zone: Zone): TerrainView {
     ? { a: 0x4c6e6a, b: 0x5a7e78, dark: 0x365056, dirt: 0x828c92, rock: 0x4a5264, sand: 0x74888e, snow: 0xb4c8d4 }
     : biome === 'ruins'
     ? { a: 0x48567c, b: 0x5c6e98, dark: 0x343c5e, dirt: 0x98a8cc, rock: 0x3e4466, sand: 0x688ab8, snow: 0xcce8ff }
+    : biome === 'sea_cave'
+    ? { a: 0x26546a, b: 0x2e6c82, dark: 0x1a3a4e, dirt: 0x529cb4, rock: 0x1e3244, sand: 0x56c8d8, snow: 0x9ef4ff }
+    : biome === 'sky_spire'
+    ? { a: 0x9cc8e8, b: 0xb8daf4, dark: 0x6a94c2, dirt: 0xf4e8c4, rock: 0x7a8cb0, sand: 0xffe4a0, snow: 0xffffff }
     : { a: 0x6fb04a, b: 0x8cc45a, dark: 0x4f8f3e, dirt: 0xc9a66b, rock: 0x8d8a84, sand: 0xdccb92, snow: 0xe8ecee };
   const grassA = new THREE.Color(pal.a), grassB = new THREE.Color(pal.b), grassDark = new THREE.Color(pal.dark);
   const dirt = new THREE.Color(pal.dirt), rock = new THREE.Color(pal.rock), sand = new THREE.Color(pal.sand), snow = new THREE.Color(pal.snow);

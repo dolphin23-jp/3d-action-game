@@ -1,0 +1,13 @@
+{
+  "loopStart": 36.501769,
+  "loopEnd": 71.410862,
+  "sampleRate": 44100,
+  "loopStartSample": 1609728,
+  "loopEndSample": 3149219,
+  "matchScore": 0.9892,
+  "waveCorr": 0.6059,
+  "source": "mh_canyon.mp3",
+  "tailMs": 500.0,
+  "model": "lyria-3.5",
+  "loudnessTarget": -16.0
+}

@@ -460,6 +460,52 @@ describe('モンスターライド・天候補正・ボス怒りフェーズ・�
     const rideCount = Object.values(SPECIES).filter((sp) => !!sp.ride).length;
     expect(rideCount).toBeGreaterThanOrEqual(100);
   });
+
+  it('フェーズ 3：性格ミント・きあいのタスキ・いのちのしずく・しのび足・作戦切替・ひかるおまもりが機能する', () => {
+    const z = buildZone(ZONE_FIELD);
+    const w = new World({
+      seed: 42,
+      ground: z.ground,
+      player: [{ species: 'hiitachi', level: 30, nature: 'sunao', heldItem: 'focus_sash' }],
+      playerCtrl: 'player',
+      field: z.field,
+      shinyCharm: true,
+    });
+    expect(w.shinyCharm).toBe(true);
+    // しのび足切替
+    expect(w.toggleCrouch()).toBe(true);
+    expect(w.trainer!.crouching).toBe(true);
+    expect(w.toggleCrouch()).toBe(false);
+    // 作戦切替（ガンガン → まもり → 温存 → ガンガン）
+    expect(w.tactic).toBe('aggressive');
+    expect(w.cycleTactic()).toBe('defensive');
+    expect(w.cycleTactic()).toBe('conserve');
+    expect(w.cycleTactic()).toBe('aggressive');
+    // 性格ミント変更
+    const me = w.playerActive()!;
+    const atk0 = me.stats.atk;
+    expect(w.setNature(0, 'ijippari')).toBe(true);
+    expect(me.nature).toBe('ijippari');
+    expect(me.stats.atk).toBeGreaterThan(atk0);
+    // きあいのタスキ（一撃致死ダメージを HP 1 で耐える）＋ いのちのしずく（与ダメ増加＆反動）
+    const duel = new World({
+      seed: 7,
+      ground: arenaGround(20),
+      player: [{ species: 'ponha', level: 5, heldItem: 'focus_sash' }],
+      playerCtrl: 'player',
+      foe: { party: [{ species: 'hoshiryu', level: 80, heldItem: 'life_orb' }], aiLevel: 3 },
+    });
+    const p = duel.playerActive()!;
+    const foe = duel.actors.find((a) => a.side !== 0)!;
+    let sawSash = false;
+    for (let f = 0; f < 300 && !sawSash; f++) {
+      duel.step({ mx: 0, mz: 0, buttons: 0, target: foe.id });
+      if (duel.events.some((e) => e.t === 'sash' && e.id === p.id)) sawSash = true;
+    }
+    expect(sawSash).toBe(true);
+    expect(p.sashUsed).toBe(true);
+    expect(foe.hp).toBeLessThan(foe.maxHp);
+  });
 });
 
 

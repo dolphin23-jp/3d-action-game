@@ -1,0 +1,14 @@
+{
+  "loopStart": 0.0,
+  "loopEnd": 117.6,
+  "sampleRate": 44100,
+  "loopStartSample": 0,
+  "loopEndSample": 5186160,
+  "matchScore": null,
+  "waveCorr": null,
+  "source": "ending.mp3",
+  "model": "lyria-3.5",
+  "loudnessTarget": -16.0,
+  "loopMode": "whole",
+  "note": "Credits piece: the whole song loops (finale decays to silence, then restarts from the solo piano)."
+}

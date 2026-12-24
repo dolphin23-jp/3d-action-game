@@ -169,7 +169,15 @@ export class Environment {
   setAtmosphere(biome?: string, weather?: string): void {
     this.biomeMix = 0;
     this.biomeFogMul = 1;
-    if (weather === 'snow' || biome === 'snow') {
+    if (biome === 'sea_cave') {
+      this.biomeTint.setHex(0x3a9eb8); this.biomeMix = 0.56; this.biomeFogMul = 0.62;
+    } else if (biome === 'sky_spire') {
+      this.biomeTint.setHex(0xd8ecff); this.biomeMix = 0.36; this.biomeFogMul = 1.05;
+    } else if (biome === 'canyon') {
+      this.biomeTint.setHex(0xf0b878); this.biomeMix = 0.30; this.biomeFogMul = 0.88;
+    } else if (biome === 'ruins') {
+      this.biomeTint.setHex(0x8aa8e8); this.biomeMix = 0.38; this.biomeFogMul = 0.82;
+    } else if (weather === 'snow' || biome === 'snow') {
       this.biomeTint.setHex(0xd6ecff); this.biomeMix = 0.42; this.biomeFogMul = 0.72;
     } else if (biome === 'volcano') {
       this.biomeTint.setHex(0xff9c68); this.biomeMix = 0.34; this.biomeFogMul = 0.82;
@@ -179,7 +187,7 @@ export class Environment {
       this.biomeTint.setHex(0xc8b8ff); this.biomeMix = 0.30; this.biomeFogMul = 0.92;
     } else if (weather === 'rain') {
       this.biomeTint.setHex(0x88a8c8); this.biomeMix = 0.38; this.biomeFogMul = 0.76;
-    } else if (weather === 'fog') {
+    } else if (weather === 'fog' || biome === 'mist') {
       this.biomeTint.setHex(0xb8c4d8); this.biomeMix = 0.48; this.biomeFogMul = 0.65;
     }
   }

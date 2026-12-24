@@ -1,0 +1,13 @@
+{
+  "loopStart": 26.447528,
+  "loopEnd": 66.447211,
+  "sampleRate": 44100,
+  "loopStartSample": 1166336,
+  "loopEndSample": 2930322,
+  "matchScore": 0.9768,
+  "waveCorr": 0.7436,
+  "source": "mh_fogsea.mp3",
+  "tailMs": 500.0,
+  "model": "elevenlabs_music_v2_5",
+  "loudnessTarget": -16.0
+}

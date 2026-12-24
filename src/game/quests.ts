@@ -78,7 +78,7 @@ export const QUESTS: QuestDef[] = [
     title: '古代クリスタルの 封印解除',
     desc: '各地の クリスタルスイッチを 1 つ以上 起動しよう。',
     check: (s) => {
-      const keys = ['sw_snow_gate', 'sw_sanctum_gate', 'sw_canyon_gate', 'sw_mist_gate', 'sw_ruins_gate'];
+      const keys = ['sw_snow_gate', 'sw_sanctum_gate', 'sw_canyon_gate', 'sw_mist_gate', 'sw_ruins_gate', 'sw_sea_cave_gate_1', 'sw_sea_cave_gate_2', 'sw_sky_spire_gate_1', 'sw_sky_spire_gate_2'];
       const c = keys.filter((k) => !!s.flags[k]).length;
       return { cur: Math.min(1, c), max: 1, done: c >= 1 };
     },
@@ -151,6 +151,27 @@ export const QUESTS: QuestDef[] = [
       return { cur: c, max: 1, done: c >= 1 };
     },
     reward: { item: 'ultra_capsule', count: 10, money: 15000, label: 'ウルトラカプセル 10こ ＋ 15000円' },
+  },
+  // ── フェーズ 3 大拡張クエスト（新ダンジョン・採集クラフト） ──
+  {
+    id: 'q_dungeons',
+    title: '深海と 天空の 踏破者',
+    desc: '新ダンジョン「うみどりの かいていどうくつ」「てんくうの そらとう」の 2 箇所へ 到達しよう。',
+    check: (s) => {
+      const c = ['sea_cave', 'sky_spire'].filter((z) => !!s.flags[`visited_${z}`]).length;
+      return { cur: c, max: 2, done: c >= 2 };
+    },
+    reward: { item: 'focus_sash', count: 1, money: 8000, label: 'きあいのタスキ ＋ 8000円' },
+  },
+  {
+    id: 'q_crafter',
+    title: 'フィールド クラフト職人',
+    desc: '各地の 光るポイントで 素材を 採集し、クラフトで 道具を 1 回以上 作成しよう。',
+    check: (s) => {
+      const c = Math.min(1, s.flags.craft_count ?? 0);
+      return { cur: c, max: 1, done: c >= 1 };
+    },
+    reward: { item: 'stealth_capsule', count: 5, money: 3000, label: 'しのびカプセル 5こ ＋ 3000円' },
   },
 ];
 

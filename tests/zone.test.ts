@@ -104,12 +104,12 @@ describe('ゾーン（町）', () => {
   });
 });
 
-describe('全 9 ゾーンの 接続と 294 種の 生息分布', () => {
+describe('全 11 ゾーンの 接続と 294 種の 生息分布', () => {
   const built: Record<string, Zone> = {};
   for (const id of ZONE_ORDER) built[id] = buildZone(ZONES[id]);
 
   it('全ゾーンの 出入口は、行き先の 歩ける 場所に つながる', () => {
-    expect(ZONE_ORDER.length).toBe(9);
+    expect(ZONE_ORDER.length).toBe(11);
     for (const id of ZONE_ORDER) {
       const a = built[id];
       for (const e of a.exits) {
@@ -136,7 +136,7 @@ describe('全 9 ゾーンの 接続と 294 種の 生息分布', () => {
     }
   });
 
-  it('全 294 種の モンスターが 9 ゾーンの どこかに 野生出現する', () => {
+  it('全 294 種の モンスターが 11 ゾーンの どこかに 野生出現する', () => {
     const seen = new Set<string>();
     for (const id of ZONE_ORDER) {
       for (const w of built[id].field.wild) seen.add(w.species);
@@ -145,12 +145,24 @@ describe('全 9 ゾーンの 接続と 294 種の 生息分布', () => {
     expect(missing).toEqual([]);
   });
 
-  it('全ゾーンの 宝箱アイテム・建物・小物・人物モデル・BGM が 実在する', () => {
+  it('全ゾーンの 宝箱アイテム・建物・小物・人物モデル・BGM・採集ノード・上昇気流が 実在する', async () => {
+    const { RECIPES } = await import('../src/game/items');
+    for (const r of RECIPES) {
+      expect(ITEMS[r.out], `recipe out ${r.out}`).toBeDefined();
+      for (const mat of Object.keys(r.cost)) expect(ITEMS[mat], `recipe cost ${mat}`).toBeDefined();
+    }
+    for (const extraBgm of ['cave', 'tower', 'title', 'ending', 'legend_battle', 'champion_battle', 'mh_canyon', 'mh_fogsea', 'mh_plains_night', 'mh_fogsea_night']) {
+      expect(existsSync(`public/audio/bgm/${extraBgm}.m4a`), `bgm ${extraBgm}.m4a`).toBe(true);
+      expect(existsSync(`public/audio/bgm/${extraBgm}.json`), `bgm ${extraBgm}.json`).toBe(true);
+    }
     for (const id of ZONE_ORDER) {
       const z = built[id];
       if (z.def.bgm) {
         expect(existsSync(`public/audio/bgm/${z.def.bgm}.m4a`), `${id}: bgm ${z.def.bgm}.m4a`).toBe(true);
         expect(existsSync(`public/audio/bgm/${z.def.bgm}.json`), `${id}: bgm ${z.def.bgm}.json`).toBe(true);
+      }
+      if (z.def.kind === 'field') {
+        expect(z.gatherables.length, `${id}: gatherables`).toBeGreaterThanOrEqual(6);
       }
       for (const t of z.treasures) {
         if (t.item) expect(ITEMS[t.item], `${id}: ${t.key} item ${t.item}`).toBeDefined();
@@ -164,6 +176,8 @@ describe('全 9 ゾーンの 接続と 294 種の 生息分布', () => {
         expect(existsSync(path), `${id}: ${path}`).toBe(true);
       }
     }
+    expect(built.sky_spire.thermals.length).toBeGreaterThanOrEqual(5);
+    expect(built.sea_cave.thermals.length).toBeGreaterThanOrEqual(2);
   });
 
   it('全ゾーンの天候・水上/飛行判定・ジャンプ台・クリスタルスイッチが正常に機能する', () => {
@@ -173,6 +187,7 @@ describe('全 9 ゾーンの 接続と 294 種の 生息分布', () => {
       expect(typeof z.ground.waterWalkable).toBe('function');
       expect(typeof z.ground.flyWalkable).toBe('function');
       expect(typeof z.ground.isWater).toBe('function');
+      expect(typeof z.ground.tallGrassAt).toBe('function');
       for (const jp of z.jumpPads) {
         expect(z.ground.walkable(jp.x, jp.z), `${id}: jumpPad start`).toBe(true);
         expect(z.ground.walkable(jp.tx, jp.tz), `${id}: jumpPad landing`).toBe(true);
@@ -190,10 +205,10 @@ describe('全 9 ゾーンの 接続と 294 種の 生息分布', () => {
     expect(field.ground.isWater!(168, 248)).toBe(true);
   });
 
-  it('全 14 種のサブクエストが有効なアイテム報酬を持ち、達成・受取できる', async () => {
+  it('全 16 種のサブクエストが有効なアイテム報酬を持ち、達成・受取できる', async () => {
     const { QUESTS, claimQuest, isClaimed } = await import('../src/game/quests');
     const { newSave } = await import('../src/game/save');
-    expect(QUESTS.length).toBe(14);
+    expect(QUESTS.length).toBe(16);
     const s = newSave('ponha', 5, 'town', 128, 104);
     for (const q of QUESTS) {
       if (q.reward.item) expect(ITEMS[q.reward.item], `quest ${q.id}`).toBeDefined();

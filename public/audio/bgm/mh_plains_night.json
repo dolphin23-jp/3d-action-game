@@ -1,0 +1,13 @@
+{
+  "loopStart": 30.116281,
+  "loopEnd": 72.056054,
+  "sampleRate": 44100,
+  "loopStartSample": 1328128,
+  "loopEndSample": 3177672,
+  "matchScore": 0.9815,
+  "waveCorr": 0.2954,
+  "source": "mh_plains_night.mp3",
+  "tailMs": 500.0,
+  "model": "lyria-3.5",
+  "loudnessTarget": -16.0
+}
