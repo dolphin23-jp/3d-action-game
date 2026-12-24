@@ -675,7 +675,7 @@ def main():
     min_z = min(v.co.z for v in me.vertices)
     max_z = max(v.co.z for v in me.vertices)
     print(f"RESULT tris={len(me.loop_triangles)} min_y={min_z:.3f} max_y={max_z:.3f} out={OUT_GLB}")
-    bpy.ops.wm.save_as_mainfile(filepath=f"out/{NAME}_finish.blend")
+    bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(f"out/{NAME}_finish.blend"))
     bpy.ops.export_scene.gltf(
         filepath=OUT_GLB,
         export_format="GLB",
