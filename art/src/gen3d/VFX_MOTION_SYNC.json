@@ -1,177 +1,900 @@
 {
-  "version": 1,
+  "version": "2.0-p4",
   "description": "Frame-exact synchronization cues binding all 1,008 glTF animations (MOTION_CATALOG.json) to 18 animated 4x4 flipbooks (public/textures/fx/*.png) and 14 sculpted 3D VFX meshes (public/models/fx/*.glb).",
   "flipbook_spec": {
-    "grid": [4, 4],
+    "grid": [
+      4,
+      4
+    ],
     "frames": 16,
-    "resolution": [1024, 1024],
+    "resolution": [
+      1024,
+      1024
+    ],
     "default_fps": 24,
     "path_prefix": "textures/fx/"
   },
   "mesh_fx_prefix": "models/fx/",
   "type_vfx_map": {
-    "normal":   { "color": "#a8a090", "flipbook": "fx_impact_hit.png",    "projectile_mesh": "fx_proj_boulder.glb",    "burst_flipbook": "fx_dash_dust.png" },
-    "fire":     { "color": "#f07838", "flipbook": "fx_fire_burst.png",    "projectile_mesh": "fx_proj_fireball.glb",   "burst_flipbook": "fx_fire_burst.png" },
-    "water":    { "color": "#4890e8", "flipbook": "fx_water_splash.png",  "projectile_mesh": "fx_proj_water_orb.glb",  "burst_flipbook": "fx_water_splash.png" },
-    "grass":    { "color": "#58b858", "flipbook": "fx_grass_leaves.png",  "projectile_mesh": "fx_proj_leaf_blade.glb", "burst_flipbook": "fx_grass_leaves.png" },
-    "electric": { "color": "#f0c828", "flipbook": "fx_electric_bolt.png", "projectile_mesh": "fx_proj_bolt.glb",       "burst_flipbook": "fx_electric_bolt.png" },
-    "ice":      { "color": "#78d0e0", "flipbook": "fx_ice_shatter.png",   "projectile_mesh": "fx_proj_ice_lance.glb",  "burst_flipbook": "fx_ice_shatter.png" },
-    "fighting": { "color": "#c04830", "flipbook": "fx_impact_heavy.png",  "projectile_mesh": "fx_dash_cone.glb",       "burst_flipbook": "fx_impact_heavy.png" },
-    "poison":   { "color": "#a050b8", "flipbook": "fx_poison_spore.png",  "projectile_mesh": "fx_proj_rune_orb.glb",   "burst_flipbook": "fx_poison_spore.png" },
-    "ground":   { "color": "#d0a858", "flipbook": "fx_earth_quake.png",   "projectile_mesh": "fx_proj_boulder.glb",    "burst_flipbook": "fx_earth_quake.png" },
-    "flying":   { "color": "#90a8f0", "flipbook": "fx_wind_vortex.png",   "projectile_mesh": "fx_dash_cone.glb",       "burst_flipbook": "fx_wind_vortex.png" },
-    "psychic":  { "color": "#f05888", "flipbook": "fx_psychic_rune.png",  "projectile_mesh": "fx_proj_rune_orb.glb",   "burst_flipbook": "fx_psychic_rune.png" },
-    "bug":      { "color": "#a0b828", "flipbook": "fx_slash_arc.png",     "projectile_mesh": "fx_proj_leaf_blade.glb", "burst_flipbook": "fx_grass_leaves.png" },
-    "rock":     { "color": "#b8a058", "flipbook": "fx_earth_quake.png",   "projectile_mesh": "fx_proj_boulder.glb",    "burst_flipbook": "fx_earth_quake.png" },
-    "ghost":    { "color": "#6858a0", "flipbook": "fx_psychic_rune.png",  "projectile_mesh": "fx_proj_rune_orb.glb",   "burst_flipbook": "fx_dark_claw.png" },
-    "dragon":   { "color": "#7058d8", "flipbook": "fx_slash_cross.png",   "projectile_mesh": "fx_proj_rune_orb.glb",   "burst_flipbook": "fx_impact_heavy.png" },
-    "dark":     { "color": "#685848", "flipbook": "fx_dark_claw.png",     "projectile_mesh": "fx_proj_rune_orb.glb",   "burst_flipbook": "fx_dark_claw.png" },
-    "steel":    { "color": "#a8b0c0", "flipbook": "fx_slash_cross.png",   "projectile_mesh": "fx_proj_ice_lance.glb",  "burst_flipbook": "fx_slash_cross.png" },
-    "fairy":    { "color": "#f0a0d0", "flipbook": "fx_fairy_petals.png",  "projectile_mesh": "fx_proj_rune_orb.glb",   "burst_flipbook": "fx_fairy_petals.png" }
+    "normal": {
+      "color": "#a8a090",
+      "flipbook": "fx_impact_hit.png",
+      "projectile_mesh": "fx_proj_boulder.glb",
+      "burst_flipbook": "fx_dash_dust.png"
+    },
+    "fire": {
+      "color": "#f07838",
+      "flipbook": "fx_fire_burst.png",
+      "projectile_mesh": "fx_proj_fireball.glb",
+      "burst_flipbook": "fx_fire_burst.png"
+    },
+    "water": {
+      "color": "#4890e8",
+      "flipbook": "fx_water_splash.png",
+      "projectile_mesh": "fx_proj_water_orb.glb",
+      "burst_flipbook": "fx_water_splash.png"
+    },
+    "grass": {
+      "color": "#58b858",
+      "flipbook": "fx_grass_leaves.png",
+      "projectile_mesh": "fx_proj_leaf_blade.glb",
+      "burst_flipbook": "fx_grass_leaves.png"
+    },
+    "electric": {
+      "color": "#f0c828",
+      "flipbook": "fx_electric_bolt.png",
+      "projectile_mesh": "fx_proj_bolt.glb",
+      "burst_flipbook": "fx_electric_bolt.png"
+    },
+    "ice": {
+      "color": "#78d0e0",
+      "flipbook": "fx_ice_shatter.png",
+      "projectile_mesh": "fx_proj_ice_lance.glb",
+      "burst_flipbook": "fx_ice_shatter.png"
+    },
+    "fighting": {
+      "color": "#c04830",
+      "flipbook": "fx_impact_heavy.png",
+      "projectile_mesh": "fx_dash_cone.glb",
+      "burst_flipbook": "fx_impact_heavy.png"
+    },
+    "poison": {
+      "color": "#a050b8",
+      "flipbook": "fx_poison_spore.png",
+      "projectile_mesh": "fx_proj_rune_orb.glb",
+      "burst_flipbook": "fx_poison_spore.png"
+    },
+    "ground": {
+      "color": "#d0a858",
+      "flipbook": "fx_earth_quake.png",
+      "projectile_mesh": "fx_proj_boulder.glb",
+      "burst_flipbook": "fx_earth_quake.png"
+    },
+    "flying": {
+      "color": "#90a8f0",
+      "flipbook": "fx_wind_vortex.png",
+      "projectile_mesh": "fx_dash_cone.glb",
+      "burst_flipbook": "fx_wind_vortex.png"
+    },
+    "psychic": {
+      "color": "#f05888",
+      "flipbook": "fx_psychic_rune.png",
+      "projectile_mesh": "fx_proj_rune_orb.glb",
+      "burst_flipbook": "fx_psychic_rune.png"
+    },
+    "bug": {
+      "color": "#a0b828",
+      "flipbook": "fx_slash_arc.png",
+      "projectile_mesh": "fx_proj_leaf_blade.glb",
+      "burst_flipbook": "fx_grass_leaves.png"
+    },
+    "rock": {
+      "color": "#b8a058",
+      "flipbook": "fx_earth_quake.png",
+      "projectile_mesh": "fx_proj_boulder.glb",
+      "burst_flipbook": "fx_earth_quake.png"
+    },
+    "ghost": {
+      "color": "#6858a0",
+      "flipbook": "fx_psychic_rune.png",
+      "projectile_mesh": "fx_proj_rune_orb.glb",
+      "burst_flipbook": "fx_dark_claw.png"
+    },
+    "dragon": {
+      "color": "#7058d8",
+      "flipbook": "fx_slash_cross.png",
+      "projectile_mesh": "fx_proj_rune_orb.glb",
+      "burst_flipbook": "fx_impact_heavy.png"
+    },
+    "dark": {
+      "color": "#685848",
+      "flipbook": "fx_dark_claw.png",
+      "projectile_mesh": "fx_proj_rune_orb.glb",
+      "burst_flipbook": "fx_dark_claw.png"
+    },
+    "steel": {
+      "color": "#a8b0c0",
+      "flipbook": "fx_slash_cross.png",
+      "projectile_mesh": "fx_proj_ice_lance.glb",
+      "burst_flipbook": "fx_slash_cross.png"
+    },
+    "fairy": {
+      "color": "#f0a0d0",
+      "flipbook": "fx_fairy_petals.png",
+      "projectile_mesh": "fx_proj_rune_orb.glb",
+      "burst_flipbook": "fx_fairy_petals.png"
+    }
   },
   "clip_cues": {
     "attack_a": [
-      { "phase": "impact", "t_start": 0.30, "t_peak": 0.44, "t_end": 0.68, "anchor": "hand_R|mouth", "mesh": "fx_slash_crescent.glb", "flipbook": "fx_slash_arc.png", "tint_by_move_type": true, "scale": 1.15, "shake": 0.12 }
+      {
+        "phase": "impact",
+        "t_start": 0.3,
+        "t_peak": 0.44,
+        "t_end": 0.68,
+        "anchor": "hand_R|mouth",
+        "mesh": "fx_slash_crescent.glb",
+        "flipbook": "fx_slash_arc.png",
+        "tint_by_move_type": true,
+        "scale": 1.15,
+        "shake": 0.12
+      }
     ],
     "attack_b": [
-      { "phase": "windup", "t_start": 0.08, "t_peak": 0.30, "t_end": 0.42, "anchor": "hit_center", "mesh": "fx_charge_aura.glb", "flipbook": "fx_dash_dust.png", "tint_by_move_type": true, "scale": 0.85 },
-      { "phase": "impact", "t_start": 0.42, "t_peak": 0.56, "t_end": 0.82, "anchor": "hand_R|mouth", "mesh": "fx_slash_twin.glb", "flipbook": "fx_slash_cross.png", "tint_by_move_type": true, "scale": 1.45, "shake": 0.28, "hitstop_ms": 45 }
+      {
+        "phase": "windup",
+        "t_start": 0.08,
+        "t_peak": 0.3,
+        "t_end": 0.42,
+        "anchor": "hit_center",
+        "mesh": "fx_charge_aura.glb",
+        "flipbook": "fx_dash_dust.png",
+        "tint_by_move_type": true,
+        "scale": 0.85
+      },
+      {
+        "phase": "impact",
+        "t_start": 0.42,
+        "t_peak": 0.56,
+        "t_end": 0.82,
+        "anchor": "hand_R|mouth",
+        "mesh": "fx_slash_twin.glb",
+        "flipbook": "fx_slash_cross.png",
+        "tint_by_move_type": true,
+        "scale": 1.45,
+        "shake": 0.28,
+        "hitstop_ms": 45
+      }
     ],
     "skill_dash": [
-      { "phase": "windup", "t_start": 0.05, "t_peak": 0.24, "t_end": 0.36, "anchor": "ground", "flipbook": "fx_dash_dust.png", "scale": 1.25 },
-      { "phase": "active", "t_start": 0.32, "t_peak": 0.56, "t_end": 0.86, "anchor": "hit_center", "mesh": "fx_dash_cone.glb", "flipbook": "{type.burst_flipbook}", "tint_by_move_type": true, "scale": 1.35, "shake": 0.22 }
+      {
+        "phase": "windup",
+        "t_start": 0.05,
+        "t_peak": 0.24,
+        "t_end": 0.36,
+        "anchor": "ground",
+        "flipbook": "fx_dash_dust.png",
+        "scale": 1.25
+      },
+      {
+        "phase": "active",
+        "t_start": 0.32,
+        "t_peak": 0.56,
+        "t_end": 0.86,
+        "anchor": "hit_center",
+        "mesh": "fx_dash_cone.glb",
+        "flipbook": "{type.burst_flipbook}",
+        "tint_by_move_type": true,
+        "scale": 1.35,
+        "shake": 0.22
+      }
     ],
     "skill_shot": [
-      { "phase": "windup", "t_start": 0.05, "t_peak": 0.28, "t_end": 0.40, "anchor": "mouth", "flipbook": "{type.flipbook}", "tint_by_move_type": true, "scale": 0.70 },
-      { "phase": "launch", "t_start": 0.40, "t_peak": 0.52, "t_end": 0.78, "anchor": "mouth", "mesh": "{type.projectile_mesh}", "flipbook": "{type.flipbook}", "tint_by_move_type": true, "scale": 1.0, "projectile": true }
+      {
+        "phase": "windup",
+        "t_start": 0.05,
+        "t_peak": 0.28,
+        "t_end": 0.4,
+        "anchor": "mouth",
+        "flipbook": "{type.flipbook}",
+        "tint_by_move_type": true,
+        "scale": 0.7
+      },
+      {
+        "phase": "launch",
+        "t_start": 0.4,
+        "t_peak": 0.52,
+        "t_end": 0.78,
+        "anchor": "mouth",
+        "mesh": "{type.projectile_mesh}",
+        "flipbook": "{type.flipbook}",
+        "tint_by_move_type": true,
+        "scale": 1.0,
+        "projectile": true
+      }
     ],
     "skill_beam": [
-      { "phase": "charge", "t_start": 0.04, "t_peak": 0.30, "t_end": 0.40, "anchor": "mouth", "mesh": "fx_charge_aura.glb", "flipbook": "fx_psychic_rune.png", "tint_by_move_type": true, "scale": 1.10 },
-      { "phase": "fire",   "t_start": 0.38, "t_peak": 0.62, "t_end": 0.92, "anchor": "mouth", "mesh": "fx_beam_cannon.glb", "flipbook": "{type.burst_flipbook}", "tint_by_move_type": true, "scale": 1.40, "shake": 0.35 }
+      {
+        "phase": "charge",
+        "t_start": 0.04,
+        "t_peak": 0.3,
+        "t_end": 0.4,
+        "anchor": "mouth",
+        "mesh": "fx_charge_aura.glb",
+        "flipbook": "fx_psychic_rune.png",
+        "tint_by_move_type": true,
+        "scale": 1.1
+      },
+      {
+        "phase": "fire",
+        "t_start": 0.38,
+        "t_peak": 0.62,
+        "t_end": 0.92,
+        "anchor": "mouth",
+        "mesh": "fx_beam_cannon.glb",
+        "flipbook": "{type.burst_flipbook}",
+        "tint_by_move_type": true,
+        "scale": 1.4,
+        "shake": 0.35
+      }
     ],
     "skill_ring": [
-      { "phase": "leap",   "t_start": 0.06, "t_peak": 0.30, "t_end": 0.44, "anchor": "ground", "flipbook": "fx_dash_dust.png", "scale": 1.1 },
-      { "phase": "burst",  "t_start": 0.46, "t_peak": 0.60, "t_end": 0.95, "anchor": "ground", "mesh": "fx_shockwave_ring.glb", "flipbook": "{type.burst_flipbook}", "tint_by_move_type": true, "scale": 1.85, "shake": 0.42, "hitstop_ms": 55 }
+      {
+        "phase": "leap",
+        "t_start": 0.06,
+        "t_peak": 0.3,
+        "t_end": 0.44,
+        "anchor": "ground",
+        "flipbook": "fx_dash_dust.png",
+        "scale": 1.1
+      },
+      {
+        "phase": "burst",
+        "t_start": 0.46,
+        "t_peak": 0.6,
+        "t_end": 0.95,
+        "anchor": "ground",
+        "mesh": "fx_shockwave_ring.glb",
+        "flipbook": "{type.burst_flipbook}",
+        "tint_by_move_type": true,
+        "scale": 1.85,
+        "shake": 0.42,
+        "hitstop_ms": 55
+      }
     ],
     "skill_spot": [
-      { "phase": "invoke", "t_start": 0.06, "t_peak": 0.36, "t_end": 0.56, "anchor": "overhead", "mesh": "fx_charge_aura.glb", "flipbook": "fx_psychic_rune.png", "tint_by_move_type": true, "scale": 1.25 },
-      { "phase": "strike", "t_start": 0.52, "t_peak": 0.66, "t_end": 0.96, "anchor": "target_ground", "mesh": "fx_shockwave_ring.glb", "flipbook": "{type.burst_flipbook}", "tint_by_move_type": true, "scale": 1.75, "shake": 0.38 }
+      {
+        "phase": "invoke",
+        "t_start": 0.06,
+        "t_peak": 0.36,
+        "t_end": 0.56,
+        "anchor": "overhead",
+        "mesh": "fx_charge_aura.glb",
+        "flipbook": "fx_psychic_rune.png",
+        "tint_by_move_type": true,
+        "scale": 1.25
+      },
+      {
+        "phase": "strike",
+        "t_start": 0.52,
+        "t_peak": 0.66,
+        "t_end": 0.96,
+        "anchor": "target_ground",
+        "mesh": "fx_shockwave_ring.glb",
+        "flipbook": "{type.burst_flipbook}",
+        "tint_by_move_type": true,
+        "scale": 1.75,
+        "shake": 0.38
+      }
     ],
     "skill_buff": [
-      { "phase": "aura",   "t_start": 0.10, "t_peak": 0.48, "t_end": 0.96, "anchor": "ground", "mesh": "fx_charge_aura.glb", "flipbook": "fx_buff_aura.png", "tint_by_move_type": true, "scale": 1.35 }
+      {
+        "phase": "aura",
+        "t_start": 0.1,
+        "t_peak": 0.48,
+        "t_end": 0.96,
+        "anchor": "ground",
+        "mesh": "fx_charge_aura.glb",
+        "flipbook": "fx_buff_aura.png",
+        "tint_by_move_type": true,
+        "scale": 1.35
+      }
     ],
     "special": [
-      { "phase": "charge", "t_start": 0.04, "t_peak": 0.34, "t_end": 0.48, "anchor": "ground", "mesh": "fx_charge_aura.glb", "flipbook": "{type.flipbook}", "tint_by_move_type": true, "scale": 1.50, "shake": 0.15 },
-      { "phase": "burst",  "t_start": 0.46, "t_peak": 0.65, "t_end": 0.98, "anchor": "hit_center", "mesh": "fx_shockwave_ring.glb", "flipbook": "{type.burst_flipbook}", "tint_by_move_type": true, "scale": 2.25, "shake": 0.55, "hitstop_ms": 75 }
+      {
+        "phase": "charge",
+        "t_start": 0.04,
+        "t_peak": 0.34,
+        "t_end": 0.48,
+        "anchor": "ground",
+        "mesh": "fx_charge_aura.glb",
+        "flipbook": "{type.flipbook}",
+        "tint_by_move_type": true,
+        "scale": 1.5,
+        "shake": 0.15
+      },
+      {
+        "phase": "burst",
+        "t_start": 0.46,
+        "t_peak": 0.65,
+        "t_end": 0.98,
+        "anchor": "hit_center",
+        "mesh": "fx_shockwave_ring.glb",
+        "flipbook": "{type.burst_flipbook}",
+        "tint_by_move_type": true,
+        "scale": 2.25,
+        "shake": 0.55,
+        "hitstop_ms": 75
+      }
     ],
     "hit": [
-      { "phase": "impact", "t_start": 0.00, "t_peak": 0.18, "t_end": 0.55, "anchor": "hit_center", "flipbook": "fx_impact_hit.png", "tint_by_move_type": true, "scale": 1.10 }
+      {
+        "phase": "impact",
+        "t_start": 0.0,
+        "t_peak": 0.18,
+        "t_end": 0.55,
+        "anchor": "hit_center",
+        "flipbook": "fx_impact_hit.png",
+        "tint_by_move_type": true,
+        "scale": 1.1
+      }
     ],
     "hit_heavy": [
-      { "phase": "impact", "t_start": 0.00, "t_peak": 0.22, "t_end": 0.72, "anchor": "hit_center", "mesh": "fx_shockwave_ring.glb", "flipbook": "fx_impact_heavy.png", "tint_by_move_type": true, "scale": 1.65, "shake": 0.45, "hitstop_ms": 65 },
-      { "phase": "land",   "t_start": 0.64, "t_peak": 0.76, "t_end": 0.98, "anchor": "ground", "flipbook": "fx_dash_dust.png", "scale": 1.20 }
+      {
+        "phase": "impact",
+        "t_start": 0.0,
+        "t_peak": 0.22,
+        "t_end": 0.72,
+        "anchor": "hit_center",
+        "mesh": "fx_shockwave_ring.glb",
+        "flipbook": "fx_impact_heavy.png",
+        "tint_by_move_type": true,
+        "scale": 1.65,
+        "shake": 0.45,
+        "hitstop_ms": 65
+      },
+      {
+        "phase": "land",
+        "t_start": 0.64,
+        "t_peak": 0.76,
+        "t_end": 0.98,
+        "anchor": "ground",
+        "flipbook": "fx_dash_dust.png",
+        "scale": 1.2
+      }
     ],
     "break_loop": [
-      { "phase": "loop",   "t_start": 0.00, "t_peak": 0.50, "t_end": 1.00, "anchor": "overhead", "flipbook": "fx_break_stars.png", "loop": true, "scale": 1.15 }
+      {
+        "phase": "loop",
+        "t_start": 0.0,
+        "t_peak": 0.5,
+        "t_end": 1.0,
+        "anchor": "overhead",
+        "flipbook": "fx_break_stars.png",
+        "loop": true,
+        "scale": 1.15
+      }
     ],
     "dodge": [
-      { "phase": "dash",   "t_start": 0.04, "t_peak": 0.24, "t_end": 0.65, "anchor": "ground", "flipbook": "fx_dash_dust.png", "scale": 1.05 }
+      {
+        "phase": "dash",
+        "t_start": 0.04,
+        "t_peak": 0.24,
+        "t_end": 0.65,
+        "anchor": "ground",
+        "flipbook": "fx_dash_dust.png",
+        "scale": 1.05
+      }
     ],
     "enter": [
-      { "phase": "land",   "t_start": 0.24, "t_peak": 0.36, "t_end": 0.68, "anchor": "ground", "mesh": "fx_shockwave_ring.glb", "flipbook": "fx_buff_aura.png", "tint_by_species_type": true, "scale": 1.25 }
+      {
+        "phase": "land",
+        "t_start": 0.24,
+        "t_peak": 0.36,
+        "t_end": 0.68,
+        "anchor": "ground",
+        "mesh": "fx_shockwave_ring.glb",
+        "flipbook": "fx_buff_aura.png",
+        "tint_by_species_type": true,
+        "scale": 1.25
+      }
     ],
     "faint": [
-      { "phase": "thud",   "t_start": 0.68, "t_peak": 0.78, "t_end": 0.98, "anchor": "ground", "flipbook": "fx_dash_dust.png", "scale": 1.40, "shake": 0.20 }
+      {
+        "phase": "thud",
+        "t_start": 0.68,
+        "t_peak": 0.78,
+        "t_end": 0.98,
+        "anchor": "ground",
+        "flipbook": "fx_dash_dust.png",
+        "scale": 1.4,
+        "shake": 0.2
+      }
     ],
     "takeoff": [
-      { "phase": "lift",   "t_start": 0.22, "t_peak": 0.52, "t_end": 0.88, "anchor": "ground", "mesh": "fx_shockwave_ring.glb", "flipbook": "fx_wind_vortex.png", "scale": 1.55 }
+      {
+        "phase": "lift",
+        "t_start": 0.22,
+        "t_peak": 0.52,
+        "t_end": 0.88,
+        "anchor": "ground",
+        "mesh": "fx_shockwave_ring.glb",
+        "flipbook": "fx_wind_vortex.png",
+        "scale": 1.55
+      }
     ],
     "fly_loop": [
-      { "phase": "wing",   "t_start": 0.45, "t_peak": 0.65, "t_end": 0.92, "anchor": "wing_tip_L|wing_tip_R", "flipbook": "fx_wind_vortex.png", "scale": 0.65, "loop": true }
+      {
+        "phase": "wing",
+        "t_start": 0.45,
+        "t_peak": 0.65,
+        "t_end": 0.92,
+        "anchor": "wing_tip_L|wing_tip_R",
+        "flipbook": "fx_wind_vortex.png",
+        "scale": 0.65,
+        "loop": true
+      }
     ],
     "land": [
-      { "phase": "touch",  "t_start": 0.64, "t_peak": 0.76, "t_end": 0.96, "anchor": "ground", "flipbook": "fx_dash_dust.png", "scale": 1.35 }
+      {
+        "phase": "touch",
+        "t_start": 0.64,
+        "t_peak": 0.76,
+        "t_end": 0.96,
+        "anchor": "ground",
+        "flipbook": "fx_dash_dust.png",
+        "scale": 1.35
+      }
     ],
     "dive_attack": [
-      { "phase": "dive",   "t_start": 0.38, "t_peak": 0.60, "t_end": 0.88, "anchor": "hit_center", "mesh": "fx_dash_cone.glb", "flipbook": "fx_wind_vortex.png", "scale": 1.55, "shake": 0.32 }
+      {
+        "phase": "dive",
+        "t_start": 0.38,
+        "t_peak": 0.6,
+        "t_end": 0.88,
+        "anchor": "hit_center",
+        "mesh": "fx_dash_cone.glb",
+        "flipbook": "fx_wind_vortex.png",
+        "scale": 1.55,
+        "shake": 0.32
+      }
     ],
     "shiko_stomp": [
-      { "phase": "stomp_l", "t_start": 0.38, "t_peak": 0.45, "t_end": 0.62, "anchor": "foot_L", "mesh": "fx_shockwave_ring.glb", "flipbook": "fx_earth_quake.png", "scale": 1.45, "shake": 0.32 },
-      { "phase": "stomp_r", "t_start": 0.84, "t_peak": 0.91, "t_end": 1.00, "anchor": "foot_R", "mesh": "fx_shockwave_ring.glb", "flipbook": "fx_earth_quake.png", "scale": 1.55, "shake": 0.36 }
+      {
+        "phase": "stomp_l",
+        "t_start": 0.38,
+        "t_peak": 0.45,
+        "t_end": 0.62,
+        "anchor": "foot_L",
+        "mesh": "fx_shockwave_ring.glb",
+        "flipbook": "fx_earth_quake.png",
+        "scale": 1.45,
+        "shake": 0.32
+      },
+      {
+        "phase": "stomp_r",
+        "t_start": 0.84,
+        "t_peak": 0.91,
+        "t_end": 1.0,
+        "anchor": "foot_R",
+        "mesh": "fx_shockwave_ring.glb",
+        "flipbook": "fx_earth_quake.png",
+        "scale": 1.55,
+        "shake": 0.36
+      }
     ],
     "chest_drum": [
-      { "phase": "roar",    "t_start": 0.68, "t_peak": 0.82, "t_end": 0.98, "anchor": "chest", "mesh": "fx_shockwave_ring.glb", "flipbook": "fx_ice_shatter.png", "scale": 1.75, "shake": 0.35 }
+      {
+        "phase": "roar",
+        "t_start": 0.68,
+        "t_peak": 0.82,
+        "t_end": 0.98,
+        "anchor": "chest",
+        "mesh": "fx_shockwave_ring.glb",
+        "flipbook": "fx_ice_shatter.png",
+        "scale": 1.75,
+        "shake": 0.35
+      }
     ],
     "belly_drum": [
-      { "phase": "beat",    "t_start": 0.15, "t_peak": 0.50, "t_end": 0.92, "anchor": "body", "flipbook": "fx_grass_leaves.png", "scale": 1.25 }
+      {
+        "phase": "beat",
+        "t_start": 0.15,
+        "t_peak": 0.5,
+        "t_end": 0.92,
+        "anchor": "body",
+        "flipbook": "fx_grass_leaves.png",
+        "scale": 1.25
+      }
     ],
     "drum_beat": [
-      { "phase": "spark",   "t_start": 0.12, "t_peak": 0.50, "t_end": 0.92, "anchor": "hand_L|hand_R", "flipbook": "fx_electric_bolt.png", "scale": 1.35 }
+      {
+        "phase": "spark",
+        "t_start": 0.12,
+        "t_peak": 0.5,
+        "t_end": 0.92,
+        "anchor": "hand_L|hand_R",
+        "flipbook": "fx_electric_bolt.png",
+        "scale": 1.35
+      }
     ],
     "bell_toll": [
-      { "phase": "gong_1",  "t_start": 0.22, "t_peak": 0.30, "t_end": 0.52, "anchor": "hit_center", "mesh": "fx_shockwave_ring.glb", "flipbook": "fx_psychic_rune.png", "scale": 1.60, "shake": 0.25 },
-      { "phase": "gong_2",  "t_start": 0.60, "t_peak": 0.68, "t_end": 0.94, "anchor": "hit_center", "mesh": "fx_shockwave_ring.glb", "flipbook": "fx_psychic_rune.png", "scale": 1.95, "shake": 0.34 }
+      {
+        "phase": "gong_1",
+        "t_start": 0.22,
+        "t_peak": 0.3,
+        "t_end": 0.52,
+        "anchor": "hit_center",
+        "mesh": "fx_shockwave_ring.glb",
+        "flipbook": "fx_psychic_rune.png",
+        "scale": 1.6,
+        "shake": 0.25
+      },
+      {
+        "phase": "gong_2",
+        "t_start": 0.6,
+        "t_peak": 0.68,
+        "t_end": 0.94,
+        "anchor": "hit_center",
+        "mesh": "fx_shockwave_ring.glb",
+        "flipbook": "fx_psychic_rune.png",
+        "scale": 1.95,
+        "shake": 0.34
+      }
     ],
     "pulse_rise": [
-      { "phase": "jet",     "t_start": 0.30, "t_peak": 0.56, "t_end": 0.92, "anchor": "ground", "mesh": "fx_shockwave_ring.glb", "flipbook": "fx_electric_bolt.png", "scale": 1.45 }
+      {
+        "phase": "jet",
+        "t_start": 0.3,
+        "t_peak": 0.56,
+        "t_end": 0.92,
+        "anchor": "ground",
+        "mesh": "fx_shockwave_ring.glb",
+        "flipbook": "fx_electric_bolt.png",
+        "scale": 1.45
+      }
     ],
     "super_hop": [
-      { "phase": "jump",    "t_start": 0.24, "t_peak": 0.36, "t_end": 0.58, "anchor": "ground", "flipbook": "fx_water_splash.png", "scale": 1.25 },
-      { "phase": "land",    "t_start": 0.78, "t_peak": 0.88, "t_end": 1.00, "anchor": "ground", "flipbook": "fx_water_splash.png", "scale": 1.40 }
+      {
+        "phase": "jump",
+        "t_start": 0.24,
+        "t_peak": 0.36,
+        "t_end": 0.58,
+        "anchor": "ground",
+        "flipbook": "fx_water_splash.png",
+        "scale": 1.25
+      },
+      {
+        "phase": "land",
+        "t_start": 0.78,
+        "t_peak": 0.88,
+        "t_end": 1.0,
+        "anchor": "ground",
+        "flipbook": "fx_water_splash.png",
+        "scale": 1.4
+      }
     ],
     "puff_float": [
-      { "phase": "float",   "t_start": 0.15, "t_peak": 0.50, "t_end": 0.90, "anchor": "body", "flipbook": "fx_fairy_petals.png", "scale": 1.20 }
+      {
+        "phase": "float",
+        "t_start": 0.15,
+        "t_peak": 0.5,
+        "t_end": 0.9,
+        "anchor": "body",
+        "flipbook": "fx_fairy_petals.png",
+        "scale": 1.2
+      }
     ],
     "roll_tackle": [
-      { "phase": "roll",    "t_start": 0.16, "t_peak": 0.50, "t_end": 0.90, "anchor": "ground", "mesh": "fx_dash_cone.glb", "flipbook": "fx_earth_quake.png", "scale": 1.35 }
+      {
+        "phase": "roll",
+        "t_start": 0.16,
+        "t_peak": 0.5,
+        "t_end": 0.9,
+        "anchor": "ground",
+        "mesh": "fx_dash_cone.glb",
+        "flipbook": "fx_earth_quake.png",
+        "scale": 1.35
+      }
     ],
     "pounce": [
-      { "phase": "leap",    "t_start": 0.36, "t_peak": 0.58, "t_end": 0.88, "anchor": "hit_center", "mesh": "fx_slash_crescent.glb", "flipbook": "{type.burst_flipbook}", "tint_by_species_type": true, "scale": 1.35 }
+      {
+        "phase": "leap",
+        "t_start": 0.36,
+        "t_peak": 0.58,
+        "t_end": 0.88,
+        "anchor": "hit_center",
+        "mesh": "fx_slash_crescent.glb",
+        "flipbook": "{type.burst_flipbook}",
+        "tint_by_species_type": true,
+        "scale": 1.35
+      }
     ],
     "antler_rear": [
-      { "phase": "sweep",   "t_start": 0.56, "t_peak": 0.74, "t_end": 0.96, "anchor": "head", "mesh": "fx_slash_crescent.glb", "flipbook": "{type.burst_flipbook}", "tint_by_species_type": true, "scale": 1.65, "shake": 0.28 }
+      {
+        "phase": "sweep",
+        "t_start": 0.56,
+        "t_peak": 0.74,
+        "t_end": 0.96,
+        "anchor": "head",
+        "mesh": "fx_slash_crescent.glb",
+        "flipbook": "{type.burst_flipbook}",
+        "tint_by_species_type": true,
+        "scale": 1.65,
+        "shake": 0.28
+      }
     ],
     "earth_stomp": [
-      { "phase": "stomp",   "t_start": 0.76, "t_peak": 0.86, "t_end": 1.00, "anchor": "foot_FL|foot_FR", "mesh": "fx_shockwave_ring.glb", "flipbook": "fx_earth_quake.png", "scale": 2.00, "shake": 0.48 }
+      {
+        "phase": "stomp",
+        "t_start": 0.76,
+        "t_peak": 0.86,
+        "t_end": 1.0,
+        "anchor": "foot_FL|foot_FR",
+        "mesh": "fx_shockwave_ring.glb",
+        "flipbook": "fx_earth_quake.png",
+        "scale": 2.0,
+        "shake": 0.48
+      }
     ],
     "onsen_relax": [
-      { "phase": "steam",   "t_start": 0.15, "t_peak": 0.50, "t_end": 0.95, "anchor": "overhead", "flipbook": "fx_buff_aura.png", "scale": 0.95 }
+      {
+        "phase": "steam",
+        "t_start": 0.15,
+        "t_peak": 0.5,
+        "t_end": 0.95,
+        "anchor": "overhead",
+        "flipbook": "fx_buff_aura.png",
+        "scale": 0.95
+      }
     ],
     "blade_combo": [
-      { "phase": "slash_1", "t_start": 0.08, "t_peak": 0.18, "t_end": 0.34, "anchor": "hand_R|lance_tip_R", "mesh": "fx_slash_crescent.glb", "flipbook": "fx_slash_arc.png", "tint_by_species_type": true, "scale": 1.25 },
-      { "phase": "slash_2", "t_start": 0.36, "t_peak": 0.48, "t_end": 0.64, "anchor": "hand_L|lance_tip_L", "mesh": "fx_slash_crescent.glb", "flipbook": "fx_slash_arc.png", "tint_by_species_type": true, "scale": 1.30 },
-      { "phase": "finish",  "t_start": 0.62, "t_peak": 0.76, "t_end": 0.96, "anchor": "hit_center", "mesh": "fx_slash_twin.glb", "flipbook": "fx_slash_cross.png", "tint_by_species_type": true, "scale": 1.75, "shake": 0.36 }
+      {
+        "phase": "slash_1",
+        "t_start": 0.08,
+        "t_peak": 0.18,
+        "t_end": 0.34,
+        "anchor": "hand_R|lance_tip_R",
+        "mesh": "fx_slash_crescent.glb",
+        "flipbook": "fx_slash_arc.png",
+        "tint_by_species_type": true,
+        "scale": 1.25
+      },
+      {
+        "phase": "slash_2",
+        "t_start": 0.36,
+        "t_peak": 0.48,
+        "t_end": 0.64,
+        "anchor": "hand_L|lance_tip_L",
+        "mesh": "fx_slash_crescent.glb",
+        "flipbook": "fx_slash_arc.png",
+        "tint_by_species_type": true,
+        "scale": 1.3
+      },
+      {
+        "phase": "finish",
+        "t_start": 0.62,
+        "t_peak": 0.76,
+        "t_end": 0.96,
+        "anchor": "hit_center",
+        "mesh": "fx_slash_twin.glb",
+        "flipbook": "fx_slash_cross.png",
+        "tint_by_species_type": true,
+        "scale": 1.75,
+        "shake": 0.36
+      }
     ],
     "mirror_guard": [
-      { "phase": "shield",  "t_start": 0.08, "t_peak": 0.35, "t_end": 0.66, "anchor": "chest", "mesh": "fx_charge_aura.glb", "flipbook": "fx_psychic_rune.png", "scale": 1.45 },
-      { "phase": "release", "t_start": 0.68, "t_peak": 0.82, "t_end": 0.98, "anchor": "chest", "mesh": "fx_shockwave_ring.glb", "flipbook": "fx_impact_heavy.png", "scale": 2.00, "shake": 0.42 }
+      {
+        "phase": "shield",
+        "t_start": 0.08,
+        "t_peak": 0.35,
+        "t_end": 0.66,
+        "anchor": "chest",
+        "mesh": "fx_charge_aura.glb",
+        "flipbook": "fx_psychic_rune.png",
+        "scale": 1.45
+      },
+      {
+        "phase": "release",
+        "t_start": 0.68,
+        "t_peak": 0.82,
+        "t_end": 0.98,
+        "anchor": "chest",
+        "mesh": "fx_shockwave_ring.glb",
+        "flipbook": "fx_impact_heavy.png",
+        "scale": 2.0,
+        "shake": 0.42
+      }
     ],
     "spore_spin": [
-      { "phase": "spore",   "t_start": 0.12, "t_peak": 0.50, "t_end": 0.94, "anchor": "cap|head", "flipbook": "fx_poison_spore.png", "scale": 1.65 }
+      {
+        "phase": "spore",
+        "t_start": 0.12,
+        "t_peak": 0.5,
+        "t_end": 0.94,
+        "anchor": "cap|head",
+        "flipbook": "fx_poison_spore.png",
+        "scale": 1.65
+      }
     ],
     "swim_dash": [
-      { "phase": "wake",    "t_start": 0.00, "t_peak": 0.50, "t_end": 1.00, "anchor": "ground", "flipbook": "fx_water_splash.png", "loop": true, "scale": 1.25 }
+      {
+        "phase": "wake",
+        "t_start": 0.0,
+        "t_peak": 0.5,
+        "t_end": 1.0,
+        "anchor": "ground",
+        "flipbook": "fx_water_splash.png",
+        "loop": true,
+        "scale": 1.25
+      }
     ],
     "splash_shake": [
-      { "phase": "spray",   "t_start": 0.14, "t_peak": 0.50, "t_end": 0.90, "anchor": "hit_center", "flipbook": "fx_water_splash.png", "scale": 1.35 }
+      {
+        "phase": "spray",
+        "t_start": 0.14,
+        "t_peak": 0.5,
+        "t_end": 0.9,
+        "anchor": "hit_center",
+        "flipbook": "fx_water_splash.png",
+        "scale": 1.35
+      }
     ],
     "orbit_cast": [
-      { "phase": "rune",    "t_start": 0.08, "t_peak": 0.50, "t_end": 0.96, "anchor": "hit_center", "mesh": "fx_charge_aura.glb", "flipbook": "fx_psychic_rune.png", "scale": 1.50 }
+      {
+        "phase": "rune",
+        "t_start": 0.08,
+        "t_peak": 0.5,
+        "t_end": 0.96,
+        "anchor": "hit_center",
+        "mesh": "fx_charge_aura.glb",
+        "flipbook": "fx_psychic_rune.png",
+        "scale": 1.5
+      }
     ],
     "spirit_glide": [
-      { "phase": "wisp",    "t_start": 0.10, "t_peak": 0.50, "t_end": 0.92, "anchor": "flame_01|head", "flipbook": "fx_dark_claw.png", "scale": 1.25 }
+      {
+        "phase": "wisp",
+        "t_start": 0.1,
+        "t_peak": 0.5,
+        "t_end": 0.92,
+        "anchor": "flame_01|head",
+        "flipbook": "fx_dark_claw.png",
+        "scale": 1.25
+      }
     ],
     "joy_twirl": [
-      { "phase": "sparkle", "t_start": 0.12, "t_peak": 0.50, "t_end": 0.90, "anchor": "hit_center", "flipbook": "fx_fairy_petals.png", "scale": 1.25 }
+      {
+        "phase": "sparkle",
+        "t_start": 0.12,
+        "t_peak": 0.5,
+        "t_end": 0.9,
+        "anchor": "hit_center",
+        "flipbook": "fx_fairy_petals.png",
+        "scale": 1.25
+      }
     ],
     "throw_ball": [
-      { "phase": "release", "t_start": 0.48, "t_peak": 0.58, "t_end": 0.95, "anchor": "hand_R", "mesh": "fx_capture_capsule.glb", "flipbook": "fx_impact_hit.png", "scale": 1.0, "projectile": true }
+      {
+        "phase": "release",
+        "t_start": 0.48,
+        "t_peak": 0.58,
+        "t_end": 0.95,
+        "anchor": "hand_R",
+        "mesh": "fx_capture_capsule.glb",
+        "flipbook": "fx_impact_hit.png",
+        "scale": 1.0,
+        "projectile": true
+      }
     ],
     "command": [
-      { "phase": "signal",  "t_start": 0.22, "t_peak": 0.45, "t_end": 0.85, "anchor": "hand_R", "flipbook": "fx_buff_aura.png", "scale": 0.85 }
+      {
+        "phase": "signal",
+        "t_start": 0.22,
+        "t_peak": 0.45,
+        "t_end": 0.85,
+        "anchor": "hand_R",
+        "flipbook": "fx_buff_aura.png",
+        "scale": 0.85
+      }
     ],
     "cheer": [
-      { "phase": "joy",     "t_start": 0.15, "t_peak": 0.50, "t_end": 0.90, "anchor": "overhead", "flipbook": "fx_fairy_petals.png", "scale": 1.15 }
+      {
+        "phase": "joy",
+        "t_start": 0.15,
+        "t_peak": 0.5,
+        "t_end": 0.9,
+        "anchor": "overhead",
+        "flipbook": "fx_fairy_petals.png",
+        "scale": 1.15
+      }
     ]
+  },
+  "extra_flipbooks_p4": [
+    "fx_heal_sparkle",
+    "fx_capture_burst",
+    "fx_evolution_light",
+    "fx_status_burn",
+    "fx_status_freeze",
+    "fx_status_paralyze",
+    "fx_guard_hex",
+    "fx_ult_nova"
+  ],
+  "extra_meshes_p4": [
+    "fx_guard_dome",
+    "fx_heal_ring",
+    "fx_trap_spikes",
+    "fx_ult_pillar",
+    "fx_tornado_funnel",
+    "fx_meteor_core"
+  ],
+  "system_vfx_cues": {
+    "guard": {
+      "mesh": "fx_guard_dome",
+      "flipbook": "fx_guard_hex",
+      "socket": "hit_center",
+      "scale": 1.15
+    },
+    "heal": {
+      "mesh": "fx_heal_ring",
+      "flipbook": "fx_heal_sparkle",
+      "socket": "ground",
+      "scale": 1.1
+    },
+    "trap_set": {
+      "mesh": "fx_trap_spikes",
+      "flipbook": "fx_earth_quake",
+      "socket": "ground",
+      "scale": 1.0
+    },
+    "ult_finish": {
+      "mesh": "fx_ult_pillar",
+      "flipbook": "fx_ult_nova",
+      "socket": "ground",
+      "scale": 1.35,
+      "shake": 0.45,
+      "hitstop_ms": 95
+    },
+    "tornado": {
+      "mesh": "fx_tornado_funnel",
+      "flipbook": "fx_wind_vortex",
+      "socket": "ground",
+      "scale": 1.25
+    },
+    "meteor": {
+      "mesh": "fx_meteor_core",
+      "flipbook": "fx_fire_burst",
+      "socket": "mouth",
+      "scale": 1.2,
+      "shake": 0.35
+    },
+    "capture_ok": {
+      "mesh": "fx_capture_capsule",
+      "flipbook": "fx_capture_burst",
+      "socket": "hit_center",
+      "scale": 1.1
+    },
+    "evolution": {
+      "mesh": "fx_charge_aura",
+      "flipbook": "fx_evolution_light",
+      "socket": "ground",
+      "scale": 1.4
+    },
+    "status_burn": {
+      "flipbook": "fx_status_burn",
+      "socket": "hit_center",
+      "loop": true
+    },
+    "status_freeze": {
+      "flipbook": "fx_status_freeze",
+      "socket": "hit_center",
+      "loop": true
+    },
+    "status_paralyze": {
+      "flipbook": "fx_status_paralyze",
+      "socket": "hit_center",
+      "loop": true
+    }
   }
 }
