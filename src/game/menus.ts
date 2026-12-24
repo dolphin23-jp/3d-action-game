@@ -1,17 +1,25 @@
 /**
- * メニューの 中身（手持ち・バッグ・ずかん・設定・店・預かり所・最初の 1 匹）。
+ * メニューの 中身（手持ち・バッグ・ちず・ずかん・設定・店・預かり所・最初の 1 匹）。
  * 画面の 部品を 組み立てて、押された ときに 計算の 側の 入口（World の 公開の 関数）を 呼ぶ だけ。
  */
 import { MOVES, SPECIES, expForLevel, knownMoves } from '../sim/defs';
 import type { Actor, PartyMember } from '../sim/state';
 import { TUNE } from '../sim/tuning';
 import { TYPE_COLORS, TYPE_NAMES } from '../sim/types';
-import { portraitUrl } from '../ui/hud';
-import { STARTERS } from '../world/zones';
+import { iconUrl, portraitUrl } from '../ui/hud';
+import { STARTERS, ZONE_ORDER, ZONES } from '../world/zones';
 import type { Game } from './game';
 import { BALLS, ITEMS, SHOP } from './items';
 
-type Tab = 'party' | 'bag' | 'dex' | 'opts';
+export type Tab = 'party' | 'bag' | 'map' | 'dex' | 'opts';
+
+const BIOME_BADGE: Record<string, string> = {
+  meadow: 'badge_meadow',
+  harbor: 'badge_harbor',
+  snow: 'badge_snow',
+  volcano: 'badge_volcano',
+  sanctum: 'badge_sky',
+};
 
 function h<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, parent: HTMLElement, text = ''): HTMLElementTagNameMap[K] {
   const d = document.createElement(tag);
@@ -39,7 +47,7 @@ function playTime(sec: number): string {
 function head(g: Game, p: HTMLElement, title: string): void {
   const hd = h('div', 'head', p);
   h('b', '', hd, title).style.fontSize = '19px';
-  h('span', '', hd, `所持金 ${g.save.money}円 ／ あかし ${g.badges()} ／ ${playTime(g.save.time)}`);
+  h('span', '', hd, `所持金 ${g.save.money}円 ／ あかし ${g.badges()}/3 ／ ${playTime(g.save.time)}`);
 }
 
 function memberCard(parent: HTMLElement, species: string, level: number, hpFrac: number, extra = ''): { card: HTMLDivElement; info: HTMLDivElement; acts: HTMLDivElement } {
@@ -70,11 +78,12 @@ export function openMainMenu(g: Game, tab: Tab = 'party', sub = -1): void {
   g.hud.setMenu((p) => {
     head(g, p, 'メニュー');
     const tabs = h('div', 'tabs', p);
-    const names: [Tab, string][] = [['party', 'てもち'], ['bag', 'バッグ'], ['dex', 'ずかん'], ['opts', 'せってい']];
+    const names: [Tab, string][] = [['party', 'てもち'], ['bag', 'バッグ'], ['map', 'ちず'], ['dex', 'ずかん'], ['opts', 'せってい']];
     for (const [t, n] of names) button(tabs, n, () => { g.sfx.select(); openMainMenu(g, t); }, t === tab);
     button(tabs, 'とじる', () => g.hud.toggleMenu(false));
     if (tab === 'party') partyTab(g, p, sub);
     else if (tab === 'bag') bagTab(g, p, sub);
+    else if (tab === 'map') mapTab(g, p);
     else if (tab === 'dex') dexTab(g, p);
     else optsTab(g, p);
   });
@@ -113,7 +122,7 @@ function partyTab(g: Game, p: HTMLElement, editing: number): void {
       }
     }
   });
-  h('div', 'note', p, `手持ち ${party.length}/${TUNE.partyMax}。戦いに 出るのは、先頭から 元気な 3 匹。預かり所は、町の 研究所の 前。`);
+  h('div', 'note', p, `手持ち ${party.length}/${TUNE.partyMax}。戦いに 出るのは、先頭から 元気な 3 匹。預かり所は、里の研究所前・雪山観測所。`);
 }
 
 function bagTab(g: Game, p: HTMLElement, using: number): void {
@@ -123,6 +132,7 @@ function bagTab(g: Game, p: HTMLElement, using: number): void {
   ids.forEach((id, k) => {
     const it = ITEMS[id];
     const card = h('div', 'card', p);
+    const ic = h('img', 'item-ic', card); ic.src = iconUrl(it.icon); ic.alt = '';
     const info = h('div', 'info', card);
     info.innerHTML = `<b>${it.name}</b> ×${s.items[id]}<br>${it.desc}`;
     const acts = h('div', 'acts', card);
@@ -147,6 +157,44 @@ function bagTab(g: Game, p: HTMLElement, using: number): void {
   void BALLS;
 }
 
+function mapTab(g: Game, p: HTMLElement): void {
+  const s = g.save;
+  const explore = g.world.mode === 'explore';
+  h('div', 'note', p, `つぎの 目標：${g.objective()}`);
+
+  const strip = h('div', 'badge-strip', p);
+  for (const b of g.badgeList()) {
+    const pill = h('div', `badge-pill${b.got ? '' : ' off'}`, strip);
+    const img = h('img', '', pill); img.src = iconUrl(b.icon); img.alt = '';
+    h('span', '', pill, b.name);
+  }
+
+  for (const zid of ZONE_ORDER) {
+    const z = ZONES[zid];
+    const here = g.zone.def.id === zid;
+    const visited = zid === 'town' || !!s.flags[`visited_${zid}`] || g.ephemeral;
+    const card = h('div', `card${visited ? '' : ' down'}`, p);
+    const ic = h('img', 'item-ic', card);
+    ic.src = iconUrl(BIOME_BADGE[z.biome ?? 'meadow'] ?? 'badge_meadow');
+    ic.alt = '';
+    const lv = z.levelRange ? `Lv ${z.levelRange[0]}〜${z.levelRange[1]}` : '';
+    const info = h('div', 'info', card);
+    info.innerHTML = `<b>${z.name}</b>${here ? ' 【現在地】' : ''}　${lv}<br>${z.desc ?? ''}`;
+    const acts = h('div', 'acts', card);
+    if (here) {
+      button(acts, 'いまここ', () => {}, true, true);
+    } else if (visited) {
+      button(acts, 'ワープ', () => {
+        g.hud.toggleMenu(false);
+        g.fastTravel(zid);
+      }, false, !explore);
+    } else {
+      button(acts, '未到達', () => {}, false, true);
+    }
+  }
+  if (!explore) h('div', 'note', p, '戦いの あいだは ワープ できません。');
+}
+
 function dexTab(g: Game, p: HTMLElement): void {
   const d = g.save.dex, all = Object.values(SPECIES);
   const seen = all.filter((sp) => d[sp.id]).length, got = all.filter((sp) => d[sp.id] >= 2).length;
@@ -157,6 +205,12 @@ function dexTab(g: Game, p: HTMLElement): void {
     const c = h('div', v >= 2 ? '' : v === 1 ? 'seen' : 'none', grid);
     const img = h('img', '', c); img.src = portraitUrl(sp.id); img.alt = ''; img.loading = 'lazy';
     h('span', '', c, v ? sp.name : '？？？');
+    if (v > 0) {
+      const tr = h('div', 'ty-row', c);
+      for (const ty of sp.types) {
+        const ti = h('img', '', tr); ti.src = iconUrl(`type_${ty}`); ti.alt = TYPE_NAMES[ty]; ti.loading = 'lazy';
+      }
+    }
   }
 }
 
@@ -187,7 +241,7 @@ function optsTab(g: Game, p: HTMLElement): void {
     g.wipe();
   });
   h('div', 'note', p, [
-    'そうさ（タッチ）：左で 移動、右を なぞると カメラ。狙いの ボタンで 相手を 切りかえ（名前を タップでも 選べる）。',
+    'そうさ（タッチ）：左で 移動、右を なぞると カメラ。右上の ミニマップを タップで ワールドマップ。',
     'そうさ（キー）：WASD 移動 ／ J こうげき・はなす ／ K かいひ ／ U I O P わざ ／ Q E 交代 ／ F いけ・もどれ ／ R カプセル ／ Tab 狙い ／ Enter はなす ／ Esc メニュー。',
     'ゲームパッド：左スティック 移動、右スティック カメラ、□ こうげき・はなす、× かいひ、△ ○ R1 R2 わざ、L1 L2 交代、L3 カプセル。',
     'セーブは 自動（場所を 移った・休んだ・捕まえた・勝った・メニューを 閉じた とき）。',
@@ -205,6 +259,7 @@ export function openShop(g: Game): void {
       const it = ITEMS[id];
       if ((it.needBadge ?? 0) > g.badges()) continue;
       const card = h('div', 'card', p);
+      const ic = h('img', 'item-ic', card); ic.src = iconUrl(it.icon); ic.alt = '';
       const info = h('div', 'info', card);
       info.innerHTML = `<b>${it.name}</b>　${it.price}円　（持っている数 ${s.items[id] ?? 0}）<br>${it.desc}`;
       const acts = h('div', 'acts', card);
@@ -219,7 +274,7 @@ export function openShop(g: Game): void {
         }, false, s.money < it.price * n);
       }
     }
-    if (g.badges() === 0) h('div', 'note', p, '「わかばの あかし」を 手に 入れると、品が 増える。');
+    if (g.badges() < 2) h('div', 'note', p, '試練の あかしを 集めると、さらに 強力な カプセルや 秘薬が 並ぶ。');
     const r = h('div', 'row', p);
     button(r, 'とじる', () => g.hud.toggleMenu(false), true);
   });
@@ -270,7 +325,7 @@ const STARTER_NOTE: Record<string, string> = {
 export function openStarter(g: Game, done: (species: string) => void): void {
   g.hud.setMenu((p) => {
     h('h2', '', p, 'さいしょの 相棒を えらぶ');
-    h('div', 'note', p, 'ハカセ「この 3 匹から、いっしょに 旅する 1 匹を えらんで おくれ。ほかの 仲間は、野で 捕まえれば 増やせる。」');
+    h('div', 'note', p, 'ハカセ「この 3 匹から、いっしょに 旅する 1 匹を えらんで おくれ。6 つの 大地に 61 種の 仲間が 待っているぞ！」');
     const pick = h('div', 'pick', p);
     for (const id of STARTERS) {
       const sp = SPECIES[id];

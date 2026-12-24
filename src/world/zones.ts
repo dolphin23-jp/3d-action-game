@@ -1,7 +1,11 @@
 /**
- * ゾーンの 定義（P1 の 縦切り：町 1・フィールド 1）。名前は 仮。
- * - コモレビの さと：研究所・回復所・店・試練の 館
- * - ワカクサの はら：512m 四方。北に 里への 門、まんなかに たき火、西に 池、東に 岩山、南東の くぼ地に ヌシ
+ * 6 つの バイオーム・ゾーン定義。全 61 種の モンスターと 全 13 人の キャラクターを 冒険世界に 配置。
+ * - town    : コモレビの さと（研究所・回復所・店・試練の館・ワープストーン）
+ * - field   : ワカクサの はら（Lv 2〜20・ヌシ モウシシ・各地への 玄関口）
+ * - harbor  : シオカゼの みなと・さばく（Lv 14〜28・港市場・古代ピラミッド・ヌシ オボロムシャ）
+ * - snow    : ギンセツの とうげ・ちくりん（Lv 22〜36・試練の主 フブキ・ヌシ ギンセツ）
+ * - volcano : エンザンと ゆのさと（Lv 30〜44・温泉旅館・黒煙団ボス クロガネ・ヌシ エンザン）
+ * - sanctum : テンキュウの せいどう（Lv 40〜55・3 大でんせつ ウンリュウ／アマカケル／カガミモリ）
  */
 import type { PlacedDef, ZoneDef } from './zone';
 
@@ -17,6 +21,9 @@ export const ZONE_TOWN: ZoneDef = {
   id: 'town',
   name: 'コモレビの さと',
   kind: 'town',
+  biome: 'meadow',
+  levelRange: [1, 15],
+  desc: '旅立ちの里。研究所・回復所・道具屋・わかばの試練の館がある。',
   seed: 20261223,
   size: 256,
   relief: 0.3,
@@ -24,6 +31,7 @@ export const ZONE_TOWN: ZoneDef = {
   woods: 1.25,
   start: { x: 128, z: 104 },
   home: { x: 106, z: 116 },
+  warpStone: { x: 138, z: 128 },
   bgm: 'town',
   basins: [{ x: 176, z: 84, r: 17, depth: 11 }],
   hills: [{ x: 76, z: 176, r: 34, h: 5 }],
@@ -50,7 +58,7 @@ export const ZONE_TOWN: ZoneDef = {
     { model: 'prop_fountain', x: 128, z: 128, r: 2.1, s: 1.15 },
     lamp(119, 119), lamp(137, 119), lamp(119, 137), lamp(137, 137), lamp(176, 124.5), lamp(176, 131.5), lamp(128, 152),
     { model: 'prop_bench', x: 128, z: 121.6, rot: 180, r: 0.8 }, { model: 'prop_bench', x: 128, z: 134.4, r: 0.8 },
-    { model: 'prop_bench', x: 121.6, z: 128, rot: 270, r: 0.8 }, { model: 'prop_bench', x: 134.4, z: 128, rot: 90, r: 0.8 },
+    { model: 'prop_bench', x: 121.6, z: 128, rot: 270, r: 0.8 },
     bed(121, 95.5), bed(135, 95.5), bed(103, 110, 90), bed(103, 122, 90), bed(152.5, 106, 90), bed(152.5, 118.5, 90),
     bed(119.5, 160.5), bed(136.5, 160.5),
     { model: 'prop_stall', x: 146, z: 104, rot: 200, r: 1.5 },
@@ -58,7 +66,7 @@ export const ZONE_TOWN: ZoneDef = {
     { model: 'prop_well', x: 112, z: 152, r: 1.1 },
     { model: 'prop_mailbox', x: 104.5, z: 143, r: 0.3 }, { model: 'prop_mailbox', x: 152.5, z: 144, r: 0.3 },
     { model: 'prop_mailbox', x: 108.5, z: 94.5, r: 0.3 },
-    { model: 'prop_signboard', x: 196, z: 123.6, rot: 0, r: 0.35 },
+    { model: 'prop_signpost_town', x: 196, z: 123.6, rot: 0, r: 0.35 },
     { model: 'prop_signboard', x: 132.6, z: 97.2, rot: 0, r: 0.35 },
     { model: 'bld_ruin_gate', x: 208, z: 128, rot: 90 },
     { model: 'prop_log', x: 168, z: 96, rot: 40, r: 0.7 }, { model: 'prop_stump', x: 164, z: 99, r: 0.5 },
@@ -75,15 +83,18 @@ export const ZONE_TOWN: ZoneDef = {
     [[88, 100], [88, 136]],
     [[112, 178], [146, 178]],
   ],
+  treasures: [
+    { key: 'town_chest_1', x: 96, z: 162, item: 'capsule', count: 5, label: 'カプセル 5こ' },
+  ],
   exits: [{ x: 210, z: 128, r: 3.2, to: 'field', tx: 244, tz: 102, label: 'ワカクサの はら' }],
   people: [
     {
-      key: 'prof', name: 'ハカセ', model: 'chr_shopkeeper', tint: 0xdfe8ff, x: 128, z: 97.2, face: 0, role: 'prof',
-      lines: ['おお、来たか。', 'この 里の 外には、たくさんの モンスターが 暮らして いる。', 'いっしょに 歩く 相棒を、1 匹 えらんで おくれ。'],
-      after: ['相棒とは うまく やって いるかね。', '野の モンスターは、弱らせてから カプセルを 投げると 捕まえやすい。', '体勢を くずした ときは、とくに 入りやすいぞ。'],
+      key: 'prof', name: 'ハカセ', model: 'chr_professor', x: 128, z: 97.2, face: 0, role: 'prof',
+      lines: ['おお、来たか。', 'この 里の 外には、6 つの 大地に 61 種の モンスターが 暮らして いる。', 'いっしょに 歩く 相棒を、1 匹 えらんで おくれ。'],
+      after: ['相棒とは うまく やって いるかね。', '野の モンスターは、弱らせて 体勢を くずしてから カプセルを 投げると 捕まえやすいぞ。', '広場の ワープストーンや メニューの「ちず」で、行った 場所へ ひとっ飛び できる。'],
     },
     {
-      key: 'box', name: 'じょしゅ', model: 'chr_healer', tint: 0xcfe4ff, x: 134.5, z: 98.2, face: 0, role: 'box',
+      key: 'box', name: 'あずかり係 ミナ', model: 'chr_keeper', x: 134.5, z: 98.2, face: 0, role: 'box',
       lines: ['あずかりじょ です。手持ちに 入りきらない モンスターを あずかります。'],
     },
     {
@@ -92,18 +103,18 @@ export const ZONE_TOWN: ZoneDef = {
     },
     {
       key: 'shop', name: 'みせの ひと', model: 'chr_shopkeeper', x: 152.4, z: 112, face: 270, role: 'shop',
-      lines: ['いらっしゃい。なにに する？'],
+      lines: ['いらっしゃい。あかしが 増えると、すごい カプセルも 並ぶよ！'],
     },
     {
-      key: 'v1', name: 'さとの こども', model: 'chr_trainer_boy', tint: 0xffe2c8, x: 117, z: 133.5, face: 60, role: 'talk',
+      key: 'v1', name: 'さとの こども', model: 'chr_trainer_boy', x: 117, z: 133.5, face: 60, role: 'talk',
       lines: ['相手の 技が 当たる ちょうど その ときに 仲間を 替えると、', 'タイプで 受けて はね返せるんだ。「ジャスト交代」って いうんだよ。'],
     },
     {
-      key: 'v2', name: 'たびの ひと', model: 'chr_player', tint: 0xc8d8c0, x: 141, z: 139, face: 300, role: 'talk',
-      lines: ['はらの まんなかに たき火が ある。', 'そばで 休めば、倒れた 仲間も 元気に なる。', '南東の くぼ地には、とても 大きな ヌシが いるらしい。'],
+      key: 'v2', name: 'たびの ひと', model: 'chr_sailor', x: 141, z: 139, face: 300, role: 'talk',
+      lines: ['ワカクサの はらから、東は シオカゼの みなと、西は ギンセツの とうげ、南は エンザンの 温泉郷へ つながって いるぞ。', '3 つの あかしを 集めて、テンキュウの せいどうを 目指せ！'],
     },
     {
-      key: 'v3', name: 'ものしり', model: 'chr_shopkeeper', tint: 0xe6d0b0, x: 184, z: 124.4, face: 200, role: 'talk',
+      key: 'v3', name: 'ものしり', model: 'chr_hiker', x: 184, z: 124.4, face: 200, role: 'talk',
       lines: ['この 先は ワカクサの はら。', '里の 試練に いどむ なら、手持ちを レベル 14 くらいまで 育てて おくと いい。'],
     },
   ],
@@ -111,9 +122,16 @@ export const ZONE_TOWN: ZoneDef = {
   npcs: [
     {
       key: 'leader', name: '試練の主 ホムラ', model: 'chr_trial_leader', role: 'leader', x: 128, z: 160.2, face: 180, aiLevel: 3, auto: false, prize: 1500,
+      badge: 'badge_wakaba', badgeName: 'わかばの あかし',
       party: [{ species: 'tsumujidori', level: 13 }, { species: 'dontsuku', level: 14 }, { species: 'urinbo', level: 15 }],
       lines: ['よく 来た。ここは 里の 試練の 館。', 'おれに 勝てば、「わかばの あかし」を わたそう。', '手かげんは しない。いくぞ！'],
-      after: ['いい 勝負だった。その あかしは、きみの 力の しるしだ。', 'はらの ヌシにも、いまの きみ なら いどめる はずだ。'],
+      after: ['いい 勝負だった。その あかしは、きみの 力の しるしだ。', 'はらの 東の みなと、西の ゆきやまにも いどんで みろ！'],
+    },
+    {
+      key: 'rival_town', name: 'ライバル リク', model: 'chr_rival', role: 'trainer', x: 144, z: 124, face: 260, aiLevel: 2, auto: false, prize: 600,
+      party: [{ species: 'chunpi', level: 7 }, { species: 'kororin', level: 8 }],
+      lines: ['おっ、もう 相棒を もらったのか！', 'オレも 旅に 出る ところなんだ。腕だめしに 勝負しようぜ！'],
+      after: ['くそっ、やるな！ シオカゼの みなとで もっと 強くなって 待ってるからな！'],
     },
   ],
 };
@@ -122,10 +140,14 @@ export const ZONE_FIELD: ZoneDef = {
   id: 'field',
   name: 'ワカクサの はら',
   kind: 'field',
+  biome: 'meadow',
+  levelRange: [2, 20],
+  desc: '緑豊かな草原。北に里、東に港・砂漠、西に雪山、南に温泉火山へ通じる要所。',
   seed: 20261222,
   size: 512,
   camp: { x: 256, z: 270 },
   start: { x: 244, z: 102 },
+  warpStone: { x: 252, z: 264 },
   bgm: 'route1',
   basins: [
     { x: 168, z: 248, r: 50, depth: 26 },
@@ -140,17 +162,26 @@ export const ZONE_FIELD: ZoneDef = {
     { x: 402, z: 332, r: 20 },
     { x: 214, z: 302, r: 7 },
     { x: 244, z: 98, r: 10 },
+    { x: 422, z: 242, r: 10 },
+    { x: 96, z: 262, r: 10 },
+    { x: 256, z: 424, r: 10 },
   ],
   paths: [
-    [[256, 270], [276, 250], [296, 236], [330, 224], [356, 216]],
+    [[256, 270], [276, 250], [296, 236], [330, 224], [356, 216], [392, 232], [422, 242]],
     [[256, 270], [236, 288], [214, 302], [200, 286], [196, 268]],
     [[256, 270], [286, 290], [326, 310], [366, 322], [402, 332]],
     [[256, 270], [254, 236], [250, 200], [248, 178], [246, 150], [244, 120], [244, 90]],
+    [[214, 302], [170, 310], [126, 290], [96, 262]],
+    [[256, 270], [256, 325], [256, 378], [256, 424]],
   ],
   placed: [
     { model: 'bld_ruin_gate', x: 244, z: 90, rot: 0 },
+    { model: 'bld_camp_gate', x: 424, z: 242, rot: 90 },
+    { model: 'prop_torii', x: 94, z: 262, rot: 90 },
+    { model: 'bld_ruin_gate', x: 256, z: 426, rot: 0 },
     { model: 'prop_signboard', x: 247.6, z: 106, rot: 180, r: 0.35 },
     { model: 'prop_tent', x: 262, z: 265, rot: 230, r: 1.6 },
+    { model: 'prop_camp_flag', x: 265, z: 262, rot: 0, r: 0.3 },
     { model: 'prop_log', x: 253, z: 273.5, rot: 80, r: 0.7 }, { model: 'prop_log', x: 259.4, z: 272.6, rot: 130, r: 0.7 },
     { model: 'prop_crate', x: 264.5, z: 269.5, r: 0.55 }, { model: 'prop_lantern', x: 258.5, z: 266.5, r: 0.2 },
     { model: 'prop_signboard', x: 250, z: 262, rot: 0, r: 0.35 },
@@ -164,10 +195,21 @@ export const ZONE_FIELD: ZoneDef = {
     { model: 'prop_mushroom', x: 236, z: 170 }, { model: 'prop_mushroom', x: 270, z: 300, s: 1.3 }, { model: 'prop_mushroom', x: 152, z: 380 },
     { model: 'prop_crystal_cluster', x: 380, z: 176, r: 0.8 }, { model: 'prop_crystal_cluster', x: 394, z: 200, rot: 60, r: 0.8, s: 1.3 },
   ],
-  exits: [{ x: 244, z: 91.5, r: 3, to: 'town', tx: 203, tz: 128, label: 'コモレビの さと' }],
+  treasures: [
+    { key: 'field_chest_1', x: 282, z: 230, item: 'potion', count: 3, label: 'キズぐすり 3こ' },
+    { key: 'field_chest_2', x: 374, z: 192, model: 'prop_treasure_crystal', item: 'good_capsule', count: 3, money: 500, label: 'グッドカプセル 3こと 500円' },
+  ],
+  springs: [{ x: 204, z: 298 }],
+  exits: [
+    { x: 244, z: 91.5, r: 3, to: 'town', tx: 203, tz: 128, label: 'コモレビの さと' },
+    { x: 422, z: 242, r: 3.4, to: 'harbor', tx: 76, tz: 192, label: 'シオカゼの みなと・さばく' },
+    { x: 96, z: 262, r: 3.4, to: 'snow', tx: 308, tz: 192, label: 'ギンセツの とうげ' },
+    { x: 256, z: 424, r: 3.4, to: 'volcano', tx: 192, tz: 76, label: 'エンザンと ゆのさと' },
+  ],
   herds: [
     // 門の 近く（はじめの 相手）
     { species: 'kororin', level: 2, count: 2, x: 232, z: 132, behavior: 'docile' },
+    { species: 'chunpi', level: 3, count: 2, x: 258, z: 130, behavior: 'docile' },
     { species: 'watabo', level: 3, count: 2, x: 262, z: 150, behavior: 'docile' },
     { species: 'urinbo', level: 3, count: 2, x: 230, z: 176, behavior: 'territorial' },
     { species: 'chikari', level: 4, count: 2, x: 262, z: 198, behavior: 'territorial' },
@@ -197,19 +239,438 @@ export const ZONE_FIELD: ZoneDef = {
       lines: ['目が 合ったな！ 勝負だ！'], after: ['つよいな……。たき火は この 道の 先だよ。'],
     },
     {
-      key: 't2', name: 'つりびとの ゲン', model: 'chr_trainer_boy', tint: 0xbfd4ff, x: 214, z: 302, face: 40, aiLevel: 2, prize: 480,
+      key: 't2', name: 'つりびとの ゲン', model: 'chr_fisher', x: 214, z: 302, face: 40, aiLevel: 2, prize: 480,
       party: [{ species: 'numapyon', level: 8 }, { species: 'chikari', level: 8 }],
       lines: ['池の ぬしを ねらって いたんだが……。きみと やる ほうが おもしろそうだ。'], after: ['水の 相手には、くさか でんきが 効くぞ。'],
     },
     {
-      key: 't3', name: 'やまおとこの ダイゴ', model: 'chr_trainer_boy', tint: 0xffd0a8, x: 332, z: 224, face: 250, aiLevel: 2, prize: 720,
+      key: 't3', name: 'やまおとこの ダイゴ', model: 'chr_hiker', x: 332, z: 224, face: 250, aiLevel: 2, prize: 720,
       party: [{ species: 'jariko', level: 11 }, { species: 'pokapii', level: 11 }, { species: 'dontsuku', level: 12 }],
       lines: ['この 先は 岩山だ。通りたければ、おれを 倒して いけ！'], after: ['まいった。くぼ地の ヌシは、体勢を くずさないと 手に 負えんぞ。'],
     },
   ],
 };
 
-export const ZONES: Record<string, ZoneDef> = { town: ZONE_TOWN, field: ZONE_FIELD };
+export const ZONE_HARBOR: ZoneDef = {
+  id: 'harbor',
+  name: 'シオカゼの みなと・さばく',
+  kind: 'field',
+  biome: 'harbor',
+  levelRange: [14, 28],
+  desc: '潮風の吹く港市場と古代ピラミッドが眠る砂漠。進化形モンスターが多く生息。',
+  seed: 20261224,
+  size: 384,
+  relief: 0.65,
+  rim: 42,
+  woods: 0.75,
+  camp: { x: 192, z: 192 },
+  start: { x: 76, z: 192 },
+  warpStone: { x: 184, z: 186 },
+  bgm: 'route1',
+  basins: [
+    { x: 120, z: 108, r: 36, depth: 18 },
+    { x: 276, z: 288, r: 30, depth: 14 },
+  ],
+  hills: [
+    { x: 288, z: 110, r: 52, h: 12 },
+  ],
+  flats: [
+    { x: 74, z: 192, r: 16 },
+    { x: 192, z: 192, r: 28 },
+    { x: 296, z: 192, r: 24 },
+    { x: 192, z: 296, r: 20 },
+  ],
+  paths: [
+    [[66, 192], [130, 192], [192, 192], [252, 192], [296, 192]],
+    [[192, 192], [192, 140], [160, 120]],
+    [[192, 192], [192, 246], [192, 296]],
+  ],
+  buildings: [
+    { model: 'bld_harbor', x: 166, z: 170, rot: 0, w: 7.4, d: 6.2, s: 1.15 },
+    { model: 'bld_port_market', x: 214, z: 170, rot: 0, w: 7.0, d: 5.8, s: 1.15 },
+    { model: 'bld_lighthouse', x: 152, z: 128, rot: 90, w: 4.6, d: 4.6, s: 1.2 },
+    { model: 'bld_inn_desert', x: 214, z: 214, rot: 180, w: 7.0, d: 5.8, s: 1.15 },
+    { model: 'bld_ancient_pyramid', x: 296, z: 164, rot: 0, w: 10.5, d: 10.5, s: 1.2 },
+  ],
+  placed: [
+    { model: 'prop_anchor', x: 156, z: 176, r: 0.7 },
+    { model: 'prop_barrel_stack', x: 174, z: 176, r: 0.8 },
+    { model: 'prop_fishing_rod_rack', x: 158, z: 140, r: 0.6 },
+    { model: 'prop_wooden_cart', x: 204, z: 178, rot: 30, r: 1.1 },
+    { model: 'prop_coral_cluster', x: 136, z: 124, s: 1.2 },
+    { model: 'prop_nushi_nest', x: 296, z: 192, s: 1.3 },
+    { model: 'prop_surf_board', x: 142, z: 134, rot: 45 },
+  ],
+  treasures: [
+    { key: 'harbor_chest_1', x: 158, z: 118, item: 'great_capsule', count: 3, label: 'グレートカプセル 3こ' },
+    { key: 'harbor_chest_2', x: 308, z: 178, model: 'prop_treasure_crystal', item: 'good_potion', count: 3, money: 1000, label: 'いいキズぐすり 3こと 1000円' },
+  ],
+  springs: [{ x: 256, z: 274 }],
+  exits: [
+    { x: 66, z: 192, r: 3.4, to: 'field', tx: 412, tz: 242, label: 'ワカクサの はら' },
+  ],
+  people: [
+    {
+      key: 'harbor_sailor', name: '船乗り カイ', model: 'chr_sailor', x: 174, z: 184, face: 20, role: 'talk',
+      lines: ['ようこそ シオカゼの みなとへ！', '東の 古代ピラミッドには 強力な オボロムシャの ヌシが 待ちかまえているぜ。'],
+    },
+    {
+      key: 'harbor_shop', name: '港の しょうにん', model: 'chr_shopkeeper', x: 214, z: 179, face: 0, role: 'shop',
+      lines: ['潮風マーケットへ ようこそ！ 旅の じゅんびを していきな。'],
+    },
+    {
+      key: 'harbor_heal', name: '砂漠宿の いやし手', model: 'chr_healer', x: 214, z: 206, face: 180, role: 'heal',
+      lines: ['砂漠の 旅で 疲れたでしょう？ みんなの 体力を 回復しますね。'],
+    },
+  ],
+  herds: [
+    { species: 'birikura', level: 14, count: 2, x: 112, z: 162, behavior: 'territorial' },
+    { species: 'samidare', level: 18, count: 2, x: 146, z: 150, behavior: 'docile' },
+    { species: 'dengasa', level: 22, count: 2, x: 104, z: 236, behavior: 'territorial' },
+    { species: 'sumougaeru', level: 22, count: 1, x: 146, z: 266, behavior: 'territorial' },
+    { species: 'kiraseki', level: 18, count: 2, x: 248, z: 152, behavior: 'docile' },
+    { species: 'kintsugi', level: 21, count: 2, x: 264, z: 236, behavior: 'docile' },
+    { species: 'nebukuro', level: 20, count: 2, x: 192, z: 278, behavior: 'docile' },
+    { species: 'watagumo', level: 18, count: 2, x: 120, z: 282, behavior: 'docile' },
+    { species: 'hikarimai', level: 22, count: 2, x: 234, z: 298, behavior: 'territorial' },
+    { species: 'kamakenpou', level: 24, count: 1, x: 288, z: 244, behavior: 'territorial' },
+    { species: 'bakedanu', level: 19, count: 1, x: 108, z: 140, behavior: 'docile' },
+    { species: 'hiitachi', level: 19, count: 1, x: 246, z: 120, behavior: 'territorial' },
+    { species: 'namihashi', level: 19, count: 1, x: 162, z: 242, behavior: 'docile' },
+    // ヌシ
+    { species: 'oboromusha', level: 28, count: 1, x: 296, z: 192, behavior: 'territorial', boss: true, moves: ['reikon_giri', 'chonchon_geri', 'yami_uchi', 'oshidashi'] },
+  ],
+  npcs: [
+    {
+      key: 'harbor_fisher', name: '大物釣りの マサ', model: 'chr_fisher', x: 144, z: 190, face: 270, aiLevel: 2, prize: 1100,
+      party: [{ species: 'samidare', level: 18 }, { species: 'dengasa', level: 20 }],
+      lines: ['海の モンスターは 手ごわいぞ！ 腕を 見せてみな！'],
+      after: ['おみごと！ 東の ピラミッドの 奥に ヌシが いるぞ。'],
+    },
+    {
+      key: 'rival_harbor', name: 'ライバル リク', model: 'chr_rival', x: 248, z: 192, face: 270, aiLevel: 3, prize: 1600,
+      party: [{ species: 'tsumujidori', level: 20 }, { species: 'kiraseki', level: 21 }, { species: 'hiitachi', level: 22 }],
+      lines: ['待ってたぜ！ みなとで 鍛えた オレの チーム、受けきれるかな！'],
+      after: ['また 負けたか……！ 次は エンザンの 火山で 勝負だ！'],
+    },
+  ],
+};
+
+export const ZONE_SNOW: ZoneDef = {
+  id: 'snow',
+  name: 'ギンセツの とうげ・ちくりん',
+  kind: 'field',
+  biome: 'snow',
+  levelRange: [22, 36],
+  desc: '白銀の雪山と静かな竹林の茶屋。氷の試練の主フブキと伝説のヌシ・ギンセツが待つ。',
+  seed: 20261225,
+  size: 384,
+  relief: 0.72,
+  rim: 42,
+  woods: 0.9,
+  camp: { x: 192, z: 192 },
+  start: { x: 308, z: 192 },
+  warpStone: { x: 198, z: 184 },
+  bgm: 'route1',
+  basins: [
+    { x: 118, z: 266, r: 30, depth: 14 },
+  ],
+  hills: [
+    { x: 280, z: 116, r: 44, h: 11 },
+    { x: 116, z: 116, r: 44, h: 11 },
+  ],
+  flats: [
+    { x: 312, z: 192, r: 16 },
+    { x: 192, z: 192, r: 28 },
+    { x: 192, z: 74, r: 16 },
+    { x: 96, z: 192, r: 22 },
+    { x: 192, z: 292, r: 20 },
+  ],
+  paths: [
+    [[318, 192], [250, 192], [192, 192], [140, 192], [96, 192]],
+    [[192, 192], [192, 130], [192, 66]],
+    [[192, 192], [192, 244], [192, 292]],
+  ],
+  buildings: [
+    { model: 'bld_hut_snow', x: 170, z: 172, rot: 0, w: 6.4, d: 5.6, s: 1.15 },
+    { model: 'bld_bamboo_teahouse', x: 214, z: 172, rot: 0, w: 7.0, d: 5.8, s: 1.15 },
+    { model: 'bld_research_outpost', x: 216, z: 212, rot: 180, w: 6.8, d: 5.8, s: 1.15 },
+    { model: 'bld_dojo', x: 192, z: 306, rot: 180, w: 8.4, d: 6.8, s: 1.2 },
+  ],
+  placed: [
+    { model: 'prop_torii', x: 192, z: 74, rot: 0 },
+    { model: 'prop_snowman', x: 180, z: 180, r: 0.6 },
+    { model: 'prop_paper_lantern_row', x: 204, z: 180, rot: 90 },
+    { model: 'prop_lantern_stone', x: 182, z: 288, r: 0.4 },
+    { model: 'prop_lantern_stone', x: 202, z: 288, r: 0.4 },
+    { model: 'prop_bamboo_grove', x: 228, z: 174, r: 1.0 },
+    { model: 'prop_bamboo_grove', x: 234, z: 182, r: 1.0 },
+    { model: 'prop_gravestone', x: 146, z: 144, r: 0.5 },
+    { model: 'prop_gravestone', x: 154, z: 140, r: 0.5 },
+    { model: 'prop_nushi_nest', x: 96, z: 192, s: 1.3 },
+  ],
+  treasures: [
+    { key: 'snow_chest_1', x: 256, z: 132, item: 'great_capsule', count: 4, label: 'グレートカプセル 4こ' },
+    { key: 'snow_chest_2', x: 138, z: 232, model: 'prop_treasure_crystal', item: 'revive', count: 3, money: 1500, label: 'げんきのもと 3こと 1500円' },
+  ],
+  springs: [{ x: 156, z: 244 }],
+  exits: [
+    { x: 318, z: 192, r: 3.4, to: 'field', tx: 106, tz: 262, label: 'ワカクサの はら' },
+    { x: 192, z: 66, r: 3.4, to: 'sanctum', tx: 192, tz: 304, label: 'テンキュウの せいどう' },
+  ],
+  people: [
+    {
+      key: 'snow_heal', name: '茶屋の いやし手', model: 'chr_healer', x: 214, z: 181, face: 0, role: 'heal',
+      lines: ['寒い 峠道 おつかれさま。温かい お茶で モンスターを 回復しますね。'],
+    },
+    {
+      key: 'snow_box', name: '観測所の ミナ', model: 'chr_keeper', x: 216, z: 204, face: 180, role: 'box',
+      lines: ['極地観測所の あずかりじょ です。手持ちの 入れ替えを どうぞ。'],
+    },
+  ],
+  herds: [
+    { species: 'furappe', level: 24, count: 2, x: 264, z: 224, behavior: 'docile' },
+    { species: 'tsuraragi', level: 26, count: 2, x: 256, z: 156, behavior: 'territorial' },
+    { species: 'fubukimashira', level: 28, count: 2, x: 146, z: 222, behavior: 'territorial' },
+    { species: 'shiroganezuru', level: 30, count: 1, x: 150, z: 112, behavior: 'docile' },
+    { species: 'tekage', level: 22, count: 2, x: 236, z: 264, behavior: 'territorial' },
+    { species: 'kageegitsune', level: 29, count: 2, x: 146, z: 156, behavior: 'territorial' },
+    { species: 'kagegatana', level: 31, count: 1, x: 238, z: 112, behavior: 'territorial' },
+    { species: 'karamusha', level: 26, count: 2, x: 138, z: 284, behavior: 'territorial' },
+    { species: 'tsukigane', level: 29, count: 1, x: 264, z: 286, behavior: 'docile' },
+    { species: 'kazamidori', level: 30, count: 1, x: 294, z: 146, behavior: 'territorial' },
+    { species: 'nishikimori', level: 30, count: 1, x: 256, z: 248, behavior: 'docile' },
+    { species: 'dokugasa', level: 25, count: 2, x: 224, z: 146, behavior: 'docile' },
+    // ヌシ
+    { species: 'ginsetsu', level: 36, count: 1, x: 96, z: 192, behavior: 'territorial', boss: true, moves: ['kogoeru_kaze', 'reitou_kousen', 'rune_hikari', 'fubuki_arashi'] },
+  ],
+  npcs: [
+    {
+      key: 'snow_hiker', name: '雪山の レン', model: 'chr_hiker', x: 258, z: 192, face: 90, aiLevel: 2, prize: 1400,
+      party: [{ species: 'tsuraragi', level: 25 }, { species: 'fubukimashira', level: 26 }],
+      lines: ['吹雪に 負けぬ 気合、見せて もらおう！'],
+      after: ['熱い 魂だ！ 南の 道場には 試練の主 フブキが いるぞ。'],
+    },
+    {
+      key: 'leader_ice', name: '氷雪の試練主 フブキ', model: 'chr_trial_ice', role: 'leader', x: 192, z: 294, face: 180, aiLevel: 3, auto: false, prize: 3000,
+      badge: 'badge_hyousetsu', badgeName: 'ひょうせつの あかし',
+      party: [{ species: 'furappe', level: 28 }, { species: 'tsuraragi', level: 29 }, { species: 'shiroganezuru', level: 31 }],
+      lines: ['白銀の 道場へ ようこそ。私が 氷雪の試練主 フブキ。', '凍てつく 連携を 打ち破れたら、「ひょうせつの あかし」を 授けましょう。'],
+      after: ['見事な 戦いでした。その あかしがあれば ショップに 最上位カプセルが 並びます。', '北の 鳥居の 先、テンキュウの せいどうへも 進めますよ。'],
+    },
+  ],
+};
+
+export const ZONE_VOLCANO: ZoneDef = {
+  id: 'volcano',
+  name: 'エンザンと ゆのさと',
+  kind: 'field',
+  biome: 'volcano',
+  levelRange: [30, 44],
+  desc: '湯けむり立つ温泉旅館と黒曜の火山鍛冶場。黒煙のボス・クロガネとヌシ・エンザンが君臨。',
+  seed: 20261226,
+  size: 384,
+  relief: 0.72,
+  rim: 42,
+  woods: 0.6,
+  camp: { x: 192, z: 192 },
+  start: { x: 192, z: 76 },
+  warpStone: { x: 184, z: 186 },
+  bgm: 'route1',
+  basins: [
+    { x: 120, z: 144, r: 28, depth: 12 },
+  ],
+  hills: [
+    { x: 284, z: 272, r: 48, h: 13 },
+  ],
+  flats: [
+    { x: 192, z: 74, r: 16 },
+    { x: 192, z: 192, r: 28 },
+    { x: 192, z: 312, r: 18 },
+    { x: 96, z: 224, r: 22 },
+    { x: 292, z: 192, r: 22 },
+  ],
+  paths: [
+    [[192, 66], [192, 130], [192, 192], [192, 256], [192, 318]],
+    [[192, 192], [144, 210], [96, 224]],
+    [[192, 192], [244, 192], [292, 192]],
+  ],
+  buildings: [
+    { model: 'bld_onsen_ryokan', x: 168, z: 170, rot: 0, w: 7.6, d: 6.4, s: 1.15 },
+    { model: 'bld_forge_volcano', x: 218, z: 172, rot: 0, w: 7.4, d: 6.2, s: 1.15 },
+    { model: 'bld_mansion_ruin', x: 96, z: 200, rot: 0, w: 8.6, d: 7.0, s: 1.15 },
+    { model: 'bld_cave_mouth', x: 192, z: 326, rot: 180, w: 7.0, d: 5.5, s: 1.15 },
+  ],
+  placed: [
+    { model: 'bld_camp_gate', x: 192, z: 68, rot: 0 },
+    { model: 'prop_onsen_tub', x: 158, z: 178, r: 1.3 },
+    { model: 'prop_magma_pillar', x: 280, z: 182, r: 0.9 },
+    { model: 'prop_magma_pillar', x: 304, z: 182, r: 0.9 },
+    { model: 'prop_magma_pillar', x: 280, z: 204, r: 0.9 },
+    { model: 'prop_magma_pillar', x: 304, z: 204, r: 0.9 },
+    { model: 'prop_nushi_nest', x: 292, z: 192, s: 1.35 },
+    { model: 'prop_paper_lantern_row', x: 174, z: 180, rot: 0 },
+  ],
+  treasures: [
+    { key: 'volcano_chest_1', x: 136, z: 184, item: 'ultra_capsule', count: 3, label: 'ウルトラカプセル 3こ' },
+    { key: 'volcano_chest_2', x: 250, z: 134, model: 'prop_treasure_crystal', item: 'elixir', count: 2, money: 2500, label: 'まんたんのくすり 2こと 2500円' },
+  ],
+  springs: [{ x: 150, z: 174 }],
+  exits: [
+    { x: 192, z: 66, r: 3.4, to: 'field', tx: 256, tz: 414, label: 'ワカクサの はら' },
+    { x: 192, z: 318, r: 3.4, to: 'sanctum', tx: 76, tz: 192, label: 'テンキュウの せいどう' },
+  ],
+  people: [
+    {
+      key: 'volcano_heal', name: '温泉旅館の おかみ', model: 'chr_healer', x: 168, z: 180, face: 0, role: 'heal',
+      lines: ['ゆのさとへ ようこそ。天然の 温泉で モンスターたちを 癒やしていってね。'],
+    },
+    {
+      key: 'volcano_shop', name: 'かじばの 道具屋', model: 'chr_shopkeeper', x: 218, z: 182, face: 0, role: 'shop',
+      lines: ['火山の 強敵に そなえて、回復と カプセルを 買いそろえて おきな！'],
+    },
+  ],
+  herds: [
+    { species: 'bonbori', level: 28, count: 2, x: 134, z: 112, behavior: 'docile' },
+    { species: 'yomiakari', level: 35, count: 2, x: 112, z: 254, behavior: 'territorial' },
+    { species: 'yunohana', level: 33, count: 2, x: 152, z: 136, behavior: 'docile' },
+    { species: 'yuagari', level: 35, count: 1, x: 152, z: 244, behavior: 'docile' },
+    { species: 'iouseki', level: 36, count: 2, x: 246, z: 152, behavior: 'territorial' },
+    { species: 'naridaiko', level: 34, count: 1, x: 244, z: 240, behavior: 'territorial' },
+    { species: 'kumotatsu', level: 34, count: 2, x: 236, z: 292, behavior: 'territorial' },
+    { species: 'ryuugane', level: 38, count: 1, x: 146, z: 292, behavior: 'territorial' },
+    { species: 'oobake', level: 37, count: 1, x: 120, z: 288, behavior: 'territorial' },
+    { species: 'hibanagiri', level: 37, count: 1, x: 258, z: 112, behavior: 'territorial' },
+    { species: 'narukamo', level: 37, count: 1, x: 130, z: 170, behavior: 'territorial' },
+    // ヌシ
+    { species: 'enzan', level: 44, count: 1, x: 292, z: 192, behavior: 'territorial', boss: true, moves: ['kaen_kobushi', 'hidaruma_tackle', 'daichi_unari', 'honoo_no_wa'] },
+  ],
+  npcs: [
+    {
+      key: 'rival_volcano', name: 'ライバル リク', model: 'chr_rival', x: 192, z: 132, face: 180, aiLevel: 3, prize: 2400,
+      party: [{ species: 'kazamidori', level: 34 }, { species: 'iouseki', level: 35 }, { species: 'hibanagiri', level: 36 }],
+      lines: ['おおっ、ここまで 来たな！ オレの 相棒も 最終進化 したんだ。全力で いくぜ！'],
+      after: ['すごいな……！ 廃屋に いる クロガネも、きみなら 止められる はずだ！'],
+    },
+    {
+      key: 'boss_kurogane', name: '黒煙の統帥 クロガネ', model: 'chr_antagonist_boss', role: 'leader', x: 96, z: 214, face: 0, aiLevel: 3, auto: false, prize: 4500,
+      badge: 'badge_kokuen', badgeName: 'こくえんの あかし',
+      party: [{ species: 'kagegatana', level: 37 }, { species: 'yomiakari', level: 38 }, { species: 'ryuugane', level: 40 }],
+      lines: ['フン……ここまで 辿り着くとはな。私が 黒煙を 統べる クロガネだ。', '最強の 竜と 影の 刃、その 身で 味わうが いい！'],
+      after: ['……完敗だ。その 強さ、本物だな。「こくえんの あかし」を 持っていけ。', '南の 洞窟から テンキュウの せいどうへ 行けば、3 体の でんせつが 待っている。'],
+    },
+  ],
+};
+
+export const ZONE_SANCTUM: ZoneDef = {
+  id: 'sanctum',
+  name: 'テンキュウの せいどう',
+  kind: 'field',
+  biome: 'sanctum',
+  levelRange: [40, 55],
+  desc: '星と水晶が輝く天空の聖域。三体の伝説モンスターと決戦コロシアムが待つ最終舞台。',
+  seed: 20261227,
+  size: 384,
+  relief: 0.55,
+  rim: 42,
+  woods: 0.7,
+  camp: { x: 192, z: 192 },
+  start: { x: 192, z: 304 },
+  warpStone: { x: 186, z: 198 },
+  bgm: 'route1',
+  basins: [
+    { x: 122, z: 274, r: 26, depth: 12 },
+    { x: 264, z: 274, r: 26, depth: 12 },
+  ],
+  hills: [
+    { x: 192, z: 108, r: 52, h: 6 },
+  ],
+  flats: [
+    { x: 192, z: 308, r: 16 },
+    { x: 74, z: 192, r: 16 },
+    { x: 192, z: 192, r: 30 },
+    { x: 192, z: 104, r: 24 },
+    { x: 104, z: 112, r: 20 },
+    { x: 284, z: 112, r: 20 },
+    { x: 292, z: 192, r: 22 },
+  ],
+  paths: [
+    [[192, 314], [192, 248], [192, 192], [192, 146], [192, 104]],
+    [[66, 192], [130, 192], [192, 192], [244, 192], [292, 192]],
+    [[192, 192], [146, 148], [104, 112]],
+    [[192, 192], [238, 148], [284, 112]],
+  ],
+  buildings: [
+    { model: 'bld_crystal_sanctum', x: 192, z: 84, rot: 0, w: 9.0, d: 7.4, s: 1.2 },
+    { model: 'bld_temple_dragon', x: 104, z: 94, rot: 0, w: 8.6, d: 7.0, s: 1.15 },
+    { model: 'bld_sky_observatory', x: 284, z: 94, rot: 0, w: 7.4, d: 7.4, s: 1.15 },
+    { model: 'bld_arena_colosseum', x: 308, z: 192, rot: 270, w: 9.6, d: 8.4, s: 1.15 },
+    { model: 'bld_boss_altar', x: 192, z: 110, rot: 0, w: 5.0, d: 5.0, s: 1.1 },
+    { model: 'bld_wind_mill', x: 162, z: 224, rot: 0, w: 5.2, d: 5.2, s: 1.1 },
+  ],
+  placed: [
+    { model: 'prop_sky_pillar', x: 180, z: 132, r: 0.7 },
+    { model: 'prop_sky_pillar', x: 204, z: 132, r: 0.7 },
+    { model: 'prop_sky_pillar', x: 180, z: 152, r: 0.7 },
+    { model: 'prop_sky_pillar', x: 204, z: 152, r: 0.7 },
+    { model: 'prop_floating_rock', x: 166, z: 112 },
+    { model: 'prop_floating_rock', x: 218, z: 112 },
+    { model: 'prop_crystal_switch', x: 192, z: 176, r: 0.5 },
+  ],
+  treasures: [
+    { key: 'sanctum_chest_1', x: 146, z: 176, model: 'prop_treasure_crystal', item: 'ultra_capsule', count: 5, label: 'ウルトラカプセル 5こ' },
+    { key: 'sanctum_chest_2', x: 238, z: 176, model: 'prop_treasure_crystal', item: 'elixir', count: 3, money: 5000, label: 'まんたんのくすり 3こと 5000円' },
+  ],
+  springs: [{ x: 192, z: 224 }],
+  exits: [
+    { x: 192, z: 314, r: 3.4, to: 'snow', tx: 192, tz: 76, label: 'ギンセツの とうげ' },
+    { x: 66, z: 192, r: 3.4, to: 'volcano', tx: 192, tz: 306, label: 'エンザンと ゆのさと' },
+  ],
+  people: [
+    {
+      key: 'sanctum_prof', name: 'ハカセ', model: 'chr_professor', x: 182, z: 210, face: 20, role: 'talk',
+      lines: ['ここが 伝説の 聖域 テンキュウの せいどう じゃ！', '北西に ウンリュウ、北東に アマカケル、そして 中央の 祭壇に カガミモリが 鎮座して おる。', '南西の 桜林では、めずらしい 御三家の 子どもも 見つかるらしいぞ！'],
+    },
+    {
+      key: 'sanctum_heal', name: '聖域の いやし手', model: 'chr_healer', x: 204, z: 210, face: 340, role: 'heal',
+      lines: ['伝説との 決戦に そなえ、力を 完全に 回復しますね。'],
+    },
+  ],
+  herds: [
+    { species: 'hoshiryu', level: 42, count: 2, x: 244, z: 148, behavior: 'territorial' },
+    { species: 'watahime', level: 40, count: 2, x: 148, z: 246, behavior: 'docile' },
+    { species: 'ryuugane', level: 44, count: 1, x: 142, z: 152, behavior: 'territorial' },
+    { species: 'shiroganezuru', level: 43, count: 1, x: 252, z: 234, behavior: 'docile' },
+    { species: 'kagegatana', level: 43, count: 1, x: 248, z: 294, behavior: 'territorial' },
+    // 秘境の御三家スポット（図鑑 61/61 コンプリート可能！）
+    { species: 'ponha', level: 16, count: 1, x: 108, z: 232, behavior: 'docile' },
+    { species: 'hokuchi', level: 16, count: 1, x: 120, z: 238, behavior: 'docile' },
+    { species: 'pachahashi', level: 16, count: 1, x: 132, z: 232, behavior: 'docile' },
+    // 3 大でんせつ級ボス（捕獲も 挑戦できる！）
+    { species: 'unryu', level: 50, count: 1, x: 104, z: 112, behavior: 'territorial', boss: true, moves: ['ryuu_no_ibuki', 'hikari_no_wa', 'ryuu_tosshin', 'hoshi_ryuusei'] },
+    { species: 'amakakeru', level: 52, count: 1, x: 284, z: 112, behavior: 'territorial', boss: true, moves: ['kaze_kiri', 'kogarashi_yaiba', 'ryuu_tosshin', 'hoshi_ryuusei'] },
+    { species: 'kagamimori', level: 55, count: 1, x: 192, z: 104, behavior: 'territorial', boss: true, moves: ['kagami_kousen', 'hagane_issen', 'hikari_no_wa', 'hana_fubuki'] },
+  ],
+  npcs: [
+    {
+      key: 'champion_homura', name: '決戦の覇者 ホムラ', model: 'chr_trial_leader', role: 'leader', x: 292, z: 192, face: 270, aiLevel: 3, auto: false, prize: 8000,
+      party: [{ species: 'hibanagiri', level: 46 }, { species: 'narukamo', level: 47 }, { species: 'hoshiryu', level: 48 }],
+      lines: ['まさか 天空の コロシアムまで 辿り着くとはな！', 'おれの 全力と きみの 絆、ここで 決着を つけようぜ！'],
+      after: ['お見事だ……！ きみこそ この 世界の 真の マスターだ！'],
+    },
+  ],
+};
+
+export const ZONES: Record<string, ZoneDef> = {
+  town: ZONE_TOWN,
+  field: ZONE_FIELD,
+  harbor: ZONE_HARBOR,
+  snow: ZONE_SNOW,
+  volcano: ZONE_VOLCANO,
+  sanctum: ZONE_SANCTUM,
+};
+
+export const ZONE_ORDER = ['town', 'field', 'harbor', 'snow', 'volcano', 'sanctum'] as const;
 
 /** 画面なしの 計測と テストで 使う、きまった 手持ち */
 export const TEST_PARTY = [

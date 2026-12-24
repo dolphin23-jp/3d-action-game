@@ -93,6 +93,104 @@ export const SPECIES_FX: Record<string, SpeciesFx> = {
   watagumo: { emit: [{ bone: 'body', anchor: 'center', kind: 'twinkle', rate: 0.7, radius: 0.5, colors: [0xfff2c8, 0xffd8ee] }] },
   oobake: { emit: [{ bone: 'body', anchor: 'center', kind: 'wisp', rate: 1.6, radius: 0.5 }] },
   namihashi: { emit: [{ bone: 'body', anchor: 'center', kind: 'drop', rate: 0.9, radius: 0.4 }] },
+  // ── P3 / P4 種族エフェクト ──
+  enzan: {
+    hide: ['flame_back', 'flame_tail'],
+    flames: [
+      { bone: 'flame_back', anchor: 'bottom', size: 0.65, width: 0.95, tint: 'fire' },
+      { bone: 'flame_tail', anchor: 'bottom', size: 0.35, width: 0.7, tint: 'fire' },
+    ],
+    glow: { key: 0xff8c24, tol: 0.36, color: 0xffc448, mix: 0.75, pulse: [3.2, 0.25] },
+    emit: [
+      { bone: 'volcano', anchor: 'top', kind: 'ember', rate: 5.0, radius: 0.24 },
+      { bone: 'volcano', anchor: 'top', kind: 'steam', rate: 2.0, radius: 0.26 },
+    ],
+  },
+  yomiakari: {
+    hide: ['flame_01'],
+    flames: [{ bone: 'flame_01', anchor: 'bottom', size: 0.42, width: 0.68, tint: 'ghost' }],
+    emit: [{ bone: 'flame_01', anchor: 'center', kind: 'wisp', rate: 2.4, radius: 0.14 }],
+  },
+  dengasa: {
+    glow: { key: 0x55f0ff, tol: 0.38, color: 0x98ffff, mix: 0.85, pulse: [5.5, 0.3] },
+    emit: [
+      { bone: 'bell', anchor: 'center', kind: 'spark', rate: 2.2, radius: 0.38 },
+      { bone: 'tuft_1_tip', anchor: 'bottom', kind: 'spark', rate: 1.0, radius: 0.12 },
+    ],
+  },
+  tsukigane: {
+    glow: { key: 0x72f2ff, tol: 0.36, color: 0xb8ffff, mix: 0.85, pulse: [2.2, 0.28] },
+    emit: [{ bone: 'tail_02', anchor: 'center', kind: 'wisp', rate: 2.2, radius: 0.2 }],
+  },
+  kagamimori: {
+    glow: { key: 0x45e8d8, tol: 0.38, color: 0x98fff8, mix: 0.88, pulse: [2.0, 0.32] },
+    emit: [{ bone: 'mirror_fx', anchor: 'center', kind: 'twinkle', rate: 2.2, radius: 0.4, colors: [0x88fff4, 0xffe890] }],
+  },
+  ginsetsu: {
+    glow: { key: 0x90e8ff, tol: 0.34, color: 0xd8fbff, mix: 0.7, pulse: [2.4, 0.22] },
+    emit: [
+      { bone: 'antler_L', anchor: 'top', kind: 'twinkle', rate: 1.5, radius: 0.2, colors: [0xc8f6ff, 0xffffff] },
+      { bone: 'antler_R', anchor: 'top', kind: 'twinkle', rate: 1.5, radius: 0.2, colors: [0xc8f6ff, 0xffffff] },
+    ],
+  },
+  tsuraragi: {
+    glow: { key: 0x78e6ff, tol: 0.36, color: 0xd2faff, mix: 0.72, pulse: [3.5, 0.22] },
+    emit: [
+      { bone: 'lance_tip_L', anchor: 'center', kind: 'twinkle', rate: 1.3, radius: 0.12, colors: [0xa8f2ff, 0xffffff] },
+      { bone: 'lance_tip_R', anchor: 'center', kind: 'twinkle', rate: 1.3, radius: 0.12, colors: [0xa8f2ff, 0xffffff] },
+    ],
+  },
+  fubukimashira: { emit: [{ bone: 'chest', anchor: 'center', kind: 'twinkle', rate: 2.2, radius: 0.45, colors: [0xd4f4ff, 0xffffff] }] },
+  furappe: { emit: [{ bone: 'head', anchor: 'top', kind: 'twinkle', rate: 1.8, radius: 0.24, colors: [0xbff8ff, 0xffd6ee] }] },
+  amakakeru: {
+    glow: { key: 0xffd448, tol: 0.34, color: 0xfff2a0, mix: 0.65, pulse: [2.8, 0.22] },
+    emit: [
+      { bone: 'wing_feather_L', anchor: 'center', kind: 'twinkle', rate: 1.6, radius: 0.22, colors: [0xffe880, 0xffffff] },
+      { bone: 'wing_feather_R', anchor: 'center', kind: 'twinkle', rate: 1.6, radius: 0.22, colors: [0xffe880, 0xffffff] },
+    ],
+  },
+  unryu: {
+    emit: [
+      { bone: 'mane_fx', anchor: 'center', kind: 'steam', rate: 2.0, radius: 0.26 },
+      { bone: 'tail_03', anchor: 'center', kind: 'twinkle', rate: 1.6, radius: 0.22, colors: [0xd8f4ff, 0xffffff] },
+    ],
+  },
+  kageegitsune: {
+    glow: { key: 0xa855f7, tol: 0.36, color: 0xd898ff, mix: 0.8, pulse: [3.8, 0.28] },
+    emit: [
+      { bone: 'tail_01', anchor: 'top', kind: 'wisp', rate: 2.0, radius: 0.22 },
+      { bone: 'tail_02', anchor: 'top', kind: 'wisp', rate: 1.6, radius: 0.18 },
+    ],
+  },
+  oboromusha: {
+    glow: { key: 0x60e8ff, tol: 0.36, color: 0xb8f8ff, mix: 0.85, pulse: [3.0, 0.25] },
+    emit: [{ bone: 'cape_fx', anchor: 'bottom', kind: 'wisp', rate: 2.4, radius: 0.26 }],
+  },
+  dokugasa: { emit: [{ bone: 'cap', anchor: 'bottom', kind: 'twinkle', rate: 2.0, radius: 0.34, colors: [0xc464f8, 0xd8ff78] }] },
+  yunohana: {
+    glow: { key: 0x72f0d0, tol: 0.36, color: 0xc0fff0, mix: 0.8, pulse: [2.6, 0.25] },
+    emit: [
+      { bone: 'crystal_crown', anchor: 'top', kind: 'steam', rate: 2.0, radius: 0.18 },
+      { bone: 'crystal_crown', anchor: 'top', kind: 'twinkle', rate: 1.4, radius: 0.16, colors: [0xfff08a, 0xffffff] },
+    ],
+  },
+  kintsugi: {
+    glow: { key: 0xf0c240, tol: 0.3, color: 0xffe888, mix: 0.72, pulse: [1.8, 0.24] },
+    emit: [{ bone: 'rim', anchor: 'top', kind: 'twinkle', rate: 1.5, radius: 0.24, colors: [0xffe478, 0xffffff] }],
+  },
+  kiraseki: { emit: [{ bone: 'body', anchor: 'center', kind: 'twinkle', rate: 1.6, radius: 0.45, colors: [0x7ef4ff, 0xffffff] }] },
+  iouseki: { emit: [{ bone: 'body', anchor: 'top', kind: 'wisp', rate: 1.8, radius: 0.4, colors: [0xc868ff, 0xffe066] }] },
+  karamusha: { emit: [{ bone: 'arm_L', anchor: 'center', kind: 'twinkle', rate: 1.8, radius: 0.28, colors: [0x5ce8ff, 0xd8fbff] }] },
+  tekage: { emit: [{ bone: 'tail_02', anchor: 'center', kind: 'wisp', rate: 1.5, radius: 0.24, colors: [0x8c54d8, 0x4a2a70] }] },
+  bonbori: {
+    flames: [{ bone: 'head', anchor: 'top', size: 0.32, width: 0.65, tint: 'ghost' }],
+    emit: [{ bone: 'head', anchor: 'top', kind: 'wisp', rate: 1.6, radius: 0.2, colors: [0xb468ff, 0xffb868] }],
+  },
+  birikura: { emit: [{ bone: 'tuft_1', anchor: 'center', kind: 'spark', rate: 2.0, radius: 0.32, colors: [0xffe848, 0x88f4ff] }] },
+  ryuugane: { emit: [{ bone: 'chest', anchor: 'center', kind: 'ember', rate: 2.2, radius: 0.34, colors: [0xff6a2c, 0xffd068] }] },
+  hoshiryu: { emit: [{ bone: 'wing_tip_L', anchor: 'center', kind: 'twinkle', rate: 2.4, radius: 0.5, colors: [0x94e8ff, 0xfff0a0] }] },
+  kagegatana: { emit: [{ bone: 'hand_L', anchor: 'center', kind: 'twinkle', rate: 1.8, radius: 0.28, colors: [0xe84858, 0xffffff] }] },
+  shiroganezuru: { emit: [{ bone: 'wing_feather_L', anchor: 'center', kind: 'twinkle', rate: 2.0, radius: 0.45, colors: [0xe6f4ff, 0xffffff] }] },
 };
 
 interface KindDef {

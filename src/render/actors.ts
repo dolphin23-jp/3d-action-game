@@ -116,7 +116,9 @@ export function humanGeometry(coat: number, hat: number): THREE.BufferGeometry {
 
 const geoCache = new Map<string, { geo: THREE.BufferGeometry; height: number; hover: number }>();
 /** 納品された モデル（あれば 仮モデルの かわりに 使う）。種族の id → もとに なる 1 体 */
-const delivered = new Map<string, { root: THREE.Object3D; height: number; hover: number }>();
+const delivered = new Map<string, { root: THREE.Object3D; height: number; hover: number; clips: THREE.AnimationClip[] }>();
+
+const LOOP_CLIPS = new Set(['idle', 'move', 'fly_loop', 'break_loop', 'spirit_glide', 'puff_float', 'onsen_relax', 'swim_dash', 'talk']);
 
 /** 納品された モデルの 部位（発注書の parts の 名前）。付け根で 回して 動きを 付ける */
 interface Part {
@@ -177,6 +179,13 @@ export class ModelView {
   body = new THREE.Group();
   /** 納品された モデルの 部位（仮モデルには ない） */
   private parts: Parts | null = null;
+  /** 納品された glTF の 骨格アニメーション */
+  private mixer: THREE.AnimationMixer | null = null;
+  private actions = new Map<string, THREE.AnimationAction>();
+  private curClip = '';
+  private lastAttackId = -1;
+  private lastState = '';
+  private humanClipTimer = 0;
   /** 腕が 体から 離れて 浮いている（浮遊の 手）。回さずに、上下と 前後に 動かす */
   private looseArms = false;
   /** 納品された モデルが 浮いている（浮く 高さは モデルに 入っている。ふわふわ 上下だけ 足す） */
@@ -207,11 +216,63 @@ export class ModelView {
   }
 
   /** 納品された モデルを 登録する（その 種族は、これ以後 仮モデルの かわりに これで 出る） */
-  static registerModel(speciesId: string, root: THREE.Object3D, height: number, hover = 0): void {
-    delivered.set(speciesId, { root, height, hover });
+  static registerModel(speciesId: string, root: THREE.Object3D, height: number, hover = 0, clips: THREE.AnimationClip[] = []): void {
+    delivered.set(speciesId, { root, height, hover, clips });
     prepareSpeciesFx(speciesId, root, height);
   }
   static hasModel(id: string): boolean { return delivered.has(id); }
+
+  private bindClips(obj: THREE.Object3D, clips: THREE.AnimationClip[]): void {
+    if (!clips || clips.length === 0) return;
+    this.mixer = new THREE.AnimationMixer(obj);
+    for (const c of clips) {
+      const act = this.mixer.clipAction(c);
+      if (LOOP_CLIPS.has(c.name)) {
+        act.setLoop(THREE.LoopRepeat, Infinity);
+      } else {
+        act.setLoop(THREE.LoopOnce, 1);
+        act.clampWhenFinished = true;
+      }
+      this.actions.set(c.name, act);
+    }
+    this.playClip('idle', 1, 0);
+  }
+
+  private hasClip(name: string): boolean { return this.actions.has(name); }
+
+  private pickClip(...names: string[]): string | null {
+    for (const n of names) if (this.actions.has(n)) return n;
+    return null;
+  }
+
+  private playClip(name: string, speed = 1, fade = 0.12, forceRestart = false): void {
+    const next = this.actions.get(name);
+    if (!next) return;
+    if (this.curClip === name && !forceRestart) {
+      next.timeScale = speed;
+      return;
+    }
+    const prev = this.curClip ? this.actions.get(this.curClip) : null;
+    next.reset();
+    next.timeScale = speed;
+    next.enabled = true;
+    next.setEffectiveWeight(1);
+    if (prev && prev !== next && fade > 0) {
+      next.play();
+      prev.crossFadeTo(next, fade, false);
+    } else {
+      if (prev && prev !== next) prev.stop();
+      next.play();
+    }
+    this.curClip = name;
+  }
+
+  /** 人間キャラの単発アクション（ボール投げ・会話・応援・指示）を再生する */
+  triggerHumanClip(name: string, duration = 0.8): void {
+    if (!this.mixer || !this.actions.has(name)) return;
+    this.playClip(name, 1.15, 0.08, true);
+    this.humanClipTimer = duration;
+  }
 
   static forSpecies(sp: SpeciesDef): ModelView {
     const d = delivered.get(sp.id);
@@ -226,6 +287,7 @@ export class ModelView {
       obj.scale.multiplyScalar(k);
       v.adopt(obj, true);
       v.body.add(obj);
+      v.bindClips(obj, d.clips);
       const parts = findParts(obj);
       if (parts.any) {
         v.parts = parts;
@@ -286,35 +348,39 @@ export class ModelView {
   /** モンスターの 状態から 動きを 付ける */
   animate(a: Actor, time: number, dt: number): void {
     const b = this.body;
+    const rigged = !!this.mixer;
+    const damp = rigged ? 0.35 : 1;
     let sx = 1, sy = 1, sz = 1, py = this.hover + (this.hover > 0 || this.floats ? Math.sin(time * 2.2 + a.id) * 0.08 : 0), pz = 0, rx = 0, rz = 0;
     let show = 1;
-    const br = Math.sin(time * 2.4 + a.id * 1.7) * 0.02;
-    sy += br; sx -= br * 0.5; sz -= br * 0.5;
+    if (!rigged) {
+      const br = Math.sin(time * 2.4 + a.id * 1.7) * 0.02;
+      sy += br; sx -= br * 0.5; sz -= br * 0.5;
+    }
     if (a.moving > 0.05) {
       const w = time * (9 + a.speed);
-      py += Math.abs(Math.sin(w)) * 0.09 * this.height * Math.min(1, a.moving);
-      rx += 0.12 * Math.min(1, a.moving);
+      py += Math.abs(Math.sin(w)) * 0.09 * this.height * Math.min(1, a.moving) * damp;
+      rx += 0.12 * Math.min(1, a.moving) * damp;
     }
     switch (a.state) {
       case 'attack': {
         const m = a.attack!.move;
         if (a.t <= m.startup) {
-          // ためる
           const k = Math.min(1, a.t / Math.max(6, m.startup));
-          sy *= 1 - 0.18 * k; sx *= 1 + 0.1 * k; sz *= 1 + 0.1 * k; pz -= 0.18 * this.height * k; rx -= 0.15 * k;
+          sy *= 1 - 0.18 * k * damp; sx *= 1 + 0.1 * k * damp; sz *= 1 + 0.1 * k * damp;
+          pz -= 0.18 * this.height * k * damp; rx -= 0.15 * k * damp;
         } else if (a.t <= m.startup + m.active) {
-          sy *= 1.1; sz *= 1.12; pz += 0.3 * this.height; rx += 0.3;
+          sy *= 1 + 0.1 * damp; sz *= 1 + 0.12 * damp; pz += 0.3 * this.height * damp; rx += 0.3 * damp;
         } else {
           const k = 1 - Math.min(1, (a.t - m.startup - m.active) / Math.max(1, m.recovery));
-          pz += 0.3 * this.height * k; rx += 0.3 * k;
+          pz += 0.3 * this.height * k * damp; rx += 0.3 * k * damp;
         }
         break;
       }
-      case 'dodge': sy *= 0.72; sz *= 1.3; rx += 0.5; break;
-      case 'stagger': rx -= 0.45 * (1 - a.t / 16); pz -= 0.12; break;
-      case 'break': rz = 0.55 + Math.sin(time * 9) * 0.08; sy *= 0.85; py -= 0.05; break;
+      case 'dodge': sy *= 1 - 0.28 * damp; sz *= 1 + 0.3 * damp; rx += 0.5 * damp; break;
+      case 'stagger': rx -= 0.45 * (1 - a.t / 16) * damp; pz -= 0.12 * damp; break;
+      case 'break': rz = (0.55 + Math.sin(time * 9) * 0.08) * damp; sy *= 1 - 0.15 * damp; py -= 0.05 * damp; break;
       case 'enter': { const k = Math.min(1, a.t / 10); sx *= k; sy *= 0.4 + 0.75 * k; sz *= k; break; }
-      case 'faint': { const k = Math.min(1, a.t / 36); rz = 1.4 * k; show = 1 - k; break; }
+      case 'faint': { const k = Math.min(1, a.t / 36); rz = 1.4 * k * damp; show = 1 - k; break; }
       default: break;
     }
     this.shown += (show - this.shown) * Math.min(1, dt * 14);
@@ -329,8 +395,97 @@ export class ModelView {
     if (a.state === 'break') { er = 0.35 + f; eg = 0.3 + f; eb = 0.05; }
     else if (a.invul > 0 && a.state !== 'dodge') { er = 0.2; eg = 0.45; eb = 0.6; }
     for (const m of this.mats) m.emissive.setRGB(er, eg, eb);
-    if (this.parts) this.animateParts(a, time);
+
+    if (this.mixer) {
+      this.updateMixer(a, dt);
+    } else if (this.parts) {
+      this.animateParts(a, time);
+    }
     this.fx?.update(dt, time, this.far, this.shown < 0.3 || a.state === 'enter');
+  }
+
+  /** 1,332 種の glTF 骨格モーションを 状態・技の形・種族固有技に 合わせて 再生する */
+  private updateMixer(a: Actor, dt: number): void {
+    const stateChanged = a.state !== this.lastState;
+    this.lastState = a.state;
+    let clip: string | null = null;
+    let speed = 1;
+    let fade = 0.11;
+    let force = false;
+
+    switch (a.state) {
+      case 'faint':
+        clip = this.pickClip('faint', 'hit_heavy', 'hit');
+        fade = 0.08;
+        force = stateChanged;
+        break;
+      case 'break':
+        clip = this.pickClip('break_loop', 'hit_heavy', 'idle');
+        fade = 0.1;
+        break;
+      case 'enter':
+        clip = this.pickClip('enter', 'takeoff', 'idle');
+        fade = 0.05;
+        force = stateChanged;
+        break;
+      case 'stagger':
+        clip = a.hp < a.maxHp * 0.45
+          ? this.pickClip('hit_heavy', 'hit')
+          : this.pickClip('hit', 'hit_heavy');
+        fade = 0.05;
+        force = stateChanged || a.t <= 1;
+        break;
+      case 'dodge':
+        clip = this.pickClip('dodge', 'move');
+        speed = 1.3;
+        fade = 0.06;
+        force = stateChanged;
+        break;
+      case 'attack': {
+        const inst = a.attack!;
+        const m = inst.move;
+        const sk = m.shape.kind;
+        const isNewAttack = inst.id !== this.lastAttackId;
+        this.lastAttackId = inst.id;
+        if (m.power >= 80 && this.hasClip('special')) {
+          clip = 'special';
+        } else if (sk === 'dash') {
+          clip = this.pickClip('dive_attack', 'roll_tackle', 'pounce', 'super_hop', 'skill_dash', 'attack_b', 'attack_a');
+        } else if (sk === 'shot') {
+          clip = this.pickClip('skill_shot', 'orbit_cast', 'attack_a');
+        } else if (sk === 'beam') {
+          clip = this.pickClip('skill_beam', 'special', 'attack_b', 'attack_a');
+        } else if (sk === 'ring') {
+          clip = this.pickClip('earth_stomp', 'spore_spin', 'shiko_stomp', 'drum_beat', 'chest_drum', 'bell_toll', 'splash_shake', 'skill_ring', 'special', 'attack_b');
+        } else if (sk === 'spot') {
+          clip = this.pickClip('orbit_cast', 'antler_rear', 'skill_spot', 'special', 'attack_b');
+        } else if (sk === 'self') {
+          clip = this.pickClip('mirror_guard', 'belly_drum', 'joy_twirl', 'pulse_rise', 'skill_buff', 'idle');
+        } else {
+          clip = (m.combo === 3 || m.power >= 55)
+            ? this.pickClip('blade_combo', 'attack_b', 'attack_a')
+            : this.pickClip('attack_a', 'attack_b');
+        }
+        const totalSec = Math.max(0.28, (m.startup + m.active + m.recovery) / 60);
+        const raw = clip ? this.actions.get(clip)?.getClip().duration ?? 0.8 : 0.8;
+        speed = Math.min(2.2, Math.max(0.65, raw / totalSec));
+        fade = 0.07;
+        force = isNewAttack;
+        break;
+      }
+      default:
+        if (a.moving > 0.07) {
+          clip = this.pickClip('fly_loop', 'swim_dash', 'spirit_glide', 'move', 'idle');
+          speed = 0.85 + Math.min(0.65, a.moving * 0.5);
+          fade = 0.14;
+        } else {
+          clip = this.pickClip('idle');
+          fade = 0.16;
+        }
+        break;
+    }
+    if (clip) this.playClip(clip, speed, fade, force);
+    this.mixer!.update(Math.min(dt, 0.05));
   }
 
   /** 部位を 付け根で 回す（歩く・攻める・ひるむ・ゆれる）。体ぜんたいの のびちぢみに 重ねる */
@@ -389,7 +544,19 @@ export class ModelView {
   }
 
   /** 人（主人公・トレーナー）の 動き */
-  animateHuman(moving: number, time: number): void {
+  animateHuman(moving: number, time: number, dt = 1 / 60): void {
+    if (this.mixer) {
+      if (this.humanClipTimer > 0) {
+        this.humanClipTimer = Math.max(0, this.humanClipTimer - dt);
+      } else {
+        const want = moving > 0.05 ? (this.pickClip('move', 'idle') ?? 'idle') : 'idle';
+        this.playClip(want, moving > 0.05 ? 1.1 : 1, 0.14);
+      }
+      this.body.position.y = moving > 0.05 ? Math.abs(Math.sin(time * 11)) * 0.03 : 0;
+      this.body.rotation.x = moving > 0.05 ? 0.05 : 0;
+      this.mixer.update(Math.min(dt, 0.05));
+      return;
+    }
     this.body.position.y = moving > 0.05 ? Math.abs(Math.sin(time * 11)) * 0.07 : Math.sin(time * 2) * 0.01;
     this.body.rotation.x = moving > 0.05 ? 0.12 : 0;
     const P = this.parts;
@@ -408,6 +575,7 @@ export class ModelView {
     const obj = cloneModel(d.root);
     v.adopt(obj, false, tint);
     v.body.add(obj);
+    v.bindClips(obj, d.clips);
     const parts = findParts(obj);
     if (parts.any) v.parts = parts;
     return v;

@@ -8,6 +8,7 @@ import { MOVES, SPECIES, expForLevel } from '../sim/defs';
 import { BTN, type Actor, type SimEvent } from '../sim/state';
 import { TYPE_COLORS, TYPE_NAMES, effectiveness } from '../sim/types';
 import type { World } from '../sim/world';
+import type { Zone } from '../world/zone';
 
 const BASE = import.meta.env.BASE_URL;
 /** 納品された 絵（顔・アイコン）の 場所 */
@@ -32,11 +33,16 @@ interface Num { el: HTMLDivElement; x: number; y: number; z: number; t: number; 
 export interface HudOptions { perf: boolean; swapHint: boolean }
 /** 画面の 側から 渡す、その ときの 状況 */
 export interface HudCtx {
-  /** 話しかけられる 相手（いなければ null） */
+  /** 話しかけられる 相手・調べられる 物（いなければ null） */
   talk: string | null;
+  /** ボタンの 表示（「はなす」「しらべる」「ワープ」など） */
+  talkAction?: string;
   /** 残りの カプセルと、その 名前 */
   balls: number;
   ballName: string;
+  zone?: Zone;
+  objective?: string;
+  flags?: Record<string, number>;
 }
 
 export class Hud {
@@ -48,6 +54,8 @@ export class Hud {
   onMenu: (open: boolean) => void = () => {};
   /** ≡ ボタンが 押された（中身は game が 組み立てる） */
   onMenuButton: () => void = () => {};
+  /** ミニマップが 押された（ワールドマップを 開く） */
+  onMapButton: () => void = () => {};
 
   private root: HTMLElement;
   private atk!: Btn;
@@ -68,6 +76,15 @@ export class Hud {
   private meHp: HTMLElement;
   private mePoise: HTMLElement;
   private meTags: HTMLDivElement;
+  private objBar: HTMLDivElement;
+  private objLast = '';
+  private mmBox: HTMLDivElement;
+  private mmCanvas: HTMLCanvasElement;
+  private mmCtx: CanvasRenderingContext2D;
+  private mmLbl: HTMLDivElement;
+  private mmBakedZone = '';
+  private mmBg: HTMLCanvasElement;
+  private mmTick = 0;
   private tags: Tag[] = [];
   private nums: Num[] = [];
   private banner: HTMLDivElement;
@@ -118,6 +135,17 @@ export class Hud {
     this.mePoise = el('bar poise', col, '<i></i>').firstElementChild as HTMLElement;
     this.meExp = el('bar exp', col, '<i></i>').firstElementChild as HTMLElement;
     this.meTags = el('tags', col);
+
+    this.objBar = el('obj-bar', root);
+    this.mmBox = el('minimap', root);
+    this.mmCanvas = document.createElement('canvas');
+    this.mmCanvas.width = 104; this.mmCanvas.height = 104;
+    this.mmCtx = this.mmCanvas.getContext('2d')!;
+    this.mmBox.appendChild(this.mmCanvas);
+    this.mmLbl = el('mm-lbl', this.mmBox);
+    this.mmBg = document.createElement('canvas');
+    this.mmBg.width = 104; this.mmBg.height = 104;
+    this.mmBox.addEventListener('pointerdown', (ev) => { ev.stopPropagation(); this.onMapButton(); });
 
     for (let i = 0; i < 10; i++) {
       const e = el('tag-e', root);
@@ -283,7 +311,7 @@ export class Hud {
       const talk = !battle && !!ctx.talk;
       this.cool(this.atk, 0, dim && !talk, false);
       this.atk.el.classList.toggle('talk', talk);
-      this.setLabel(this.atk, talk ? 'はなす' : 'こうげき');
+      this.setLabel(this.atk, talk ? (ctx.talkAction ?? 'はなす') : 'こうげき');
       this.setLabel(this.ball, `<span class="sub cnt">×${ctx.balls}</span>`);
       this.ball.el.classList.toggle('off', ctx.balls <= 0 || world.balls.length > 0);
       this.cool(this.dodge, act.dodges > 0 ? 0 : act.dodgeRegen > 0 ? 1 - act.dodgeRegen / 150 : 0, dim || act.dodges <= 0, false);
@@ -321,6 +349,13 @@ export class Hud {
       this.setLabel(this.stance, battle ? (world.manual && world.engagedCount() === 0 && world.npcBattle < 0 ? 'もどれ' : '戦闘中') : 'いけ！');
       this.stance.el.classList.toggle('off', battle && !(world.manual && world.engagedCount() === 0 && world.npcBattle < 0));
       this.lock.el.classList.toggle('off', !battle);
+    }
+
+    // ── 目標ガイド & ミニマップ ──
+    if (ctx.zone) {
+      const objHtml = `<b>${ctx.zone.def.name}</b>${ctx.objective ?? ''}`;
+      if (this.objLast !== objHtml) { this.objLast = objHtml; this.objBar.innerHTML = objHtml; }
+      this.drawMinimap(ctx.zone, world, ctx.flags ?? {}, dt);
     }
 
     // ── 相手の 表示 ──
@@ -369,11 +404,87 @@ export class Hud {
 
     const hint = battle
       ? (world.manual && world.engagedCount() === 0 && world.npcBattle < 0 ? 'モンスターを 操作中 ／ 「もどれ」で 主人公に もどる' : '相手の 攻撃の 直前に、受けられる 仲間へ 交代すると「ジャスト交代」')
-      : ctx.talk ? `${ctx.talk}に 話しかける：「はなす」` : world.field?.camp ? '「いけ！」で モンスターを 動かす ／ カプセルは、弱らせてから 投げる ／ たき火で 回復' : 'スティックで 歩く ／ 右がわを なぞると カメラ ／ 人の 近くで「はなす」';
+      : ctx.talk ? `${ctx.talk}：「${ctx.talkAction ?? 'はなす'}」` : world.field?.camp ? '「いけ！」で モンスターを 動かす ／ 右上マップで ワープ ／ たき火で 回復' : 'スティックで 歩く ／ 右上マップで ワープ ／ 人の 近くで「はなす」';
     if (this.hint.textContent !== hint) this.hint.textContent = hint;
 
     this.perf.style.display = this.opts.perf ? 'block' : 'none';
     if (this.opts.perf && (this.perfT -= dt) <= 0) { this.perfT = 0.25; this.perf.textContent = perfText(); }
     void this.root;
+  }
+
+  private bakeMinimap(zone: Zone): void {
+    const W = 104, ctx = this.mmBg.getContext('2d')!;
+    const b = zone.def.biome ?? 'meadow';
+    const land = b === 'snow' ? '#b8d0e4' : b === 'harbor' ? '#cbb278' : b === 'volcano' ? '#584b4c' : b === 'sanctum' ? '#529488' : '#589448';
+    const wall = b === 'snow' ? '#5c7288' : b === 'harbor' ? '#6e5c42' : b === 'volcano' ? '#2c2528' : b === 'sanctum' ? '#3a3c62' : '#2f4e32';
+    const road = b === 'snow' ? '#e8f0f8' : b === 'sanctum' ? '#dcd8f0' : '#d8c28c';
+    ctx.fillStyle = wall;
+    ctx.fillRect(0, 0, W, W);
+    const step = 2;
+    for (let py = 0; py < W; py += step) {
+      const wz = (py / W) * zone.size;
+      for (let px = 0; px < W; px += step) {
+        const wx = (px / W) * zone.size;
+        const h = zone.heightAt(wx, wz);
+        if (h < zone.sea - 0.2) { ctx.fillStyle = '#2d78b8'; }
+        else if (!zone.ground.walkable(wx, wz)) { continue; }
+        else if (zone.pathDist(wx, wz) < 4.5) { ctx.fillStyle = road; }
+        else { ctx.fillStyle = land; }
+        ctx.fillRect(px, py, step, step);
+      }
+    }
+    this.mmLbl.textContent = zone.def.name;
+    this.mmBakedZone = zone.def.id;
+  }
+
+  private drawMinimap(zone: Zone, world: World, flags: Record<string, number>, dt: number): void {
+    if (this.mmBakedZone !== zone.def.id) this.bakeMinimap(zone);
+    if ((this.mmTick -= dt) > 0) return;
+    this.mmTick = 0.08;
+    const W = 104, ctx = this.mmCtx, inv = W / zone.size;
+    ctx.drawImage(this.mmBg, 0, 0);
+
+    // 出入口（水色）
+    ctx.fillStyle = '#6cf0ff';
+    for (const e of zone.exits) ctx.fillRect(e.x * inv - 2.5, e.z * inv - 2.5, 5, 5);
+    // たき火・いやしの泉（緑）
+    ctx.fillStyle = '#58ff9a';
+    if (zone.field.camp) { ctx.beginPath(); ctx.arc(zone.field.camp.x * inv, zone.field.camp.z * inv, 3, 0, Math.PI * 2); ctx.fill(); }
+    for (const sp of zone.springs) { ctx.beginPath(); ctx.arc(sp.x * inv, sp.z * inv, 2.5, 0, Math.PI * 2); ctx.fill(); }
+    // 未開封の宝箱（金）
+    ctx.fillStyle = '#ffd84a';
+    for (const t of zone.treasures) if (!flags[`chest_${t.key}`]) ctx.fillRect(t.x * inv - 2, t.z * inv - 2, 4, 4);
+    // NPC / 試練の主（橙）
+    ctx.fillStyle = '#ffaa44';
+    for (const p of zone.people) { ctx.beginPath(); ctx.arc(p.x * inv, p.z * inv, p.role === 'leader' ? 3 : 2, 0, Math.PI * 2); ctx.fill(); }
+    // 野生・ヌシ（白 / 赤）
+    for (const a of world.actors) {
+      if (a.side === 0 || !a.onField || a.state === 'faint') continue;
+      ctx.fillStyle = a.boss ? '#ff3850' : 'rgba(255,255,255,0.75)';
+      ctx.beginPath();
+      ctx.arc(a.x * inv, a.z * inv, a.boss ? 3.8 : 1.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // プレイヤー（矢印）
+    const p = world.mode === 'battle' && world.playerActive()?.onField ? world.playerActive()! : world.trainer;
+    if (p) {
+      const px = p.x * inv, pz = p.z * inv;
+      const ang = Math.atan2(p.fx, p.fz);
+      ctx.save();
+      ctx.translate(px, pz);
+      ctx.rotate(-ang + Math.PI);
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = '#0a1420';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(0, -5);
+      ctx.lineTo(3.5, 4);
+      ctx.lineTo(0, 2);
+      ctx.lineTo(-3.5, 4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
   }
 }

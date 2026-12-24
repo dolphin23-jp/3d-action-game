@@ -71,27 +71,51 @@ export function buildTerrain(zone: Zone): TerrainView {
       '}',
     ].join('\n'));
   };
-  /** 地面：頂点の 色に、細かい 模様（土や 草の むら）を 重ねる */
+  const biome = zone.def.biome ?? 'meadow';
+  const texName = zone.def.kind === 'town' ? 'ground_cobble'
+    : biome === 'snow' ? 'ground_snow'
+    : biome === 'harbor' ? 'ground_sand'
+    : biome === 'volcano' ? 'ground_volcano'
+    : biome === 'sanctum' ? 'ground_crystal'
+    : 'ground_grass';
+  const groundTex = new THREE.TextureLoader().load(`${import.meta.env.BASE_URL}textures/terrain/${texName}.png`);
+  groundTex.wrapS = groundTex.wrapT = THREE.RepeatWrapping;
+  groundTex.colorSpace = THREE.SRGBColorSpace;
+  groundTex.anisotropy = 4;
+
+  /** 地面：頂点の 色に、細かい 模様（土や 草の むら）＋ シームレス地形テクスチャを 重ねる */
   const groundMat = new THREE.MeshLambertMaterial({ vertexColors: true });
   groundMat.onBeforeCompile = (sh) => {
     sh.uniforms.uNoise = { value: noiseTexture() };
+    sh.uniforms.uDetail = { value: groundTex };
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vWp;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWp = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vWp;\nuniform sampler2D uNoise;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWp;\nuniform sampler2D uNoise;\nuniform sampler2D uDetail;')
       .replace('#include <color_fragment>', [
         '#include <color_fragment>',
         'float gn1 = texture2D(uNoise, vWp.xz * 0.043).g;',
         'float gn2 = texture2D(uNoise, vWp.xz * 0.29).g;',
         'float gn3 = texture2D(uNoise, vWp.xz * 0.0093).r;',
-        'diffuseColor.rgb *= 1.0 + 0.34 * (gn1 - 0.5) + 0.26 * (gn2 - 0.5) + 0.3 * (gn3 - 0.5);',
+        'vec3 gdet = texture2D(uDetail, vWp.xz * 0.14).rgb;',
+        'diffuseColor.rgb *= mix(vec3(1.0), 0.62 + gdet * 0.78, 0.48);',
+        'diffuseColor.rgb *= 1.0 + 0.28 * (gn1 - 0.5) + 0.2 * (gn2 - 0.5) + 0.24 * (gn3 - 0.5);',
       ].join('\n'));
   };
 
-  // ── 地面 ──
-  const grassA = new THREE.Color(0x6fb04a), grassB = new THREE.Color(0x8cc45a), grassDark = new THREE.Color(0x4f8f3e);
-  const dirt = new THREE.Color(0xc9a66b), rock = new THREE.Color(0x8d8a84), sand = new THREE.Color(0xdccb92), snow = new THREE.Color(0xe8ecee);
+  // ── 地面（バイオーム別パレット） ──
+  const pal = biome === 'snow'
+    ? { a: 0xe6f0f8, b: 0xd2e2f0, dark: 0xa0bccc, dirt: 0xc2d0de, rock: 0x6c7c8e, sand: 0xbcd4e4, snow: 0xf4f8fc }
+    : biome === 'harbor'
+    ? { a: 0xdcc788, b: 0xcfb26e, dark: 0x6ea64c, dirt: 0xb6a892, rock: 0x9c8870, sand: 0xe6d69e, snow: 0xeadec0 }
+    : biome === 'volcano'
+    ? { a: 0x5c504e, b: 0x4c4244, dark: 0x7a4432, dirt: 0x946a54, rock: 0x3a3438, sand: 0x6e544a, snow: 0xb05834 }
+    : biome === 'sanctum'
+    ? { a: 0x5ea88a, b: 0x7cc4a6, dark: 0x4a7e78, dirt: 0xd2cde4, rock: 0x74709c, sand: 0xa2d6d8, snow: 0xe8ecff }
+    : { a: 0x6fb04a, b: 0x8cc45a, dark: 0x4f8f3e, dirt: 0xc9a66b, rock: 0x8d8a84, sand: 0xdccb92, snow: 0xe8ecee };
+  const grassA = new THREE.Color(pal.a), grassB = new THREE.Color(pal.b), grassDark = new THREE.Color(pal.dark);
+  const dirt = new THREE.Color(pal.dirt), rock = new THREE.Color(pal.rock), sand = new THREE.Color(pal.sand), snow = new THREE.Color(pal.snow);
   const tmp = new THREE.Color();
   const colorAt = (x: number, z: number, h: number, slope: number): THREE.Color => {
     const n = hash2(Math.floor(x / 6), Math.floor(z / 6), 7) / 4294967295;
@@ -149,11 +173,15 @@ export function buildTerrain(zone: Zone): TerrainView {
 
   // ── 水（岸の 白い 波・深さで 変わる 色・空の 映りこみ・きらめき） ──
   const seaY = zone.sea - 0.15;
+  const wCol = biome === 'volcano' ? [0x6ad6c8, 0x267e88]
+    : biome === 'snow' ? [0x82daf2, 0x24568a]
+    : biome === 'sanctum' ? [0x84ecfc, 0x3b52bc]
+    : [0x58c8d8, 0x1f6fb4];
   const waterMat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false,
     uniforms: {
       uTime: { value: 0 }, uNoise: { value: noiseTexture() },
-      uShallow: { value: new THREE.Color(0x58c8d8) }, uDeep: { value: new THREE.Color(0x1f6fb4) },
+      uShallow: { value: new THREE.Color(wCol[0]) }, uDeep: { value: new THREE.Color(wCol[1]) },
       uSky: { value: new THREE.Color() }, uSun: { value: new THREE.Color() }, uSunDir: { value: new THREE.Vector3(0, 1, 0) },
       uLight: { value: new THREE.Color(1, 1, 1) }, uFog: { value: new THREE.Color() }, uFogNear: { value: 80 }, uFogFar: { value: 250 },
     },
@@ -254,10 +282,30 @@ export function buildTerrain(zone: Zone): TerrainView {
   // 仮の 形（木 64・とがった木 52・岩 36 三角形）は、納品の 形（316・118・80〜240）の「遠くの 軽い 形」として 残す。
   // 仮の 木は 高さ 5.05m、納品は 4.0m（とがった木は 4.9m と 5.5m）なので、高さが そろう 倍率で 置く
   const variants = (g: PropGeos): PropVariant[] => {
-    const round = g.prop_tree_round, pine = g.prop_tree_pine, small = g.prop_rock_small, large = g.prop_rock_large;
+    const round = biome === 'snow' ? (g.prop_tree_snow_pine ?? g.prop_tree_pine)
+      : biome === 'harbor' ? (g.prop_oasis_palm ?? g.prop_tree_round)
+      : biome === 'volcano' ? (g.prop_dead_tree ?? g.prop_tree_pine)
+      : biome === 'sanctum' ? (g.prop_cherry_tree ?? g.prop_tree_round)
+      : g.prop_tree_round;
+    const pine = biome === 'snow' ? (g.prop_tree_snow_pine ?? g.prop_tree_pine)
+      : biome === 'harbor' ? (g.prop_cactus ?? g.prop_tree_pine)
+      : biome === 'volcano' ? (g.prop_dead_tree ?? g.prop_tree_pine)
+      : biome === 'sanctum' ? (g.prop_bamboo_grove ?? g.prop_tree_pine)
+      : g.prop_tree_pine;
+    const small = biome === 'snow' ? (g.prop_ice_crystal ?? g.prop_rock_small)
+      : biome === 'harbor' ? (g.prop_desert_rock ?? g.prop_rock_small)
+      : biome === 'volcano' ? (g.prop_volcano_rock ?? g.prop_rock_small)
+      : biome === 'sanctum' ? (g.prop_crystal_cluster ?? g.prop_rock_small)
+      : g.prop_rock_small;
+    const large = biome === 'snow' ? (g.prop_ice_crystal ?? g.prop_rock_large)
+      : biome === 'harbor' ? (g.prop_desert_rock ?? g.prop_rock_large)
+      : biome === 'volcano' ? (g.prop_volcano_rock ?? g.prop_rock_large)
+      : biome === 'sanctum' ? (g.prop_amethyst_spire ?? g.prop_rock_large)
+      : g.prop_rock_large;
     const isTree = (p: Prop): boolean => p.kind === 'tree', isPine = (p: Prop): boolean => p.kind === 'pine';
-    // 遠く用の 形（prop_pilot_lod）が 納品されていれば、それを 使う。近くの 形と 高さが 同じなので、倍率も 同じ
-    const roundFar = g.prop_tree_round_lod, pineFar = g.prop_tree_pine_lod, largeFar = g.prop_rock_large_lod;
+    const roundFar = biome === 'meadow' ? g.prop_tree_round_lod : undefined;
+    const pineFar = biome === 'meadow' ? g.prop_tree_pine_lod : undefined;
+    const largeFar = biome === 'meadow' ? g.prop_rock_large_lod : undefined;
     const roundAt = (p: Prop): number => (isTree(p) ? p.s * 1.1 : 0), pineAt = (p: Prop): number => (isPine(p) ? p.s : 0);
     const out: PropVariant[] = [
       round
@@ -464,7 +512,9 @@ export function buildTerrain(zone: Zone): TerrainView {
   /** 1 株：葉 3 まい（1 まいは 2 段で、先が 細い） */
   const bladeGeo = (): { pos: number[]; col: number[]; idx: number[] } => {
     const pos: number[] = [], col: number[] = [], idx: number[] = [];
-    const base = new THREE.Color(0x5aa646), mid = new THREE.Color(0x7cc254), tip = new THREE.Color(0xb8e678);
+    const base = new THREE.Color(biome === 'sanctum' ? 0x4ca68a : biome === 'harbor' ? 0x8ea848 : 0x5aa646);
+    const mid = new THREE.Color(biome === 'sanctum' ? 0x70c8b0 : biome === 'harbor' ? 0xb4c25e : 0x7cc254);
+    const tip = new THREE.Color(biome === 'sanctum' ? 0xb2f0e4 : biome === 'harbor' ? 0xdcd888 : 0xb8e678);
     for (let k = 0; k < 3; k++) {
       const ang = k * 2.094 + 0.4, c = Math.cos(ang), s = Math.sin(ang);
       const w = 0.055, h = 0.34 + k * 0.07, lean = 0.1 + k * 0.03;
@@ -480,7 +530,7 @@ export function buildTerrain(zone: Zone): TerrainView {
   let grassMesh: THREE.Mesh | null = null;
   const buildGrass = (level: number): void => {
     if (grassMesh) { group.remove(grassMesh); grassMesh.geometry.dispose(); grassMesh = null; }
-    if (level <= 0) return;
+    if (level <= 0 || biome === 'snow' || biome === 'volcano') return;
     const N = level >= 2 ? 104 : 78;
     const b = bladeGeo();
     const g = new THREE.InstancedBufferGeometry();
@@ -540,7 +590,7 @@ export function buildTerrain(zone: Zone): TerrainView {
         if (m.isMesh && m.geometry && !m.userData.shared) m.geometry.dispose();
         if ((o as THREE.InstancedMesh).isInstancedMesh) (o as THREE.InstancedMesh).dispose();
       });
-      heightTex.dispose(); maskTex.dispose();
+      heightTex.dispose(); maskTex.dispose(); groundTex.dispose();
       landMat.dispose(); groundMat.dispose(); grassMat.dispose(); waterMat.dispose();
       group.removeFromParent();
     },

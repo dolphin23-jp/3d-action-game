@@ -98,6 +98,7 @@ export interface LoadedModel {
   /** 部位と 目印の 名前 */
   nodes: string[];
   animations: string[];
+  clips: THREE.AnimationClip[];
   skinned: boolean;
 }
 
@@ -251,7 +252,7 @@ export async function loadModel(path: string): Promise<LoadedModel> {
   // 部位つきで、色が 頂点の 色だけの モデルは、1 つの 骨つき メッシュに まとめる
   const canMerge = !skinned && meshes.length >= 2 && meshes.every((m) => !mat(m).map && !!m.geometry.getAttribute('color'));
   if (canMerge && mergeParts(root, meshes, applyRim(new THREE.MeshToonMaterial({ gradientMap: toonGradient(), vertexColors: true })), outline)) {
-    return { root, height, hover, triangles: Math.round(triangles), nodes, animations: gltf.animations.map((a) => a.name), skinned: false };
+    return { root, height, hover, triangles: Math.round(triangles), nodes, animations: gltf.animations.map((a) => a.name), clips: gltf.animations, skinned: false };
   }
   for (const m of meshes) {
     const g = m.geometry;
@@ -287,7 +288,7 @@ export async function loadModel(path: string): Promise<LoadedModel> {
     line.userData.outline = true;
     m.add(line);
   }
-  return { root, height, hover, triangles: Math.round(triangles), nodes, animations: gltf.animations.map((a) => a.name), skinned };
+  return { root, height, hover, triangles: Math.round(triangles), nodes, animations: gltf.animations.map((a) => a.name), clips: gltf.animations, skinned };
 }
 
 /**
@@ -306,4 +307,38 @@ export async function loadPropGeometry(path: string): Promise<THREE.BufferGeomet
   if (!g.getAttribute('color')) throw new Error(`頂点の 色が ない: ${path}`);
   g.computeBoundingSphere();
   return g;
+}
+
+/**
+ * 3D エフェクト（技の 斬撃・弾・衝撃波・オーラ・カプセル等）を 読む。
+ * 頂点の 色または 材質色を そのまま 鮮やかに 発光させる（輪郭線なし）。
+ */
+export async function loadFxModel(path: string, opaque = false): Promise<THREE.Group> {
+  const gltf = await new GLTFLoader().loadAsync(`${BASE}${path}`);
+  const root = gltf.scene;
+  root.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh) return;
+    const g = m.geometry;
+    const old = (Array.isArray(m.material) ? m.material[0] : m.material) as THREE.MeshStandardMaterial | undefined;
+    const hasColor = !!g.getAttribute('color');
+    if (opaque) {
+      m.material = new THREE.MeshToonMaterial({
+        gradientMap: toonGradient(),
+        vertexColors: hasColor,
+        color: hasColor ? 0xffffff : (old?.color ?? 0xffffff),
+      });
+      m.castShadow = true;
+    } else {
+      m.material = new THREE.MeshBasicMaterial({
+        vertexColors: hasColor,
+        color: hasColor ? 0xffffff : (old?.color ?? 0xffffff),
+        transparent: true,
+        opacity: 0.9,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+    }
+  });
+  return root;
 }

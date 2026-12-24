@@ -13,7 +13,9 @@ const team = (...ids: string[]): PartyMember[] => ids.map((species) => ({ specie
 
 describe('データ', () => {
   it('種族の 技は すべて 定義されている', () => {
-    expect(Object.keys(SPECIES).length).toBe(31);
+    const glbs = readdirSync('public/models/monster').filter((f) => f.endsWith('.glb')).map((f) => f.replace(/\.glb$/, '')).sort();
+    expect(Object.keys(SPECIES).length).toBe(61);
+    expect(Object.keys(SPECIES).sort()).toEqual(glbs);
     for (const sp of Object.values(SPECIES)) {
       for (const [, m] of sp.learn) expect(MOVES[m], `${sp.id} の ${m}`).toBeDefined();
       expect(movesAtLevel(sp, 1).length, `${sp.id} は レベル 1 で 技を 持つ`).toBeGreaterThan(0);
