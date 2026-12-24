@@ -1,7 +1,7 @@
 /**
  * 計算（sim）の 状態の 型。描画にも DOM にも 依存しない。
  */
-import type { ActionMove, BoostKey, SpeciesDef, Stats, StatusId } from './defs';
+import type { ActionMove, BoostKey, NatureId, SpeciesDef, Stats, StatusId } from './defs';
 import type { Rng } from './math';
 import type { TypeId } from './types';
 
@@ -95,6 +95,12 @@ export interface Actor {
   /** クールダウンの 進みの 速さ */
   cdRate: number;
   boss: boolean;
+  /** 色違い（野生 1/128 のレア個体。見た目が輝き図鑑にも記録） */
+  shiny?: boolean;
+  /** せいかく（+10%/-10% 能力補正） */
+  nature?: NatureId;
+  /** もちもの（バトル効果を発揮） */
+  heldItem?: string;
 
   maxHp: number;
   hp: number;
@@ -273,11 +279,11 @@ export type SimEvent =
   | { t: 'learn'; id: number; move: string; equipped: boolean }
   | { t: 'evolve'; id: number; from: string; to: string }
   | { t: 'ballThrow'; ball: number; target: number }
-  | { t: 'ballIn'; ball: number; target: number }
+  | { t: 'ballIn'; ball: number; target: number; behind?: boolean }
   | { t: 'ballShake'; ball: number; n: number }
   | { t: 'ballBreak'; ball: number; target: number }
   | { t: 'ballRefuse'; reason: 'none' | 'trainer' | 'boss' | 'far' }
-  | { t: 'caught'; id: number; species: string; level: number; boxed: boolean }
+  | { t: 'caught'; id: number; species: string; level: number; boxed: boolean; shiny?: boolean }
   | { t: 'enrage'; id: number }
   | { t: 'rideJump'; x: number; z: number; kind: 'foot' | 'land' | 'water' | 'glide' | 'fly' }
   | { t: 'rideChange'; species: string | null }
@@ -307,6 +313,12 @@ export interface PartyMember {
   hpFrac?: number;
   /** ヌシ（HP と 体勢が 多く、のけぞらない） */
   boss?: boolean;
+  /** 色違い個体 */
+  shiny?: boolean;
+  /** せいかく */
+  nature?: NatureId;
+  /** もちもの（アイテム id） */
+  heldItem?: string;
 }
 
 export interface WildSpawn {

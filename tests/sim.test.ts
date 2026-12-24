@@ -14,9 +14,11 @@ const team = (...ids: string[]): PartyMember[] => ids.map((species) => ({ specie
 describe('データ', () => {
   it('種族の 技は すべて 定義されている', () => {
     const glbs = readdirSync('public/models/monster').filter((f) => f.endsWith('.glb')).map((f) => f.replace(/\.glb$/, '')).sort();
-    expect(Object.keys(SPECIES).length).toBe(61);
+    expect(Object.keys(SPECIES).length).toBe(294);
     expect(Object.keys(SPECIES).sort()).toEqual(glbs);
+    const ports = new Set(readdirSync('public/textures/portrait').filter((f) => f.endsWith('.png')).map((f) => f.replace(/\.png$/, '')));
     for (const sp of Object.values(SPECIES)) {
+      expect(ports.has(sp.id), `${sp.id} のポートレート`).toBe(true);
       for (const [, m] of sp.learn) expect(MOVES[m], `${sp.id} の ${m}`).toBeDefined();
       expect(movesAtLevel(sp, 1).length, `${sp.id} は レベル 1 で 技を 持つ`).toBeGreaterThan(0);
       expect(movesAtLevel(sp, 50).length).toBeLessThanOrEqual(4);
@@ -422,5 +424,42 @@ describe('モンスターライド・天候補正・ボス怒りフェーズ・�
     expect(snowy.enraged).toBe(true);
     void idle;
   });
+
+  it('フェーズ 2：せいかく・もちもの・色違い保持・100 種超のライド対応が正しく機能する', async () => {
+    const { calcStats } = await import('../src/sim/defs');
+    // 1) せいかく補正（いじっぱり: atk+10%, spa-10%）
+    const neutral = calcStats(SPECIES.horewan, 50);
+    const adamant = calcStats(SPECIES.horewan, 50, 'ijippari');
+    expect(adamant.atk).toBeGreaterThan(neutral.atk);
+    expect(adamant.spa).toBeLessThan(neutral.spa);
+
+    // 2) もちもの（はやてのはね・たべのこし）と 色違い exportParty 保持
+    const w = new World({
+      seed: 123,
+      ground: arenaGround(20),
+      player: [{ species: 'kurageno', level: 40, shiny: true, nature: 'hikaeme', heldItem: 'leftovers' }],
+      playerCtrl: 'player',
+      foe: { party: [{ species: 'horewan', level: 20 }], aiLevel: 0 },
+    });
+    const me = w.playerActive()!;
+    expect(me.shiny).toBe(true);
+    expect(me.nature).toBe('hikaeme');
+    const baseSpd = me.speed;
+    me.hp = Math.floor(me.maxHp * 0.5);
+    for (let f = 0; f < 185; f++) w.step({ mx: 0, mz: 0, buttons: 0, target: -1 });
+    expect(me.hp).toBeGreaterThan(Math.floor(me.maxHp * 0.5));
+    const prev = w.setHeldItem(0, 'swift_feather');
+    expect(prev).toBe('leftovers');
+    expect(me.speed).toBeGreaterThan(baseSpd);
+    const saved = w.exportParty()[0];
+    expect(saved.shiny).toBe(true);
+    expect(saved.nature).toBe('hikaeme');
+    expect(saved.heldItem).toBe('swift_feather');
+
+    // 3) 全 294 種中 100 種以上がライド対応（陸・水・滑空・飛行）
+    const rideCount = Object.values(SPECIES).filter((sp) => !!sp.ride).length;
+    expect(rideCount).toBeGreaterThanOrEqual(100);
+  });
 });
+
 

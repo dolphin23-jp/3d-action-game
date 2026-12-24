@@ -1,0 +1,12 @@
+{
+  "loopStart": 19.876281,
+  "loopEnd": 61.276281,
+  "sampleRate": 44100,
+  "loopStartSample": 876544,
+  "loopEndSample": 2702284,
+  "matchScore": 0.997,
+  "waveCorr": 0.8365,
+  "source": "villain_battle.mp3",
+  "model": "lyria-3.5",
+  "loudnessTarget": -15.0
+}

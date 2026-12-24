@@ -50,6 +50,8 @@ export interface HudCtx {
   /** 残りの カプセルと、その 名前 */
   balls: number;
   ballName: string;
+  /** 残りの クイック回復薬の 数 */
+  heals?: number;
   zone?: Zone;
   objective?: string;
   flags?: Record<string, number>;
@@ -70,6 +72,10 @@ export class Hud {
   onRideButton: () => void = () => {};
   /** ライド切替ボタンが 押された */
   onRideCycleButton: () => void = () => {};
+  /** クイック回復ボタンが 押された */
+  onQuickHealButton: () => void = () => {};
+  /** カプセル切替ボタンが 押された */
+  onBallCycleButton: () => void = () => {};
 
   private root: HTMLElement;
   private atk!: Btn;
@@ -78,6 +84,8 @@ export class Hud {
   private swaps: Btn[] = [];
   private stance!: Btn;
   private ball!: Btn;
+  private ballCycleBtn!: Btn;
+  private quickHealBtn!: Btn;
   private lock!: Btn;
   private rideBtn!: Btn;
   private rideCycleBtn!: Btn;
@@ -145,6 +153,8 @@ export class Hud {
     for (const s of this.swaps) el('hp', s.el, '<i></i>');
     this.stance = mk(246, 152, 28, BTN.STANCE, 'いけ！');
     this.ball = mk(308, 92, 27, BTN.BALL, '', 'ball');
+    this.ballCycleBtn = mk(364, 92, 20, 0, '切替', '', undefined, undefined, () => this.onBallCycleButton());
+    this.quickHealBtn = mk(314, 166, 25, 0, '回復', '', undefined, undefined, () => this.onQuickHealButton());
     this.lock = mk(236, 236, 22, 0, '', '', undefined, undefined, () => { input.lockPressed = true; });
     this.rideBtn = mk(314, 166, 28, 0, 'ライド', '', undefined, undefined, () => this.onRideButton());
     this.rideCycleBtn = mk(314, 230, 22, 0, '切替', '', undefined, undefined, () => this.onRideCycleButton());
@@ -153,6 +163,7 @@ export class Hud {
     this.setIcon(this.atk, iconUrl('icon_attack'));
     this.setIcon(this.dodge, iconUrl('icon_dodge'));
     this.setIcon(this.ball, iconUrl('icon_ball'));
+    this.setIcon(this.quickHealBtn, iconUrl('item_potion'));
     this.setIcon(this.lock, iconUrl('icon_lock'));
     this.setIcon(this.rideBtn, iconUrl('tool_ride'));
 
@@ -316,13 +327,14 @@ export class Hud {
           if (mv) this.say(e.equipped ? `${a.species.name}は「${mv.name}」を 覚えた！` : `${a.species.name}は「${mv.name}」を 覚えた（メニューで 入れかえる）`, 2.1);
           break;
         }
-        case 'evolve': this.say(`${SPECIES[e.from].name}は ${SPECIES[e.to].name}に 進化した！`, 3.0); break;
+        case 'evolve': this.say(`✨ ${SPECIES[e.from].name}は ${SPECIES[e.to].name}に 進化した！`, 3.2, true); break;
+        case 'ballIn': if (e.behind) this.say('背後からの 不意打ち！捕獲率アップ！', 1.4, true); break;
         case 'ballShake': this.say('・'.repeat(e.n), 0.5, true); break;
         case 'ballBreak': this.say('ああっ、出てきて しまった！', 1.2, true); break;
         case 'ballRefuse':
           this.say(e.reason === 'trainer' ? '人の モンスターには 投げられない' : e.reason === 'boss' ? 'ヌシは、体勢を くずさないと 入らない' : e.reason === 'far' ? '遠すぎる（もっと 近くで）' : 'カプセルを 投げる 相手が いない', 1.4, true);
           break;
-        case 'caught': this.say(`${SPECIES[e.species].name}を 捕まえた！${e.boxed ? '（預かり所へ 送った）' : ''}`, 2.6, true); break;
+        case 'caught': this.say(`${e.shiny ? '★色違いの ' : ''}${SPECIES[e.species].name}を 捕まえた！${e.boxed ? '（預かり所へ 送った）' : ''}`, 2.8, true); break;
         case 'enrage': {
           const a = world.actors[e.id];
           if (a) this.say(`${a.species.name}は 怒りで 力を 解放した！`, 2.4, true);
@@ -346,7 +358,7 @@ export class Hud {
       if (this.meId !== act.species.id) { this.meId = act.species.id; this.mePic.src = portraitUrl(act.species.id); }
       const e0 = expForLevel(act.species.growth, act.level), e1 = expForLevel(act.species.growth, act.level + 1);
       this.meExp.style.width = `${Math.max(0, Math.min(1, (act.exp - e0) / Math.max(1, e1 - e0))) * 100}%`;
-      this.meName.innerHTML = `${act.species.name} <small>Lv${act.level}　${act.types.map((t) => TYPE_NAMES[t]).join('・')}</small>`;
+      this.meName.innerHTML = `${act.shiny ? '<span style="color:#ffd848">★</span>' : ''}${act.species.name} <small>Lv${act.level}　${act.types.map((t) => TYPE_NAMES[t]).join('・')}</small>`;
       const hp = Math.max(0, act.hp / act.maxHp);
       this.meHp.style.width = `${hp * 100}%`;
       this.meHp.style.background = hp > 0.5 ? '#58d868' : hp > 0.2 ? '#f0c838' : '#f05848';
@@ -365,6 +377,14 @@ export class Hud {
       this.setLabel(this.atk, talk ? (ctx.talkAction ?? 'はなす') : 'こうげき');
       this.setLabel(this.ball, `<span class="sub cnt">×${ctx.balls}</span>`);
       this.ball.el.classList.toggle('off', ctx.balls <= 0 || world.balls.length > 0);
+      this.setLabel(this.ballCycleBtn, `玉替<span class="sub">X</span>`);
+      this.ballCycleBtn.el.style.display = 'flex';
+      const heals = ctx.heals ?? 0;
+      this.quickHealBtn.el.style.display = battle ? 'flex' : 'none';
+      if (battle) {
+        this.setLabel(this.quickHealBtn, `回復<span class="sub">×${heals}</span>`);
+        this.quickHealBtn.el.classList.toggle('off', heals <= 0 || act.fainted || act.hp >= act.maxHp);
+      }
       if (battle) {
         this.cool(this.dodge, act.dodges > 0 ? 0 : act.dodgeRegen > 0 ? 1 - act.dodgeRegen / 150 : 0, act.dodges <= 0, false);
         this.setLabel(this.dodge, `かいひ<span class="sub">${'●'.repeat(act.dodges)}${'○'.repeat(Math.max(0, 2 - act.dodges))}</span>`);

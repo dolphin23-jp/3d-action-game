@@ -398,6 +398,11 @@ export class ModelView {
       const pulse = 0.5 + 0.5 * Math.sin(time * 8.5);
       er = Math.max(er, 0.28 + 0.22 * pulse);
       eg = Math.max(eg, 0.06 + 0.08 * pulse);
+    } else if (a.shiny) {
+      const sp = 0.5 + 0.5 * Math.sin(time * 5.2 + a.id);
+      er = Math.max(er, 0.14 + 0.16 * sp);
+      eg = Math.max(eg, 0.11 + 0.14 * sp);
+      eb = Math.max(eb, 0.02 + 0.08 * (1 - sp));
     }
     for (const m of this.mats) m.emissive.setRGB(er, eg, eb);
 

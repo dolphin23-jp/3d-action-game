@@ -115,6 +115,7 @@ export class SceneView {
   private time = 0;
   private dragIdle = 9;
   private shake = 0;
+  addShake(amount: number): void { this.shake = Math.max(this.shake, amount); }
   private baseFov = 55;
   private fovKick = 0;
   private weatherAcc = 0;

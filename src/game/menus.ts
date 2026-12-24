@@ -2,7 +2,7 @@
  * メニューの 中身（手持ち・バッグ・ちず・ずかん・設定・店・預かり所・最初の 1 匹）。
  * 画面の 部品を 組み立てて、押された ときに 計算の 側の 入口（World の 公開の 関数）を 呼ぶ だけ。
  */
-import { MOVES, SPECIES, expForLevel, knownMoves } from '../sim/defs';
+import { MOVES, NATURES, SPECIES, expForLevel, knownMoves } from '../sim/defs';
 import type { Actor, PartyMember } from '../sim/state';
 import { TUNE } from '../sim/tuning';
 import { TYPE_COLORS, TYPE_NAMES } from '../sim/types';
@@ -20,6 +20,9 @@ const BIOME_BADGE: Record<string, string> = {
   snow: 'badge_snow',
   volcano: 'badge_volcano',
   sanctum: 'badge_sky',
+  canyon: 'badge_volcano',
+  mist: 'badge_snow',
+  ruins: 'badge_sky',
 };
 const RIDE_BADGE = { land: '陸ライド', water: '水ライド', glide: '滑空ライド', fly: '飛行ライド' } as const;
 const STAT_META: [string, string][] = [
@@ -71,7 +74,10 @@ function memberCard(parent: HTMLElement, species: string, level: number, hpFrac:
 }
 
 function actorCard(parent: HTMLElement, a: Actor, extra = ''): ReturnType<typeof memberCard> {
-  return memberCard(parent, a.species.id, a.level, a.fainted ? 0 : a.hp / a.maxHp, extra);
+  const sh = a.shiny ? '<span style="color:#ffd848;font-weight:bold"> ★色違い</span>' : '';
+  const nat = a.nature && NATURES[a.nature] ? `　[${NATURES[a.nature].name}]` : '';
+  const held = a.heldItem && ITEMS[a.heldItem] ? `　🎒${ITEMS[a.heldItem].name}` : '';
+  return memberCard(parent, a.species.id, a.level, a.fainted ? 0 : a.hp / a.maxHp, `${sh}${nat}${held}${sh || nat || held ? '<br>' : ''}${extra}`);
 }
 
 function moveText(id: string): string {
@@ -81,7 +87,7 @@ function moveText(id: string): string {
 
 // ── メイン メニュー ──
 
-export function openMainMenu(g: Game, tab: Tab = 'party', sub = -1, dexId?: string): void {
+export function openMainMenu(g: Game, tab: Tab = 'party', sub = -1, dexId?: string, dexFilter: 'all' | 'caught' | 'ride' | 'shiny' = 'all'): void {
   g.hud.setMenu((p) => {
     head(g, p, 'メニュー');
     const tabs = h('div', 'tabs', p);
@@ -98,7 +104,7 @@ export function openMainMenu(g: Game, tab: Tab = 'party', sub = -1, dexId?: stri
     else if (tab === 'quests') questsTab(g, p);
     else if (tab === 'dex') {
       if (dexId && SPECIES[dexId]) dexDetail(g, p, dexId);
-      else dexTab(g, p);
+      else dexTab(g, p, dexFilter);
     }
     else optsTab(g, p);
   });
@@ -112,6 +118,14 @@ function partyTab(g: Game, p: HTMLElement, editing: number): void {
     const evo = a.species.evo ? `／ Lv${a.species.evo.level}で 進化` : '';
     const rideFeel = a.species.ride ? `<br>ライド：${a.species.ride.feel}` : '';
     const { acts } = actorCard(p, a, `HP ${Math.max(0, Math.ceil(a.hp))}/${a.maxHp}　つぎの レベルまで ${Math.max(0, e1 - a.exp)}（${Math.round(((a.exp - e0) / Math.max(1, e1 - e0)) * 100)}%）${evo}<br>${a.moves.map((m) => m.name).join('・')}${rideFeel}`);
+    if (a.heldItem && ITEMS[a.heldItem]) {
+      button(acts, '外す', () => {
+        const prev = w.setHeldItem(i, undefined);
+        if (prev) g.save.items[prev] = (g.save.items[prev] ?? 0) + 1;
+        g.sfx.select(); g.partyChanged();
+        openMainMenu(g, 'party');
+      }, false, !explore);
+    }
     if (a.species.ride) {
       const ridingThis = w.rideSpecies === a.species.id;
       button(acts, ridingThis ? '降りる' : '乗る', () => {
@@ -152,11 +166,12 @@ function partyTab(g: Game, p: HTMLElement, editing: number): void {
       }
     }
   });
-  h('div', 'note', p, `手持ち ${party.length}/${TUNE.partyMax}。戦いに 出るのは、先頭から 元気な 3 匹。預かり所は、里の研究所前・雪山観測所。`);
+  h('div', 'note', p, `手持ち ${party.length}/${TUNE.partyMax}。戦いに 出るのは、先頭から 元気な 3 匹。預かり所は 各地の 研究所・観測所。`);
 }
 
 function bagTab(g: Game, p: HTMLElement, using: number): void {
   const s = g.save, w = g.world;
+  const explore = w.mode === 'explore';
   const ids = Object.keys(ITEMS).filter((id) => (s.items[id] ?? 0) > 0);
   if (ids.length === 0) h('div', 'note', p, '道具を 持っていない。');
   ids.forEach((id, k) => {
@@ -168,10 +183,23 @@ function bagTab(g: Game, p: HTMLElement, using: number): void {
     const acts = h('div', 'acts', card);
     if (it.ball) {
       button(acts, s.ball === id ? '使用中' : 'これを 使う', () => { g.persist(); s.ball = id; g.syncBalls(); g.sfx.select(); openMainMenu(g, 'bag'); }, s.ball === id);
+    } else if (it.held) {
+      button(acts, '持たせる', () => { g.sfx.select(); openMainMenu(g, 'bag', using === k ? -1 : k); }, using === k, !explore);
     } else {
       button(acts, 'つかう', () => { g.sfx.select(); openMainMenu(g, 'bag', using === k ? -1 : k); }, using === k);
     }
-    if (using === k && !it.ball) {
+    if (using === k && it.held) {
+      g.party().forEach((a, i) => {
+        const { acts: ac } = actorCard(p, a, a.heldItem && ITEMS[a.heldItem] ? `現在：${ITEMS[a.heldItem].name}` : 'もちもの なし');
+        button(ac, '装備', () => {
+          const prev = w.setHeldItem(i, id);
+          s.items[id]--;
+          if (prev) s.items[prev] = (s.items[prev] ?? 0) + 1;
+          g.sfx.ready(); g.partyChanged();
+          openMainMenu(g, 'bag', s.items[id] > 0 ? k : -1);
+        }, false, !explore || a.heldItem === id);
+      });
+    } else if (using === k && !it.ball) {
       g.party().forEach((a, i) => {
         const ok = it.revive ? a.fainted : !a.fainted && a.hp < a.maxHp;
         const { acts: ac } = actorCard(p, a, `HP ${Math.max(0, Math.ceil(a.hp))}/${a.maxHp}`);
@@ -285,16 +313,34 @@ function habitatsOf(speciesId: string): string[] {
   return out;
 }
 
-function dexTab(g: Game, p: HTMLElement): void {
-  const d = g.save.dex, all = Object.values(SPECIES);
+function dexTab(g: Game, p: HTMLElement, filter: 'all' | 'caught' | 'ride' | 'shiny' = 'all'): void {
+  const d = g.save.dex, flags = g.save.flags, all = Object.values(SPECIES);
   const seen = all.filter((sp) => d[sp.id]).length, got = all.filter((sp) => d[sp.id] >= 2).length;
-  h('div', 'note', p, `見つけた ${seen} ／ 捕まえた ${got} ／ ぜんぶで ${all.length} 種類（タップで 詳細）`);
+  const shinyN = all.filter((sp) => flags[`shiny_${sp.id}`]).length;
+  h('div', 'note', p, `見つけた ${seen} ／ 捕まえた ${got} ／ 色違い ★${shinyN} ／ ぜんぶで ${all.length} 種類（タップで 詳細）`);
+  const fbar = h('div', 'tabs', p);
+  const filters: ['all' | 'caught' | 'ride' | 'shiny', string][] = [
+    ['all', `すべて (${all.length})`],
+    ['caught', `捕獲済 (${got})`],
+    ['ride', `ライド (${all.filter((s) => s.ride).length})`],
+    ['shiny', `★色違い (${shinyN})`],
+  ];
+  for (const [fk, fl] of filters) {
+    button(fbar, fl, () => { g.sfx.select(); openMainMenu(g, 'dex', -1, undefined, fk); }, filter === fk);
+  }
+  const list = all.filter((sp) => {
+    if (filter === 'caught') return (d[sp.id] ?? 0) >= 2;
+    if (filter === 'ride') return !!sp.ride;
+    if (filter === 'shiny') return !!flags[`shiny_${sp.id}`];
+    return true;
+  });
   const grid = h('div', 'dex', p);
-  for (const sp of all) {
+  for (const sp of list) {
     const v = d[sp.id] ?? 0;
+    const isShiny = !!flags[`shiny_${sp.id}`];
     const c = h('div', v >= 2 ? '' : v === 1 ? 'seen' : 'none', grid);
     const img = h('img', '', c); img.src = portraitUrl(sp.id); img.alt = ''; img.loading = 'lazy';
-    h('span', '', c, v ? sp.name : '？？？');
+    h('span', '', c, v ? `${isShiny ? '★' : ''}${sp.name}` : '？？？');
     if (v > 0) {
       const tr = h('div', 'ty-row', c);
       for (const ty of sp.types) {
@@ -309,6 +355,7 @@ function dexDetail(g: Game, p: HTMLElement, speciesId: string): void {
   const sp = SPECIES[speciesId];
   const d = g.save.dex;
   const known = (d[speciesId] ?? 0) > 0 || g.ephemeral;
+  const isShiny = !!g.save.flags[`shiny_${speciesId}`];
   const backRow = h('div', 'row', p);
   button(backRow, '← ずかん一覧へ', () => { g.sfx.select(); openMainMenu(g, 'dex'); }, true);
 
@@ -320,7 +367,8 @@ function dexDetail(g: Game, p: HTMLElement, speciesId: string): void {
   const meta = h('div', 'dmeta', hd);
   const bst = sp.base.reduce((a, b) => a + b, 0);
   const stLbl = (d[speciesId] ?? 0) >= 2 ? '捕獲済み' : (d[speciesId] ?? 0) === 1 ? '発見済み' : '未発見';
-  meta.innerHTML = `<b>${known ? sp.name : '？？？'}</b>　<small>${stLbl}</small><br>`
+  const shinyTag = isShiny ? ' <span style="color:#ffd848">★色違い発見</span>' : '';
+  meta.innerHTML = `<b>${known ? sp.name : '？？？'}</b>　<small>${stLbl}</small>${shinyTag}<br>`
     + `タイプ：${known ? typesOf(sp.id) : '？？？'}　／　サイズ：${sp.size}　／　種族値合計：${known ? bst : '???'}`
     + `<br>生息地：${habitatsOf(sp.id).join('・') || '進化または 特別な出会い'}`;
 

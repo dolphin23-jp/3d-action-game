@@ -1,13 +1,17 @@
 /**
- * 6 つの バイオーム・ゾーン定義。全 61 種の モンスターと 全 13 人の キャラクターを 冒険世界に 配置。
+ * 9 つの バイオーム・ゾーン定義。全 294 種の モンスターと 全 13 人の キャラクターを 冒険世界に 配置。
  * - town    : コモレビの さと（研究所・回復所・店・試練の館・ワープストーン）
  * - field   : ワカクサの はら（Lv 2〜20・ヌシ モウシシ・各地への 玄関口）
  * - harbor  : シオカゼの みなと・さばく（Lv 14〜28・港市場・古代ピラミッド・ヌシ オボロムシャ）
  * - snow    : ギンセツの とうげ・ちくりん（Lv 22〜36・試練の主 フブキ・ヌシ ギンセツ）
  * - volcano : エンザンと ゆのさと（Lv 30〜44・温泉旅館・黒煙団ボス クロガネ・ヌシ エンザン）
  * - sanctum : テンキュウの せいどう（Lv 40〜55・3 大でんせつ ウンリュウ／アマカケル／カガミモリ）
+ * - canyon  : ミハテの けいこく（Lv 24〜42・赤土の渓谷・ミハテ地方の玄関口・ヌシ ツチノミヤ）
+ * - mist    : きりの こと（Lv 34〜50・幽玄の霧古都・ヌシ クラゲノ／ノロシガミ）
+ * - ruins   : こだい せいしょういせき（Lv 44〜62・天空晶石遺跡・カケハシ／ワダツミ／アマノセキ／ホシヨミ）
  */
 import type { PlacedDef, ZoneDef } from './zone';
+import { PHASE2_HERDS } from './phase2_herds';
 
 /** 最初に 選ぶ 3 匹 */
 export const STARTERS = ['ponha', 'hokuchi', 'pachahashi'] as const;
@@ -91,7 +95,7 @@ export const ZONE_TOWN: ZoneDef = {
   people: [
     {
       key: 'prof', name: 'ハカセ', model: 'chr_professor', x: 128, z: 97.2, face: 0, role: 'prof',
-      lines: ['おお、来たか。', 'この 里の 外には、6 つの 大地に 61 種の モンスターが 暮らして いる。', 'いっしょに 歩く 相棒を、1 匹 えらんで おくれ。'],
+      lines: ['おお、来たか。', 'この 里の 外には、9 つの 大地に 294 種の モンスターが 暮らして いる。', 'いっしょに 歩く 相棒を、1 匹 えらんで おくれ。'],
       after: ['相棒とは うまく やって いるかね。', '野の モンスターは、弱らせて 体勢を くずしてから カプセルを 投げると 捕まえやすいぞ。', '広場の ワープストーンや メニューの「ちず」で、行った 場所へ ひとっ飛び できる。'],
     },
     {
@@ -237,6 +241,7 @@ export const ZONE_FIELD: ZoneDef = {
     { species: 'kanoko', level: 11, count: 2, x: 140, z: 404, behavior: 'docile' },
     // ヌシ
     { species: 'moushishi', level: 20, count: 1, x: 402, z: 332, behavior: 'territorial', boss: true, moves: ['kiba_age', 'moushin', 'daichi_unari', 'jinari_dama'] },
+    ...PHASE2_HERDS.field,
   ],
   npcs: [
     {
@@ -273,7 +278,7 @@ export const ZONE_HARBOR: ZoneDef = {
   camp: { x: 192, z: 192 },
   start: { x: 76, z: 192 },
   warpStone: { x: 184, z: 186 },
-  bgm: 'route1',
+  bgm: 'port',
   basins: [
     { x: 120, z: 108, r: 36, depth: 18 },
     { x: 276, z: 288, r: 30, depth: 14 },
@@ -285,12 +290,12 @@ export const ZONE_HARBOR: ZoneDef = {
     { x: 74, z: 192, r: 16 },
     { x: 192, z: 192, r: 28 },
     { x: 296, z: 192, r: 24 },
-    { x: 192, z: 296, r: 20 },
+    { x: 192, z: 296, r: 22 },
   ],
   paths: [
     [[66, 192], [130, 192], [192, 192], [252, 192], [296, 192]],
     [[192, 192], [192, 140], [160, 120]],
-    [[192, 192], [192, 246], [192, 296]],
+    [[192, 192], [192, 246], [192, 304]],
   ],
   buildings: [
     { model: 'bld_harbor', x: 166, z: 170, rot: 0, w: 7.4, d: 6.2, s: 1.15 },
@@ -318,11 +323,12 @@ export const ZONE_HARBOR: ZoneDef = {
   ],
   exits: [
     { x: 66, z: 192, r: 3.4, to: 'field', tx: 412, tz: 242, label: 'ワカクサの はら' },
+    { x: 192, z: 304, r: 3.4, to: 'canyon', tx: 256, tz: 92, label: 'ミハテの けいこく' },
   ],
   people: [
     {
       key: 'harbor_sailor', name: '船乗り カイ', model: 'chr_sailor', x: 174, z: 184, face: 20, role: 'talk',
-      lines: ['ようこそ シオカゼの みなとへ！', '東の 古代ピラミッドには 強力な オボロムシャの ヌシが 待ちかまえているぜ。'],
+      lines: ['ようこそ シオカゼの みなとへ！', '東の 古代ピラミッドには オボロムシャの ヌシ、南の 道からは 新天地「ミハテの けいこく」へ 渡れるぜ。'],
     },
     {
       key: 'harbor_shop', name: '港の しょうにん', model: 'chr_shopkeeper', x: 214, z: 179, face: 0, role: 'shop',
@@ -349,6 +355,7 @@ export const ZONE_HARBOR: ZoneDef = {
     { species: 'namihashi', level: 19, count: 1, x: 162, z: 242, behavior: 'docile' },
     // ヌシ
     { species: 'oboromusha', level: 28, count: 1, x: 296, z: 192, behavior: 'territorial', boss: true, moves: ['reikon_giri', 'chonchon_geri', 'yami_uchi', 'oshidashi'] },
+    ...PHASE2_HERDS.harbor,
   ],
   npcs: [
     {
@@ -382,7 +389,7 @@ export const ZONE_SNOW: ZoneDef = {
   camp: { x: 192, z: 192 },
   start: { x: 308, z: 192 },
   warpStone: { x: 198, z: 184 },
-  bgm: 'route1',
+  bgm: 'snow',
   basins: [
     { x: 118, z: 266, r: 30, depth: 14 },
   ],
@@ -460,6 +467,7 @@ export const ZONE_SNOW: ZoneDef = {
     { species: 'dokugasa', level: 25, count: 2, x: 224, z: 146, behavior: 'docile' },
     // ヌシ
     { species: 'ginsetsu', level: 36, count: 1, x: 96, z: 192, behavior: 'territorial', boss: true, moves: ['kogoeru_kaze', 'reitou_kousen', 'rune_hikari', 'fubuki_arashi'] },
+    ...PHASE2_HERDS.snow,
   ],
   npcs: [
     {
@@ -494,7 +502,7 @@ export const ZONE_VOLCANO: ZoneDef = {
   camp: { x: 192, z: 192 },
   start: { x: 192, z: 76 },
   warpStone: { x: 184, z: 186 },
-  bgm: 'route1',
+  bgm: 'volcano',
   basins: [
     { x: 120, z: 144, r: 28, depth: 12 },
   ],
@@ -565,6 +573,7 @@ export const ZONE_VOLCANO: ZoneDef = {
     { species: 'narukamo', level: 37, count: 1, x: 130, z: 170, behavior: 'territorial' },
     // ヌシ
     { species: 'enzan', level: 44, count: 1, x: 292, z: 192, behavior: 'territorial', boss: true, moves: ['kaen_kobushi', 'hidaruma_tackle', 'daichi_unari', 'honoo_no_wa'] },
+    ...PHASE2_HERDS.volcano,
   ],
   npcs: [
     {
@@ -599,7 +608,7 @@ export const ZONE_SANCTUM: ZoneDef = {
   camp: { x: 192, z: 192 },
   start: { x: 192, z: 304 },
   warpStone: { x: 186, z: 198 },
-  bgm: 'route1',
+  bgm: 'sky',
   basins: [
     { x: 122, z: 274, r: 26, depth: 12 },
     { x: 264, z: 274, r: 26, depth: 12 },
@@ -615,12 +624,14 @@ export const ZONE_SANCTUM: ZoneDef = {
     { x: 104, z: 112, r: 20 },
     { x: 284, z: 112, r: 20 },
     { x: 292, z: 192, r: 22 },
+    { x: 296, z: 240, r: 18 },
   ],
   paths: [
     [[192, 314], [192, 248], [192, 192], [192, 146], [192, 104]],
     [[66, 192], [130, 192], [192, 192], [244, 192], [292, 192]],
     [[192, 192], [146, 148], [104, 112]],
     [[192, 192], [238, 148], [284, 112]],
+    [[244, 192], [276, 224], [302, 244]],
   ],
   buildings: [
     { model: 'bld_crystal_sanctum', x: 192, z: 84, rot: 0, w: 9.0, d: 7.4, s: 1.2 },
@@ -654,11 +665,12 @@ export const ZONE_SANCTUM: ZoneDef = {
   exits: [
     { x: 192, z: 314, r: 3.4, to: 'snow', tx: 192, tz: 76, label: 'ギンセツの とうげ' },
     { x: 66, z: 192, r: 3.4, to: 'volcano', tx: 192, tz: 306, label: 'エンザンと ゆのさと' },
+    { x: 302, z: 244, r: 3.4, to: 'ruins', tx: 96, tz: 256, label: 'こだい せいしょういせき' },
   ],
   people: [
     {
       key: 'sanctum_prof', name: 'ハカセ', model: 'chr_professor', x: 182, z: 210, face: 20, role: 'talk',
-      lines: ['ここが 伝説の 聖域 テンキュウの せいどう じゃ！', '北西に ウンリュウ、北東に アマカケル、そして 中央の 祭壇に カガミモリが 鎮座して おる。', '南西の 桜林では、めずらしい 御三家の 子どもも 見つかるらしいぞ！'],
+      lines: ['ここが 伝説の 聖域 テンキュウの せいどう じゃ！', '北西に ウンリュウ、北東に アマカケル、中央の 祭壇に カガミモリが 鎮座して おる。', 'さらに 南東の 道からは「こだい せいしょういせき」へも 進めるぞ！'],
     },
     {
       key: 'sanctum_heal', name: '聖域の いやし手', model: 'chr_healer', x: 204, z: 210, face: 340, role: 'heal',
@@ -671,14 +683,14 @@ export const ZONE_SANCTUM: ZoneDef = {
     { species: 'ryuugane', level: 44, count: 1, x: 142, z: 152, behavior: 'territorial' },
     { species: 'shiroganezuru', level: 43, count: 1, x: 252, z: 234, behavior: 'docile' },
     { species: 'kagegatana', level: 43, count: 1, x: 248, z: 294, behavior: 'territorial' },
-    // 秘境の御三家スポット（図鑑 61/61 コンプリート可能！）
     { species: 'ponha', level: 16, count: 1, x: 108, z: 232, behavior: 'docile' },
     { species: 'hokuchi', level: 16, count: 1, x: 120, z: 238, behavior: 'docile' },
     { species: 'pachahashi', level: 16, count: 1, x: 132, z: 232, behavior: 'docile' },
-    // 3 大でんせつ級ボス（捕獲も 挑戦できる！）
+    // 3 大でんせつ級ボス
     { species: 'unryu', level: 50, count: 1, x: 104, z: 112, behavior: 'territorial', boss: true, moves: ['ryuu_no_ibuki', 'hikari_no_wa', 'ryuu_tosshin', 'hoshi_ryuusei'] },
     { species: 'amakakeru', level: 52, count: 1, x: 284, z: 112, behavior: 'territorial', boss: true, moves: ['kaze_kiri', 'kogarashi_yaiba', 'ryuu_tosshin', 'hoshi_ryuusei'] },
     { species: 'kagamimori', level: 55, count: 1, x: 192, z: 104, behavior: 'territorial', boss: true, moves: ['kagami_kousen', 'hagane_issen', 'hikari_no_wa', 'hana_fubuki'] },
+    ...PHASE2_HERDS.sanctum,
   ],
   npcs: [
     {
@@ -690,6 +702,292 @@ export const ZONE_SANCTUM: ZoneDef = {
   ],
 };
 
+// ── フェーズ 2 新天地 3 ゾーン（ミハテ地方・新世代・ツワモノ集結！） ──
+
+export const ZONE_CANYON: ZoneDef = {
+  id: 'canyon',
+  name: 'ミハテの けいこく',
+  kind: 'field',
+  biome: 'canyon',
+  weather: 'sandstorm',
+  levelRange: [24, 42],
+  desc: '赤土の断崖とオアシスが広がるミハテ地方の玄関口。大地の王者ツチノミヤが眠る。',
+  seed: 20261228,
+  size: 512,
+  relief: 0.65,
+  rim: 46,
+  woods: 0.65,
+  camp: { x: 256, z: 256 },
+  start: { x: 256, z: 92 },
+  warpStone: { x: 248, z: 248 },
+  bgm: 'mh_plains',
+  basins: [
+    { x: 156, z: 176, r: 34, depth: 16 },
+  ],
+  hills: [
+    { x: 356, z: 168, r: 54, h: 12 },
+    { x: 162, z: 360, r: 50, h: 10 },
+  ],
+  flats: [
+    { x: 256, z: 86, r: 22 },
+    { x: 256, z: 256, r: 36 },
+    { x: 422, z: 256, r: 22 },
+    { x: 256, z: 404, r: 28 },
+    { x: 128, z: 256, r: 24 },
+  ],
+  paths: [
+    [[256, 78], [256, 168], [256, 256], [256, 336], [256, 404]],
+    [[128, 256], [192, 256], [256, 256], [340, 256], [428, 256]],
+  ],
+  buildings: [
+    { model: 'bld_inn_desert', x: 226, z: 234, rot: 0, w: 7.0, d: 5.8, s: 1.15 },
+    { model: 'bld_research_outpost', x: 286, z: 234, rot: 0, w: 6.8, d: 5.8, s: 1.15 },
+    { model: 'bld_ancient_pyramid', x: 256, z: 426, rot: 180, w: 10.5, d: 10.5, s: 1.2 },
+  ],
+  placed: [
+    { model: 'bld_camp_gate', x: 256, z: 82, rot: 0 },
+    { model: 'prop_nushi_nest', x: 256, z: 404, s: 1.4 },
+    { model: 'prop_sky_pillar', x: 242, z: 382, r: 0.7 },
+    { model: 'prop_sky_pillar', x: 270, z: 382, r: 0.7 },
+    { model: 'prop_wooden_cart', x: 240, z: 266, rot: 40, r: 1.1 },
+    { model: 'prop_crystal_switch', x: 152, z: 256, r: 0.5 },
+  ],
+  treasures: [
+    { key: 'canyon_chest_1', x: 132, z: 244, item: 'power_band', count: 1, label: 'ちからのハチマキ（もちもの）' },
+    { key: 'canyon_chest_2', x: 350, z: 284, model: 'prop_treasure_crystal', item: 'ultra_capsule', count: 5, money: 2500, label: 'ウルトラカプセル 5こと 2500円' },
+  ],
+  springs: [{ x: 216, z: 274 }],
+  jumpPads: [
+    { x: 256, z: 296, tx: 256, tz: 368 },
+    { x: 300, z: 256, tx: 376, tz: 256 },
+  ],
+  switches: [
+    { key: 'canyon_gate', x: 152, z: 256, gateX: 138, gateZ: 256, rewardItem: 'wise_glasses', rewardCount: 1, rewardMoney: 2000, label: '渓谷の封印を解いた！ものしりメガネと 2000円' },
+  ],
+  exits: [
+    { x: 256, z: 78, r: 3.6, to: 'harbor', tx: 192, tz: 292, label: 'シオカゼの みなと・さばく' },
+    { x: 428, z: 256, r: 3.6, to: 'mist', tx: 96, tz: 256, label: 'きりの こと' },
+  ],
+  people: [
+    {
+      key: 'canyon_heal', name: '渓谷宿の いやし手', model: 'chr_healer', x: 226, z: 244, face: 0, role: 'heal',
+      lines: ['ミハテの けいこくへ ようこそ！ 砂塵で 疲れた 仲間を 癒やしますね。'],
+    },
+    {
+      key: 'canyon_box', name: '前線基地の ミナ', model: 'chr_keeper', x: 286, z: 244, face: 0, role: 'box',
+      lines: ['ミハテ調査基地の あずかりじょ です。新種モンスターの 整理を どうぞ！'],
+    },
+  ],
+  herds: [
+    // ヌシ（大地の王）
+    { species: 'tsuchinomiya', level: 48, count: 1, x: 256, z: 404, behavior: 'territorial', boss: true, moves: ['daichi_unari', 'ganseki_hou', 'doshin_doshin', 'moushin'] },
+    ...PHASE2_HERDS.canyon,
+  ],
+  npcs: [
+    {
+      key: 'canyon_hiker', name: '渓谷踏破の ゲンジ', model: 'chr_hiker', x: 326, z: 256, face: 270, aiLevel: 3, prize: 2200,
+      party: [{ species: 'horewan', level: 32 }, { species: 'gakeko', level: 34 }, { species: 'zeppeki', level: 36 }],
+      lines: ['ミハテの 荒野を 抜けるなら、オレの 岩チームを 越えていけ！'],
+      after: ['みごとだ！ 東へ 進めば 幽玄の「きりの こと」に 辿り着くぞ。'],
+    },
+    {
+      key: 'rival_canyon', name: 'ライバル リク', model: 'chr_rival', x: 256, z: 168, face: 180, aiLevel: 3, prize: 3200,
+      party: [{ species: 'hanasakainu', level: 36 }, { species: 'arashiwashi', level: 38 }, { species: 'hibanagiri', level: 40 }],
+      lines: ['おっ！ ミハテの けいこくまで 来たか！', 'こっちで 仲間にした 新メンバーで 勝負しようぜ！'],
+      after: ['やっぱり つよいな！ オレも きりの ことへ 先に 向かうぜ！'],
+    },
+  ],
+};
+
+export const ZONE_MIST: ZoneDef = {
+  id: 'mist',
+  name: 'きりの こと',
+  kind: 'field',
+  biome: 'mist',
+  weather: 'fog',
+  levelRange: [34, 50],
+  desc: '幻想的な霧と提灯が揺れる古都の湿原。霊・悪タイプが躍動し、クラゲノとノロシガミが君臨。',
+  seed: 20261229,
+  size: 512,
+  relief: 0.52,
+  rim: 46,
+  woods: 0.95,
+  camp: { x: 256, z: 256 },
+  start: { x: 96, z: 256 },
+  warpStone: { x: 248, z: 248 },
+  bgm: 'mh_mystery',
+  basins: [
+    { x: 164, z: 164, r: 34, depth: 15 },
+    { x: 348, z: 348, r: 34, depth: 15 },
+  ],
+  hills: [
+    { x: 360, z: 160, r: 46, h: 9 },
+  ],
+  flats: [
+    { x: 86, z: 256, r: 22 },
+    { x: 256, z: 256, r: 36 },
+    { x: 256, z: 86, r: 22 },
+    { x: 256, z: 404, r: 26 },
+    { x: 404, z: 256, r: 26 },
+  ],
+  paths: [
+    [[78, 256], [168, 256], [256, 256], [340, 256], [404, 256]],
+    [[256, 78], [256, 168], [256, 256], [256, 336], [256, 404]],
+  ],
+  buildings: [
+    { model: 'bld_bamboo_teahouse', x: 226, z: 234, rot: 0, w: 7.0, d: 5.8, s: 1.15 },
+    { model: 'bld_shrine', x: 286, z: 234, rot: 0, w: 7.2, d: 6.0, s: 1.15 },
+    { model: 'bld_mansion_ruin', x: 424, z: 256, rot: 270, w: 8.6, d: 7.0, s: 1.15 },
+  ],
+  placed: [
+    { model: 'prop_torii', x: 256, z: 96, rot: 0 },
+    { model: 'prop_paper_lantern_row', x: 238, z: 268, rot: 0 },
+    { model: 'prop_paper_lantern_row', x: 274, z: 268, rot: 0 },
+    { model: 'prop_lantern_stone', x: 244, z: 392, r: 0.4 },
+    { model: 'prop_lantern_stone', x: 268, z: 392, r: 0.4 },
+    { model: 'prop_nushi_nest', x: 256, z: 404, s: 1.35 },
+    { model: 'prop_nushi_nest', x: 404, z: 256, s: 1.35 },
+    { model: 'prop_crystal_switch', x: 256, z: 222, r: 0.5 },
+  ],
+  treasures: [
+    { key: 'mist_chest_1', x: 298, z: 274, item: 'leftovers', count: 1, label: 'たべのこし（もちもの）' },
+    { key: 'mist_chest_2', x: 152, z: 332, model: 'prop_treasure_crystal', item: 'elixir', count: 3, money: 3500, label: 'まんたんのくすり 3こと 3500円' },
+  ],
+  springs: [{ x: 222, z: 278 }],
+  jumpPads: [
+    { x: 256, z: 298, tx: 256, tz: 368 },
+    { x: 298, z: 256, tx: 368, tz: 256 },
+  ],
+  switches: [
+    { key: 'mist_gate', x: 256, z: 222, gateX: 256, gateZ: 204, rewardItem: 'focus_charm', rewardCount: 1, rewardMoney: 3000, label: '霧古都の封印を解いた！きあいのまもりと 3000円' },
+  ],
+  exits: [
+    { x: 78, z: 256, r: 3.6, to: 'canyon', tx: 416, tz: 256, label: 'ミハテの けいこく' },
+    { x: 256, z: 78, r: 3.6, to: 'ruins', tx: 256, tz: 416, label: 'こだい せいしょういせき' },
+  ],
+  people: [
+    {
+      key: 'mist_heal', name: '霧茶屋の おかみ', model: 'chr_healer', x: 226, z: 244, face: 0, role: 'heal',
+      lines: ['深い 霧の 中、よく お越しに なりました。温かい お茶で 全回復 いたしますね。'],
+    },
+    {
+      key: 'mist_shop', name: '古都の 道具屋', model: 'chr_shopkeeper', x: 286, z: 244, face: 0, role: 'shop',
+      lines: ['霧の 古都では ゴーストや あく技が 強くなりますよ。もちものや カプセルを どうぞ！'],
+    },
+  ],
+  herds: [
+    // ヌシ 2 体
+    { species: 'kurageno', level: 46, count: 1, x: 256, z: 404, behavior: 'territorial', boss: true, moves: ['uzumaki_hadou', 'doku_kiri', 'hedoro_dama', 'suiryuu_hou'] },
+    { species: 'noroshigami', level: 48, count: 1, x: 404, z: 256, behavior: 'territorial', boss: true, moves: ['onibi_mai', 'hi_no_tama', 'honoo_no_wa', 'yomi_no_kane'] },
+    ...PHASE2_HERDS.mist,
+  ],
+  npcs: [
+    {
+      key: 'mist_guardian', name: '霧社の守り手 キリネ', model: 'chr_trial_ice', role: 'leader', x: 256, z: 162, face: 0, aiLevel: 3, auto: false, prize: 4800,
+      party: [{ species: 'kurageno', level: 43 }, { species: 'bugakuhime', level: 44 }, { species: 'noroshigami', level: 46 }],
+      lines: ['霧の 古都を 守護する キリネと 申します。', '北の 古代星晶遺跡へ 進む 資格、見極めさせて いただきます！'],
+      after: ['お見事です……！ 北の 鳥居の 先、こだい せいしょういせきに 伝説たちが 待っています。'],
+    },
+  ],
+};
+
+export const ZONE_RUINS: ZoneDef = {
+  id: 'ruins',
+  name: 'こだい せいしょういせき',
+  kind: 'field',
+  biome: 'ruins',
+  weather: 'wind',
+  levelRange: [44, 62],
+  desc: '星晶石が宙に浮かぶ太古の遺跡。カケハシ・ワダツミ・アマノセキ・ホシヨミの四伝説が集う秘境。',
+  seed: 20261230,
+  size: 512,
+  relief: 0.56,
+  rim: 46,
+  woods: 0.55,
+  camp: { x: 256, z: 256 },
+  start: { x: 256, z: 416 },
+  warpStone: { x: 248, z: 248 },
+  bgm: 'ruins',
+  basins: [
+    { x: 162, z: 348, r: 30, depth: 14 },
+    { x: 350, z: 348, r: 30, depth: 14 },
+  ],
+  hills: [
+    { x: 256, z: 142, r: 60, h: 9 },
+  ],
+  flats: [
+    { x: 256, z: 422, r: 22 },
+    { x: 86, z: 256, r: 22 },
+    { x: 256, z: 256, r: 38 },
+    { x: 148, z: 148, r: 24 },
+    { x: 364, z: 148, r: 24 },
+    { x: 256, z: 108, r: 26 },
+    { x: 404, z: 256, r: 26 },
+  ],
+  paths: [
+    [[256, 428], [256, 340], [256, 256], [256, 176], [256, 108]],
+    [[78, 256], [168, 256], [256, 256], [340, 256], [404, 256]],
+    [[256, 256], [202, 202], [148, 148]],
+    [[256, 256], [310, 202], [364, 148]],
+  ],
+  buildings: [
+    { model: 'bld_crystal_sanctum', x: 256, z: 86, rot: 0, w: 9.0, d: 7.4, s: 1.2 },
+    { model: 'bld_temple_dragon', x: 148, z: 126, rot: 0, w: 8.6, d: 7.0, s: 1.15 },
+    { model: 'bld_sky_observatory', x: 364, z: 126, rot: 0, w: 7.4, d: 7.4, s: 1.15 },
+    { model: 'bld_boss_altar', x: 424, z: 256, rot: 270, w: 5.0, d: 5.0, s: 1.15 },
+  ],
+  placed: [
+    { model: 'prop_sky_pillar', x: 242, z: 184, r: 0.7 },
+    { model: 'prop_sky_pillar', x: 270, z: 184, r: 0.7 },
+    { model: 'prop_floating_rock', x: 214, z: 126 },
+    { model: 'prop_floating_rock', x: 298, z: 126 },
+    { model: 'prop_crystal_switch', x: 256, z: 214, r: 0.5 },
+    { model: 'prop_nushi_nest', x: 256, z: 108, s: 1.4 },
+  ],
+  treasures: [
+    { key: 'ruins_chest_1', x: 214, z: 256, model: 'prop_treasure_crystal', item: 'ultra_capsule', count: 8, label: 'ウルトラカプセル 8こ' },
+    { key: 'ruins_chest_2', x: 298, z: 256, model: 'prop_treasure_crystal', item: 'swift_feather', count: 1, money: 5000, label: 'はやてのはねと 5000円' },
+  ],
+  springs: [{ x: 256, z: 292 }],
+  jumpPads: [
+    { x: 256, z: 204, tx: 256, tz: 132 },
+    { x: 304, z: 256, tx: 376, tz: 256 },
+  ],
+  switches: [
+    { key: 'ruins_gate', x: 256, z: 214, gateX: 256, gateZ: 196, rewardItem: 'elixir', rewardCount: 5, rewardMoney: 6000, label: '星晶遺跡の封印を解いた！まんたんのくすり 5こと 6000円' },
+  ],
+  exits: [
+    { x: 256, z: 428, r: 3.6, to: 'mist', tx: 256, tz: 92, label: 'きりの こと' },
+    { x: 78, z: 256, r: 3.6, to: 'sanctum', tx: 290, tz: 240, label: 'テンキュウの せいどう' },
+  ],
+  people: [
+    {
+      key: 'ruins_heal', name: '遺跡の 守り手', model: 'chr_healer', x: 236, z: 268, face: 20, role: 'heal',
+      lines: ['星晶石の 輝きが、あなたの 仲間たちを 完全に 癒やします。'],
+    },
+    {
+      key: 'ruins_box', name: '星晶基地の ミナ', model: 'chr_keeper', x: 276, z: 268, face: 340, role: 'box',
+      lines: ['伝説の 遺跡へ ようこそ！ 294 種の 図鑑完成まで あと一歩ですね！'],
+    },
+  ],
+  herds: [
+    // 4 大伝説・幻級ボス
+    { species: 'kakehashi', level: 56, count: 1, x: 148, z: 148, behavior: 'territorial', boss: true, moves: ['rune_hikari', 'kagami_kousen', 'hagane_issen', 'hikari_no_wa'] },
+    { species: 'wadatsumi', level: 58, count: 1, x: 364, z: 148, behavior: 'territorial', boss: true, moves: ['suiryuu_hou', 'ryuu_tosshin', 'oonami_zabun', 'hoshi_ryuusei'] },
+    { species: 'amanoseki', level: 60, count: 1, x: 256, z: 108, behavior: 'territorial', boss: true, moves: ['ganseki_hou', 'hoshi_ryuusei', 'daichi_unari', 'hagane_issen'] },
+    { species: 'hoshiyomi', level: 60, count: 1, x: 404, z: 256, behavior: 'territorial', boss: true, moves: ['rune_hikari', 'hoshi_ryuusei', 'hana_fubuki', 'yomi_no_kane'] },
+    ...PHASE2_HERDS.ruins,
+  ],
+  npcs: [
+    {
+      key: 'kurogane_rematch', name: '星晶の統帥 クロガネ', model: 'chr_antagonist_boss', role: 'leader', x: 256, z: 336, face: 0, aiLevel: 3, auto: false, prize: 10000,
+      party: [{ species: 'tsuchinomiya', level: 54 }, { species: 'wadatsumi', level: 55 }, { species: 'amanoseki', level: 57 }],
+      lines: ['よくぞ 星晶遺跡まで 辿り着いたな！', 'ミハテと 太古の 伝説を 従えた 私の 全力、受け止めて みせろ！'],
+      after: ['見事だ……！ すべての 大地と 294 種の 絆を 制する 資格が きみには ある！'],
+    },
+  ],
+};
+
 export const ZONES: Record<string, ZoneDef> = {
   town: ZONE_TOWN,
   field: ZONE_FIELD,
@@ -697,9 +995,12 @@ export const ZONES: Record<string, ZoneDef> = {
   snow: ZONE_SNOW,
   volcano: ZONE_VOLCANO,
   sanctum: ZONE_SANCTUM,
+  canyon: ZONE_CANYON,
+  mist: ZONE_MIST,
+  ruins: ZONE_RUINS,
 };
 
-export const ZONE_ORDER = ['town', 'field', 'harbor', 'snow', 'volcano', 'sanctum'] as const;
+export const ZONE_ORDER = ['town', 'field', 'harbor', 'snow', 'volcano', 'sanctum', 'canyon', 'mist', 'ruins'] as const;
 
 /** 画面なしの 計測と テストで 使う、きまった 手持ち */
 export const TEST_PARTY = [

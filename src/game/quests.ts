@@ -1,7 +1,8 @@
 /**
- * サブクエスト・ミッション（10 種）。
+ * サブクエスト・ミッション（14 種）。
  * セーブデータから 進行度を 自動で 計算し、達成済みの 報酬を メニューから 受け取れる。
  */
+import { SPECIES } from '../sim/defs';
 import type { SaveData } from './save';
 
 export interface QuestProgress {
@@ -40,16 +41,9 @@ export const QUESTS: QuestDef[] = [
   {
     id: 'q_ride_friend',
     title: '大地を 駆ける 相棒',
-    desc: '乗れる モンスター（カノコ・ツムジドリ・ヒイタチ等）を 1 種類 捕まえよう。',
+    desc: '乗れる モンスター（全 125 種対応）を 1 種類 捕まえよう。',
     check: (s) => {
-      const ids = [
-        'hiitachi', 'kanoko', 'nishikimori', 'moushishi', 'yuagari', 'kageegitsune',
-        'fubukimashira', 'nebukuro', 'ginsetsu', 'enzan', 'kagamimori',
-        'namihashi', 'narukamo', 'sumougaeru', 'samidare',
-        'tsumujidori', 'kazamidori', 'hikarimai', 'watahime', 'kumotatsu',
-        'shiroganezuru', 'ryuugane', 'hoshiryu', 'unryu', 'amakakeru',
-      ];
-      const ok = ids.some((id) => (s.dex[id] ?? 0) >= 2) ? 1 : 0;
+      const ok = Object.values(SPECIES).some((sp) => sp.ride && (s.dex[sp.id] ?? 0) >= 2) ? 1 : 0;
       return { cur: ok, max: 1, done: ok >= 1 };
     },
     reward: { item: 'good_potion', count: 3, money: 800, label: 'いいキズぐすり 3こ ＋ 800円' },
@@ -77,15 +71,16 @@ export const QUESTS: QuestDef[] = [
       const c = zs.filter((z) => z === 'town' || !!s.flags[`visited_${z}`]).length;
       return { cur: c, max: 5, done: c >= 5 };
     },
-    reward: { item: 'revive', count: 3, money: 2000, label: 'げんきのもと 3こ ＋ 2000円' },
+    reward: { item: 'revive', count: 3, money: 2000, label: 'げんきのかけら 3こ ＋ 2000円' },
   },
   {
     id: 'q_switches',
     title: '古代クリスタルの 封印解除',
-    desc: '雪山または 聖域の クリスタルスイッチを 1 つ以上 起動しよう。',
+    desc: '各地の クリスタルスイッチを 1 つ以上 起動しよう。',
     check: (s) => {
-      const c = (s.flags.sw_snow_gate ? 1 : 0) + (s.flags.sw_sanctum_gate ? 1 : 0);
-      return { cur: Math.min(2, c), max: 1, done: c >= 1 };
+      const keys = ['sw_snow_gate', 'sw_sanctum_gate', 'sw_canyon_gate', 'sw_mist_gate', 'sw_ruins_gate'];
+      const c = keys.filter((k) => !!s.flags[k]).length;
+      return { cur: Math.min(1, c), max: 1, done: c >= 1 };
     },
     reward: { item: 'ultra_capsule', count: 3, money: 2000, label: 'ウルトラカプセル 3こ ＋ 2000円' },
   },
@@ -119,6 +114,43 @@ export const QUESTS: QuestDef[] = [
     desc: '決戦の覇者 ホムラ撃破後に 解放される「コロシアム 5 連戦」を 制覇しよう。',
     check: (s) => { const c = s.flags.colosseum_clear ? 1 : 0; return { cur: c, max: 1, done: c >= 1 }; },
     reward: { item: 'ultra_capsule', count: 10, money: 10000, label: 'ウルトラカプセル 10こ ＋ 10000円' },
+  },
+  // ── フェーズ 2 拡張クエスト（ミハテ・294 種図鑑） ──
+  {
+    id: 'q_mihate_tour',
+    title: 'ミハテ新天地の 踏破者',
+    desc: 'ミハテの けいこく・きりの こと・こだい せいしょういせきの 3 ゾーンに 到達しよう。',
+    check: (s) => {
+      const zs = ['canyon', 'mist', 'ruins'];
+      const c = zs.filter((z) => !!s.flags[`visited_${z}`]).length;
+      return { cur: c, max: 3, done: c >= 3 };
+    },
+    reward: { item: 'leftovers', count: 1, money: 4000, label: 'たべのこし ＋ 4000円' },
+  },
+  {
+    id: 'q_catch60',
+    title: '図鑑 60 種の 開拓者',
+    desc: 'モンスターを 60 種類 捕まえよう。',
+    check: (s) => { const c = Math.min(60, caughtCount(s)); return { cur: c, max: 60, done: c >= 60 }; },
+    reward: { item: 'power_band', count: 1, money: 5000, label: 'ちからのハチマキ ＋ 5000円' },
+  },
+  {
+    id: 'q_catch120',
+    title: '294 種図鑑の 大博士',
+    desc: 'モンスターを 120 種類 捕まえよう。',
+    check: (s) => { const c = Math.min(120, caughtCount(s)); return { cur: c, max: 120, done: c >= 120 }; },
+    reward: { item: 'swift_feather', count: 1, money: 12000, label: 'はやてのはね ＋ 12000円' },
+  },
+  {
+    id: 'q_phase2_legends',
+    title: '太古と ミハテの 覇者',
+    desc: 'ツチノミヤ・クラゲノ・カケハシ・ワダツミ・アマノセキ・ホシヨミの いずれかを 捕まえよう。',
+    check: (s) => {
+      const ids = ['tsuchinomiya', 'kurageno', 'kakehashi', 'wadatsumi', 'amanoseki', 'hoshiyomi'];
+      const c = ids.some((id) => (s.dex[id] ?? 0) >= 2) ? 1 : 0;
+      return { cur: c, max: 1, done: c >= 1 };
+    },
+    reward: { item: 'ultra_capsule', count: 10, money: 15000, label: 'ウルトラカプセル 10こ ＋ 15000円' },
   },
 ];
 
