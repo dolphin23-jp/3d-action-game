@@ -1,0 +1,114 @@
+{
+  "version": 1,
+  "description": "Ready-to-merge SPECIES_FX ambient particle/flame/glow entries for all 16 P3 monsters (matching exact bone names & texture glow colors in public/models/monster/*.glb for src/render/partfx.ts).",
+  "species_fx": {
+    "enzan": {
+      "hide": ["flame_back", "flame_tail"],
+      "flames": [
+        { "bone": "flame_back", "anchor": "bottom", "size": 0.65, "width": 0.95, "tint": "fire" },
+        { "bone": "flame_tail", "anchor": "bottom", "size": 0.35, "width": 0.70, "tint": "fire" }
+      ],
+      "glow": { "key": "0xff8c24", "tol": 0.36, "color": "0xffc448", "mix": 0.75, "pulse": [3.2, 0.25] },
+      "emit": [
+        { "bone": "volcano", "anchor": "top", "kind": "ember", "rate": 6.0, "radius": 0.24 },
+        { "bone": "volcano", "anchor": "top", "kind": "steam", "rate": 2.4, "radius": 0.26 }
+      ]
+    },
+    "yomiakari": {
+      "hide": ["flame_01"],
+      "flames": [
+        { "bone": "flame_01", "anchor": "bottom", "size": 0.42, "width": 0.68, "tint": "ghost" }
+      ],
+      "emit": [
+        { "bone": "flame_01", "anchor": "center", "kind": "wisp", "rate": 2.8, "radius": 0.14 }
+      ]
+    },
+    "dengasa": {
+      "glow": { "key": "0x55f0ff", "tol": 0.38, "color": "0x98ffff", "mix": 0.85, "pulse": [5.5, 0.30] },
+      "emit": [
+        { "bone": "bell", "anchor": "center", "kind": "spark", "rate": 2.5, "radius": 0.38 },
+        { "bone": "tuft_1_tip", "anchor": "bottom", "kind": "spark", "rate": 1.2, "radius": 0.12 }
+      ]
+    },
+    "tsukigane": {
+      "glow": { "key": "0x72f2ff", "tol": 0.36, "color": "0xb8ffff", "mix": 0.85, "pulse": [2.2, 0.28] },
+      "emit": [
+        { "bone": "tail_02", "anchor": "center", "kind": "wisp", "rate": 2.4, "radius": 0.20 }
+      ]
+    },
+    "kagamimori": {
+      "glow": { "key": "0x45e8d8", "tol": 0.38, "color": "0x98fff8", "mix": 0.88, "pulse": [2.0, 0.32] },
+      "emit": [
+        { "bone": "mirror_fx", "anchor": "center", "kind": "twinkle", "rate": 2.2, "radius": 0.40, "colors": ["0x88fff4", "0xffe890"] }
+      ]
+    },
+    "ginsetsu": {
+      "glow": { "key": "0x90e8ff", "tol": 0.34, "color": "0xd8fbff", "mix": 0.70, "pulse": [2.4, 0.22] },
+      "emit": [
+        { "bone": "antler_L", "anchor": "top", "kind": "twinkle", "rate": 1.6, "radius": 0.20, "colors": ["0xc8f6ff", "0xffffff"] },
+        { "bone": "antler_R", "anchor": "top", "kind": "twinkle", "rate": 1.6, "radius": 0.20, "colors": ["0xc8f6ff", "0xffffff"] }
+      ]
+    },
+    "tsuraragi": {
+      "glow": { "key": "0x78e6ff", "tol": 0.36, "color": "0xd2faff", "mix": 0.72, "pulse": [3.5, 0.22] },
+      "emit": [
+        { "bone": "lance_tip_L", "anchor": "center", "kind": "twinkle", "rate": 1.4, "radius": 0.12, "colors": ["0xa8f2ff", "0xffffff"] },
+        { "bone": "lance_tip_R", "anchor": "center", "kind": "twinkle", "rate": 1.4, "radius": 0.12, "colors": ["0xa8f2ff", "0xffffff"] }
+      ]
+    },
+    "fubukimashira": {
+      "emit": [
+        { "bone": "chest", "anchor": "center", "kind": "twinkle", "rate": 2.6, "radius": 0.45, "colors": ["0xd4f4ff", "0xffffff"] }
+      ]
+    },
+    "furappe": {
+      "emit": [
+        { "bone": "head", "anchor": "top", "kind": "twinkle", "rate": 1.8, "radius": 0.24, "colors": ["0xbff8ff", "0xffd6ee"] }
+      ]
+    },
+    "amakakeru": {
+      "glow": { "key": "0xffd448", "tol": 0.34, "color": "0xfff2a0", "mix": 0.65, "pulse": [2.8, 0.22] },
+      "emit": [
+        { "bone": "wing_feather_L", "anchor": "center", "kind": "twinkle", "rate": 1.8, "radius": 0.22, "colors": ["0xffe880", "0xffffff"] },
+        { "bone": "wing_feather_R", "anchor": "center", "kind": "twinkle", "rate": 1.8, "radius": 0.22, "colors": ["0xffe880", "0xffffff"] }
+      ]
+    },
+    "unryu": {
+      "emit": [
+        { "bone": "mane_fx", "anchor": "center", "kind": "steam", "rate": 2.2, "radius": 0.26 },
+        { "bone": "tail_03", "anchor": "center", "kind": "twinkle", "rate": 1.8, "radius": 0.22, "colors": ["0xd8f4ff", "0xffffff"] }
+      ]
+    },
+    "kageegitsune": {
+      "glow": { "key": "0xa855f7", "tol": 0.36, "color": "0xd898ff", "mix": 0.80, "pulse": [3.8, 0.28] },
+      "emit": [
+        { "bone": "tail_01", "anchor": "top", "kind": "wisp", "rate": 2.2, "radius": 0.22 },
+        { "bone": "tail_02", "anchor": "top", "kind": "wisp", "rate": 1.8, "radius": 0.18 }
+      ]
+    },
+    "oboromusha": {
+      "glow": { "key": "0x60e8ff", "tol": 0.36, "color": "0xb8f8ff", "mix": 0.85, "pulse": [3.0, 0.25] },
+      "emit": [
+        { "bone": "cape_fx", "anchor": "bottom", "kind": "wisp", "rate": 2.6, "radius": 0.26 }
+      ]
+    },
+    "dokugasa": {
+      "emit": [
+        { "bone": "cap", "anchor": "bottom", "kind": "twinkle", "rate": 2.2, "radius": 0.34, "colors": ["0xc464f8", "0xd8ff78"] }
+      ]
+    },
+    "yunohana": {
+      "glow": { "key": "0x72f0d0", "tol": 0.36, "color": "0xc0fff0", "mix": 0.80, "pulse": [2.6, 0.25] },
+      "emit": [
+        { "bone": "crystal_crown", "anchor": "top", "kind": "steam", "rate": 2.2, "radius": 0.18 },
+        { "bone": "crystal_crown", "anchor": "top", "kind": "twinkle", "rate": 1.4, "radius": 0.16, "colors": ["0xfff08a", "0xffffff"] }
+      ]
+    },
+    "kintsugi": {
+      "glow": { "key": "0xf0c240", "tol": 0.30, "color": "0xffe888", "mix": 0.72, "pulse": [1.8, 0.24] },
+      "emit": [
+        { "bone": "rim", "anchor": "top", "kind": "twinkle", "rate": 1.5, "radius": 0.24, "colors": ["0xffe478", "0xffffff"] }
+      ]
+    }
+  }
+}
