@@ -1,7 +1,9 @@
 /**
- * 効果音（P0 用の 仮）。音の ファイルは まだ 使わず、その場で 波形を つくって 鳴らす。
- * iOS では、さいしょの タップの あとで しか 鳴らせない（unlock を 呼ぶ）。
+ * 効果音（属性別サウンド・必殺技・ボス怒り・探索アクション対応）。
+ * Web Audio API で即座に合成。iOS では最初のタップのあと unlock() を呼ぶ。
  */
+import type { TypeId } from '../sim/types';
+
 export class Sfx {
   enabled = true;
   private ctx: AudioContext | null = null;
@@ -48,13 +50,72 @@ export class Sfx {
     s.start(t); s.stop(t + dur + 0.02);
   }
 
-  swing(): void { this.burst(0.09, 0.12, 1800); }
-  hit(eff: number, crit: boolean): void {
-    this.burst(0.12, eff > 1 ? 0.4 : 0.28, eff > 1 ? 900 : eff < 1 ? 380 : 620);
-    this.tone('square', eff > 1 ? 330 : 190, 70, 0.11, 0.16);
-    if (eff > 1) this.tone('triangle', 880, 1320, 0.12, 0.12, 0.03);
-    if (crit) this.tone('square', 1500, 1900, 0.07, 0.09, 0.02);
+  swing(type?: TypeId): void {
+    if (!type || type === 'normal' || type === 'fighting') { this.burst(0.09, 0.12, 1800); return; }
+    switch (type) {
+      case 'fire': this.burst(0.14, 0.16, 700); this.tone('sawtooth', 260, 120, 0.12, 0.07); break;
+      case 'water': this.burst(0.12, 0.13, 1400); this.tone('sine', 420, 780, 0.1, 0.07); break;
+      case 'electric': this.tone('square', 1350, 480, 0.08, 0.08); this.burst(0.07, 0.1, 3200); break;
+      case 'ice': this.tone('triangle', 1760, 2400, 0.1, 0.08); this.burst(0.08, 0.1, 3600); break;
+      case 'steel': this.tone('triangle', 1100, 1900, 0.1, 0.09); this.burst(0.06, 0.11, 2800); break;
+      case 'psychic': case 'fairy': this.tone('sine', 660, 1320, 0.14, 0.08); break;
+      case 'ghost': case 'dark': this.tone('sawtooth', 320, 150, 0.15, 0.08); break;
+      case 'dragon': this.tone('sawtooth', 190, 420, 0.16, 0.09); this.burst(0.12, 0.12, 950); break;
+      default: this.burst(0.1, 0.12, 1600); break;
+    }
   }
+
+  hit(eff: number, crit: boolean, type?: TypeId): void {
+    const freq = type === 'ice' || type === 'steel' ? 2200
+      : type === 'electric' ? 2600
+      : type === 'ground' || type === 'rock' ? 320
+      : eff > 1 ? 900 : eff < 1 ? 380 : 620;
+    this.burst(0.12, eff > 1 ? 0.42 : 0.28, freq);
+    this.tone('square', eff > 1 ? 330 : 190, 70, 0.11, 0.16);
+    if (type === 'ice' || type === 'fairy') this.tone('triangle', 1600, 2200, 0.09, 0.09, 0.01);
+    else if (type === 'electric') this.tone('sawtooth', 1100, 380, 0.08, 0.1, 0.01);
+    else if (type === 'fire') this.burst(0.16, 0.2, 520, 0.02);
+    if (eff > 1) this.tone('triangle', 880, 1320, 0.12, 0.13, 0.03);
+    if (crit) {
+      this.tone('square', 1500, 2100, 0.09, 0.11, 0.02);
+      this.tone('triangle', 2000, 2600, 0.09, 0.09, 0.04);
+    }
+  }
+
+  enrage(): void {
+    this.burst(0.4, 0.45, 220);
+    this.tone('sawtooth', 180, 62, 0.48, 0.24);
+    this.tone('square', 310, 140, 0.36, 0.14, 0.08);
+  }
+
+  jump(): void {
+    this.tone('sine', 280, 880, 0.22, 0.14);
+    this.burst(0.14, 0.12, 2200);
+  }
+
+  rideMount(mounted: boolean): void {
+    if (mounted) {
+      this.tone('triangle', 330, 523, 0.12, 0.12);
+      this.tone('triangle', 523, 784, 0.14, 0.12, 0.07);
+    } else {
+      this.tone('triangle', 523, 330, 0.12, 0.1);
+    }
+  }
+
+  rideGlide(): void {
+    this.burst(0.22, 0.11, 1900);
+    this.tone('sine', 420, 640, 0.18, 0.07);
+  }
+
+  rideSplash(): void {
+    this.burst(0.18, 0.14, 1200);
+    this.tone('sine', 340, 560, 0.12, 0.07);
+  }
+
+  switchOpen(): void {
+    [523, 784, 1046, 1568].forEach((f, i) => this.tone('triangle', f, f, 0.18, 0.14, i * 0.08));
+  }
+
   hurt(): void { this.tone('sawtooth', 240, 90, 0.16, 0.16); this.burst(0.1, 0.22, 420); }
   dodge(just: boolean): void {
     this.burst(0.12, 0.14, 2600);

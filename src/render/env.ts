@@ -161,6 +161,29 @@ export class Environment {
     s.shadow.normalBias = 0.06;
   }
 
+  private biomeTint = new THREE.Color(0xffffff);
+  private biomeFogMul = 1;
+  private biomeMix = 0;
+
+  /** バイオームと 天候に 合わせて、空と 霧の ニュアンスを 変える */
+  setAtmosphere(biome?: string, weather?: string): void {
+    this.biomeMix = 0;
+    this.biomeFogMul = 1;
+    if (weather === 'snow' || biome === 'snow') {
+      this.biomeTint.setHex(0xd6ecff); this.biomeMix = 0.42; this.biomeFogMul = 0.72;
+    } else if (biome === 'volcano') {
+      this.biomeTint.setHex(0xff9c68); this.biomeMix = 0.34; this.biomeFogMul = 0.82;
+    } else if (weather === 'sandstorm') {
+      this.biomeTint.setHex(0xf2d298); this.biomeMix = 0.28; this.biomeFogMul = 0.84;
+    } else if (biome === 'sanctum' || weather === 'wind') {
+      this.biomeTint.setHex(0xc8b8ff); this.biomeMix = 0.30; this.biomeFogMul = 0.92;
+    } else if (weather === 'rain') {
+      this.biomeTint.setHex(0x88a8c8); this.biomeMix = 0.38; this.biomeFogMul = 0.76;
+    } else if (weather === 'fog') {
+      this.biomeTint.setHex(0xb8c4d8); this.biomeMix = 0.48; this.biomeFogMul = 0.65;
+    }
+  }
+
   /** 時間を 進め、見ている 場所（影の 中心）に 光を 合わせる */
   update(dt: number, fx: number, fy: number, fz: number, fogFar = 250): void {
     this.tod = (this.tod + dt / DAY_SECONDS) % 1;
@@ -179,9 +202,15 @@ export class Environment {
     this.night = a.night + (b.night - a.night) * k;
     u.uNight.value = this.night;
     u.uTime.value += dt;
+    if (this.biomeMix > 0) {
+      const m = this.biomeMix * (1 - this.night * 0.45);
+      (u.uHorizon.value as THREE.Color).lerp(this.biomeTint, m);
+      (u.uTop.value as THREE.Color).lerp(this.biomeTint, m * 0.45);
+    }
     this.fogColor.copy(u.uHorizon.value as THREE.Color);
+    const effFar = fogFar * this.biomeFogMul;
     const fog = this.sky.parent ? (this.sky.parent as THREE.Scene).fog as THREE.Fog | null : null;
-    if (fog) { fog.color.copy(this.fogColor); fog.far = fogFar; fog.near = fogFar * 0.34; }
+    if (fog) { fog.color.copy(this.fogColor); fog.far = effFar; fog.near = effFar * 0.34; }
     const sunI = a.sunI + (b.sunI - a.sunI) * k, hemiI = a.hemiI + (b.hemiI - a.hemiI) * k;
     this.sun.color.copy(this.sunColor); this.sun.intensity = sunI;
     lerpKey(a.hemiSky, b.hemiSky, k, this.hemi.color, this.tmp);

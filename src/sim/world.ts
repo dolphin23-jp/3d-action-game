@@ -6,20 +6,31 @@
 import {
   MAX_LEVEL, MOVES, SPECIES, SIZE_POISE, SIZE_RADIUS, basicMelee, basicRanged, calcStats, catchValue, expForLevel, expGain,
   knownMoves, movesAtLevel, shakeChance, swapMoveOf,
-  type ActionMove, type BoostKey, type SpeciesDef, type StatusId,
+  type ActionMove, type BoostKey, type RideProfile, type SpeciesDef, type StatusId,
 } from './defs';
 import { clamp, cosDeg, dist, len, mixHash, rngCreate, rngInt, rngNext, sinDeg, type Rng } from './math';
 import {
   BTN, MOVE_BTNS, ZERO_INPUT,
   type Actor, type AttackInst, type Ball, type FieldConfig, type Ground, type InputFrame, type Npc, type PartyMember,
-  type Shot, type Side, type SimEvent, type Threat, type Trainer, type WorldConfig,
+  type Shot, type Side, type SimEvent, type Threat, type Trainer, type WeatherId, type WorldConfig,
 } from './state';
 import { HZ, TUNE } from './tuning';
-import { effectiveness } from './types';
+import { effectiveness, type TypeId } from './types';
 import { aiCreate, aiThink, aiWander } from './ai';
 
 const ACTION_MASK = BTN.ATTACK | BTN.DODGE | BTN.M1 | BTN.M2 | BTN.M3 | BTN.M4;
 const BOOST_KEYS: BoostKey[] = ['atk', 'def', 'spa', 'spd', 'spe'];
+
+function weatherMul(w: WeatherId | undefined, t: TypeId): number {
+  if (!w) return 1;
+  if (w === 'sunny' && t === 'fire') return 1.2;
+  if (w === 'rain' && t === 'water') return 1.2;
+  if (w === 'snow' && t === 'ice') return 1.2;
+  if (w === 'sandstorm' && (t === 'rock' || t === 'ground')) return 1.2;
+  if (w === 'wind' && (t === 'dragon' || t === 'flying' || t === 'fairy')) return 1.2;
+  if (w === 'fog' && (t === 'ghost' || t === 'dark')) return 1.2;
+  return 1;
+}
 
 /** まるい 試合場（画面なしの 計測用） */
 export function arenaGround(radius: number): Ground {
@@ -54,6 +65,10 @@ export class World {
   npcs: Npc[] = [];
   npcBattle = -1;
   calmT = 0;
+  /** 天候（属性 1.2 倍補正） */
+  weather?: WeatherId;
+  /** いま 乗っている ライドモンスターの 種族 ID（null = 徒歩） */
+  rideSpecies: string | null = null;
 
   // 捕獲
   balls: Ball[] = [];
@@ -70,6 +85,7 @@ export class World {
   constructor(cfg: WorldConfig) {
     this.rng = rngCreate(cfg.seed);
     this.ground = cfg.ground;
+    this.weather = cfg.weather;
 
     const p = this.addSide('tag', cfg.playerCtrl === 'player' ? 'player' : 'ai', cfg.playerCtrl === 'player' ? 0 : cfg.playerCtrl);
     for (const m of cfg.player) this.addActor(p, m);
@@ -81,7 +97,10 @@ export class World {
       this.field = cfg.field;
       this.mode = 'explore';
       const st = this.startPoint();
-      this.trainer = { x: st.x, z: st.z, fx: st.fx ?? 0, fz: st.fz ?? 1, moving: 0 };
+      this.trainer = {
+        x: st.x, z: st.z, fx: st.fx ?? 0, fz: st.fz ?? 1, moving: 0,
+        alt: 0, vy: 0, vx: 0, vz: 0, gliding: false, flying: false, onWater: false, bank: 0,
+      };
       const lead = this.active(p);
       if (lead) {
         lead.onField = true; lead.state = 'idle';
@@ -455,7 +474,7 @@ export class World {
         const v = TUNE.dodgeDist / TUNE.dodgeFrames;
         // はじめが 速く、おわりが 遅い
         const k = a.t <= TUNE.dodgeInvul ? 1.45 : 0.45;
-        this.moveBy(a, a.ddx * v * k, a.ddz * v * k);
+        this.moveBy(a, a.ddx * v * k, a.ddz * v * k, a.radius);
         if (a.t >= TUNE.dodgeFrames) { a.state = 'idle'; a.t = 0; }
         break;
       }
@@ -484,7 +503,7 @@ export class World {
     let sp = (a.speed * m) / HZ;
     if (a.status === 'par') sp *= 0.7;
     sp *= 1 + 0.06 * a.boosts.spe;
-    this.moveBy(a, nx * sp, nz * sp);
+    this.moveBy(a, nx * sp, nz * sp, a.radius);
     this.turn(a, nx, nz, 0.3);
     a.moving = m;
   }
@@ -495,13 +514,18 @@ export class World {
     if (l > 0.001) { a.fx = fx / l; a.fz = fz / l; } else { a.fx = nx; a.fz = nz; }
   }
 
-  private moveBy(p: { x: number; z: number }, dx: number, dz: number, r = 0.5): void {
+  private moveBy(p: { x: number; z: number }, dx: number, dz: number, r = 0.5, mode: 'land' | 'water' | 'fly' = 'land', airborne = false): void {
     const g = this.ground;
+    const ok = (x: number, z: number): boolean => {
+      if (mode === 'fly') return g.flyWalkable ? g.flyWalkable(x, z) : true;
+      if (mode === 'water') return g.waterWalkable ? g.waterWalkable(x, z) : g.walkable(x, z);
+      return g.walkable(x, z);
+    };
     const nx = p.x + dx, nz = p.z + dz;
-    if (g.walkable(nx, nz)) { p.x = nx; p.z = nz; }
-    else if (g.walkable(nx, p.z)) p.x = nx;
-    else if (g.walkable(p.x, nz)) p.z = nz;
-    g.pushOut(p, r);
+    if (ok(nx, nz)) { p.x = nx; p.z = nz; }
+    else if (ok(nx, p.z)) p.x = nx;
+    else if (ok(p.x, nz)) p.z = nz;
+    if (!airborne) g.pushOut(p, r);
   }
 
   /** 先行うけつけ（と 押しっぱなしの 攻撃）から 行動を 始める */
@@ -713,13 +737,23 @@ export class World {
     let mul = (85 + rngInt(this.rng, 0, 15)) / 100;
     if (crit) mul *= TUNE.critMul;
     if (att.types.includes(m.type)) mul *= TUNE.stab;
-    mul *= eff;
+    mul *= eff * weatherMul(this.weather, m.type);
     if (phys && att.status === 'brn') mul *= 0.5;
     dmg = Math.max(1, Math.floor(dmg * mul));
     def.hp = Math.max(0, def.hp - dmg);
     this.events.push({ t: 'hit', from: att.id, to: def.id, dmg, eff, crit, x: def.x, z: def.z, type: m.type });
 
     if (def.hp <= 0) { this.faint(def); return; }
+
+    // ヌシ・伝説ボス 第2形態（HP 50% 以下で 怒りフェーズ発動！）
+    if (def.boss && !def.enraged && def.hp <= def.maxHp * 0.5) {
+      def.enraged = true;
+      this.boost(def, 'atk', 1);
+      this.boost(def, 'spa', 1);
+      this.boost(def, 'spe', 1);
+      def.poise = Math.min(def.maxPoise, def.poise + Math.floor(def.maxPoise * 0.4));
+      this.events.push({ t: 'enrage', id: def.id });
+    }
 
     // 追加の 効果
     for (const ef of m.effects ?? []) {
@@ -1118,6 +1152,94 @@ export class World {
     }
   }
 
+  // ── モンスターライド（陸上・水上・滑空・飛行） ──
+
+  /** パーティ（元気な仲間）から 乗れる モンスターの 種族一覧を 返す */
+  rideableSpecies(): SpeciesDef[] {
+    const ps = this.sides[0];
+    if (!ps) return [];
+    const seen = new Set<string>();
+    const out: SpeciesDef[] = [];
+    for (const id of ps.party) {
+      const a = this.actors[id];
+      if (!a || a.fainted || !a.species.ride || seen.has(a.species.id)) continue;
+      seen.add(a.species.id);
+      out.push(a.species);
+    }
+    return out;
+  }
+
+  /** いま 乗っている モンスターの ライド性能（徒歩なら null） */
+  rideProfile(): RideProfile | null {
+    if (!this.rideSpecies) return null;
+    return SPECIES[this.rideSpecies]?.ride ?? null;
+  }
+
+  /** 指定（省略時は 候補の 先頭）モンスターに 乗る */
+  mountRide(speciesId?: string): boolean {
+    if (this.mode !== 'explore' || !this.trainer) return false;
+    const list = this.rideableSpecies();
+    if (list.length === 0) return false;
+    const chosen = speciesId ? list.find((s) => s.id === speciesId) : list[0];
+    if (!chosen) return false;
+    // 水上では 水上／飛行対応モンスターにしか 乗り換えられない
+    const onWater = !!this.ground.isWater?.(this.trainer.x, this.trainer.z) && this.trainer.alt <= 0.35;
+    if (onWater && !chosen.ride?.water) return false;
+    this.rideSpecies = chosen.id;
+    this.events.push({ t: 'rideChange', species: chosen.id });
+    return true;
+  }
+
+  /** ライドから 降りる（水上の 場合は 安全のため 陸でのみ 下車） */
+  dismountRide(force = false): boolean {
+    if (!this.rideSpecies) return true;
+    const tr = this.trainer;
+    if (!force && tr) {
+      if (tr.alt > 0.6 || (this.ground.isWater?.(tr.x, tr.z) && !this.ground.walkable(tr.x, tr.z))) return false;
+    }
+    this.rideSpecies = null;
+    if (tr) {
+      tr.vx = 0; tr.vz = 0; tr.gliding = false; tr.flying = false; tr.bank = 0;
+      if (force) { tr.alt = 0; tr.vy = 0; }
+    }
+    this.events.push({ t: 'rideChange', species: null });
+    return true;
+  }
+
+  /** ライドの 騎乗／下車トグル */
+  toggleRide(preferred?: string): boolean {
+    if (this.rideSpecies) return this.dismountRide(false);
+    return this.mountRide(preferred);
+  }
+
+  /** パーティの ライド候補を 次の モンスターへ 切り替える */
+  cycleRide(): SpeciesDef | null {
+    if (this.mode !== 'explore' || !this.trainer) return null;
+    const all = this.rideableSpecies();
+    const onWater = !!this.ground.isWater?.(this.trainer.x, this.trainer.z) && this.trainer.alt <= 0.35;
+    const list = onWater ? all.filter((s) => !!s.ride?.water) : all;
+    if (list.length === 0) return null;
+    const idx = this.rideSpecies ? list.findIndex((s) => s.id === this.rideSpecies) : -1;
+    const next = list[(idx + 1) % list.length];
+    this.rideSpecies = next.id;
+    this.events.push({ t: 'rideChange', species: next.id });
+    return next;
+  }
+
+  /** カスタム相手（コロシアム連戦など）を その場に 呼んで 対戦を 始める */
+  challengeCustom(name: string, party: PartyMember[], aiLevel: number): number {
+    const tr = this.trainer!;
+    const s = this.addSide('tag', 'ai', aiLevel);
+    for (const m of party) this.addActor(s, m);
+    s.tag = s.party.slice(0, 3).map((_, i) => i);
+    const nx = tr.x + tr.fx * 4.5, nz = tr.z + tr.fz * 4.5;
+    const npc: Npc = { id: this.npcs.length, name, x: nx, z: nz, side: s.id, defeated: false, auto: false, key: `custom_${this.npcs.length}` };
+    this.npcs.push(npc);
+    this.startNpcBattle(npc);
+    this.setMode('battle');
+    return npc.id;
+  }
+
   // ── フィールド（探索と、戦闘への 切れ目のない 出入り） ──
 
   private stepField(input: InputFrame): void {
@@ -1125,20 +1247,130 @@ export class World {
     const ps = this.sides[0];
     const act = this.active(ps);
     const stance = !!(input.buttons & BTN.STANCE) && !(this.lastButtons & BTN.STANCE);
+    const jumpEdge = !!(input.buttons & BTN.JUMP) && !(this.lastButtons & BTN.JUMP);
+    const jumpHold = !!(input.buttons & BTN.JUMP);
+    const descHold = !!(input.buttons & BTN.DESCEND);
     this.lastButtons = input.buttons;
     tr.moving = 0;
 
     if (this.mode === 'explore') {
-      // 主人公を 動かす
-      let m = len(input.mx, input.mz);
-      if (m > 0.05) {
-        const nx = input.mx / m, nz = input.mz / m;
-        if (m > 1) m = 1;
-        this.moveBy(tr, (nx * TUNE.trainerSpeed * m) / HZ, (nz * TUNE.trainerSpeed * m) / HZ, 0.4);
-        const fx = tr.fx + (nx - tr.fx) * 0.25, fz = tr.fz + (nz - tr.fz) * 0.25, l = len(fx, fz);
-        if (l > 0.001) { tr.fx = fx / l; tr.fz = fz / l; }
-        tr.moving = m;
+      // パーティから 乗っていた モンスターが いなくなったら 自動下車
+      if (this.rideSpecies && !this.rideableSpecies().some((s) => s.id === this.rideSpecies)) {
+        this.dismountRide(true);
       }
+      const rp = this.rideProfile();
+      const dt = 1 / HZ;
+      tr.onWater = !!this.ground.isWater?.(tr.x, tr.z) && tr.alt <= 0.35;
+
+      let m = len(input.mx, input.mz);
+      const nx = m > 0.05 ? input.mx / m : 0;
+      const nz = m > 0.05 ? input.mz / m : 0;
+      if (m > 1) m = 1;
+
+      if (!rp) {
+        // ── 徒歩 ──
+        tr.vx = 0; tr.vz = 0; tr.gliding = false; tr.flying = false; tr.bank *= 0.8;
+        if (m > 0.05) {
+          this.moveBy(tr, (nx * TUNE.trainerSpeed * m) / HZ, (nz * TUNE.trainerSpeed * m) / HZ, 0.4, 'land', false);
+          const fx = tr.fx + (nx - tr.fx) * 0.25, fz = tr.fz + (nz - tr.fz) * 0.25, l = len(fx, fz);
+          if (l > 0.001) { tr.fx = fx / l; tr.fz = fz / l; }
+          tr.moving = m;
+        }
+        if (jumpEdge && tr.alt <= 0.02) {
+          tr.vy = 5.6;
+          this.events.push({ t: 'rideJump', x: tr.x, z: tr.z, kind: 'foot' });
+        }
+        if (tr.alt > 0 || tr.vy > 0) {
+          tr.vy -= 18 * dt;
+          tr.alt += tr.vy * dt;
+          if (tr.alt <= 0) { tr.alt = 0; tr.vy = 0; }
+        }
+      } else {
+        // ── モンスターライド（種族ごとの速度・慣性ハンドリング・跳躍・水上・滑空・飛行） ──
+        let baseSp = TUNE.trainerSpeed * rp.speed;
+        if (rp.kind === 'water' && tr.onWater) baseSp *= 1.22;
+        if (tr.gliding || tr.flying) baseSp *= rp.airSpeed ?? 1.25;
+
+        let tvx = m > 0.05 ? nx * baseSp * m : 0;
+        let tvz = m > 0.05 ? nz * baseSp * m : 0;
+        // 滑空中は スティックを 離していても 前方へ ゆるやかに 滑空推進
+        if (tr.gliding && m < 0.25) {
+          tvx = tr.fx * baseSp * 0.58;
+          tvz = tr.fz * baseSp * 0.58;
+        }
+        tr.vx += (tvx - tr.vx) * rp.handling;
+        tr.vz += (tvz - tr.vz) * rp.handling;
+        const curSp = len(tr.vx, tr.vz);
+
+        const moveMode: 'land' | 'water' | 'fly' =
+          (tr.flying || tr.gliding || tr.alt > 0.55) ? 'fly' : (rp.water ? 'water' : 'land');
+        const airborne = tr.alt > 1.6;
+        if (curSp > 0.04) {
+          this.moveBy(tr, tr.vx * dt, tr.vz * dt, 0.48, moveMode, airborne);
+          tr.moving = clamp(curSp / (TUNE.trainerSpeed * rp.speed), 0, 1.35);
+        }
+        if (m > 0.05) {
+          const cross = tr.fx * nz - tr.fz * nx;
+          tr.bank += (clamp(cross * 2.4, -1, 1) - tr.bank) * 0.2;
+          const turnRate = clamp(rp.handling * 1.15, 0.1, 0.3);
+          const fx = tr.fx + (nx - tr.fx) * turnRate, fz = tr.fz + (nz - tr.fz) * turnRate, l = len(fx, fz);
+          if (l > 0.001) { tr.fx = fx / l; tr.fz = fz / l; }
+        } else {
+          tr.bank *= 0.85;
+        }
+
+        // ジャンプ・滑空・飛行の 垂直物理
+        if (tr.alt <= 0.02 && tr.vy <= 0) {
+          if (jumpEdge) {
+            tr.vy = rp.jumpVel;
+            if (rp.kind === 'fly') tr.flying = true;
+            this.events.push({ t: 'rideJump', x: tr.x, z: tr.z, kind: rp.kind });
+          } else if (rp.kind === 'fly' && jumpHold) {
+            tr.vy = rp.climbSpeed ?? 7.0;
+            tr.flying = true;
+            this.events.push({ t: 'rideJump', x: tr.x, z: tr.z, kind: 'fly' });
+          }
+        }
+        if (tr.alt > 0.02 || tr.vy > 0 || tr.flying) {
+          if (rp.kind === 'fly') {
+            tr.flying = true;
+            tr.gliding = false;
+            const climb = rp.climbSpeed ?? 7.0;
+            if (jumpHold) tr.vy += (climb - tr.vy) * 0.22;
+            else if (descHold) tr.vy += (-climb - tr.vy) * 0.22;
+            else tr.vy *= 0.84;
+            tr.alt += tr.vy * dt;
+            const cap = rp.maxAlt ?? 16;
+            if (tr.alt > cap) { tr.alt = cap; if (tr.vy > 0) tr.vy = 0; }
+          } else if (rp.kind === 'glide') {
+            if (jumpHold && tr.vy <= 0.8) {
+              tr.gliding = true;
+              tr.vy = Math.max(tr.vy - 5.5 * dt, -(rp.glideFall ?? 1.5));
+            } else {
+              tr.gliding = false;
+              tr.vy -= 18 * dt;
+            }
+            tr.alt += tr.vy * dt;
+          } else {
+            tr.gliding = false;
+            tr.flying = false;
+            tr.vy -= 19.5 * dt;
+            tr.alt += tr.vy * dt;
+          }
+          if (tr.alt <= 0) {
+            // 水上非対応の 滑空ライドが 水面に 落ちそうな ときは ギリギリで 滑空維持
+            if (!rp.water && this.ground.isWater?.(tr.x, tr.z) && !this.ground.walkable(tr.x, tr.z)) {
+              tr.alt = 0.35;
+              tr.vy = 0;
+              tr.gliding = true;
+            } else {
+              tr.alt = 0; tr.vy = 0; tr.gliding = false; tr.flying = false;
+            }
+          }
+        }
+      }
+      tr.onWater = !!this.ground.isWater?.(tr.x, tr.z) && tr.alt <= 0.35;
+
       // 元気な 手持ちは、歩いていると 少しずつ 回復する（倒れた 仲間は、休むか 道具で 起こす）
       if (this.frame % 30 === 0) {
         for (const id of ps.party) {
@@ -1148,21 +1380,24 @@ export class World {
         }
       }
       // たき火で 休む
-      if (f.camp && dist(tr.x, tr.z, f.camp.x, f.camp.z) < 2.2 && this.frame % 60 === 0) this.rest();
+      if (f.camp && tr.alt < 1.5 && dist(tr.x, tr.z, f.camp.x, f.camp.z) < 2.2 && this.frame % 60 === 0) this.rest();
       // 進化（戦いが 終わってから、1 体ずつ）
       if (this.frame % 45 === 0) this.checkEvolve();
-      // なわばりに 入ると 向かってくる
-      for (const e of this.actors) {
-        if (e.side === 0 || !this.alive(e) || this.sides[e.side].mode !== 'herd') continue;
-        if (e.engaged || e.returning || e.behavior !== 'territorial') continue;
-        const r = e.boss ? TUNE.aggroRadius * 1.4 : TUNE.aggroRadius;
-        if (dist(e.x, e.z, tr.x, tr.z) < r || (act && dist(e.x, e.z, act.x, act.z) < r)) this.engageGroup(e);
-      }
-      // トレーナーに 近づくと 勝負
-      for (const n of this.npcs) {
-        if (n.defeated || !n.auto || dist(n.x, n.z, tr.x, tr.z) > 5.5) continue;
-        this.startNpcBattle(n);
-        break;
+      // 飛行中（高空）は 地上の 野生や トレーナーに 絡まれない
+      if (tr.alt < 2.5) {
+        // なわばりに 入ると 向かってくる
+        for (const e of this.actors) {
+          if (e.side === 0 || !this.alive(e) || this.sides[e.side].mode !== 'herd') continue;
+          if (e.engaged || e.returning || e.behavior !== 'territorial') continue;
+          const r = e.boss ? TUNE.aggroRadius * 1.4 : TUNE.aggroRadius;
+          if (dist(e.x, e.z, tr.x, tr.z) < r || (act && dist(e.x, e.z, act.x, act.z) < r)) this.engageGroup(e);
+        }
+        // トレーナーに 近づくと 勝負
+        for (const n of this.npcs) {
+          if (n.defeated || !n.auto || dist(n.x, n.z, tr.x, tr.z) > 5.5) continue;
+          this.startNpcBattle(n);
+          break;
+        }
       }
       if (stance) this.manual = true;
       if (this.manual || this.engagedCount() > 0 || this.npcBattle >= 0) this.setMode('battle');
@@ -1209,6 +1444,10 @@ export class World {
     this.mode = mode;
     this.calmT = 0;
     const act = this.playerActive();
+    if (mode === 'battle' && this.rideSpecies) {
+      // 戦闘開始時は 安全に 下車して 地上へ 着地
+      this.dismountRide(true);
+    }
     if (mode === 'explore' && act && this.trainer) {
       // 主人公に 操作が もどる。先頭の 1 体は その場から ついてくる
       act.attack = null; act.combo = 0;
@@ -1245,7 +1484,7 @@ export class World {
     const m = e.ai!;
     e.fainted = false; e.onField = true; e.state = 'idle'; e.t = 0;
     e.hp = e.maxHp; e.poise = e.maxPoise; e.x = m.homeX; e.z = m.homeZ;
-    e.engaged = false; e.returning = false; e.status = null;
+    e.engaged = false; e.returning = false; e.status = null; e.enraged = false;
     for (let i = 0; i < e.cd.length; i++) e.cd[i] = 0;
   }
 

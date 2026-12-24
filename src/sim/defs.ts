@@ -63,6 +63,33 @@ export interface ActionMove {
   combo?: number;
 }
 
+export type RideKind = 'land' | 'water' | 'glide' | 'fly';
+
+export interface RideProfile {
+  kind: RideKind;
+  /** 移動速度倍率（徒歩基準 1.0） */
+  speed: number;
+  /** 加速・旋回のキレ（0.08=重厚慣性 〜 0.28=キビキビ小回り） */
+  handling: number;
+  /** ジャンプ初速（m/s） */
+  jumpVel: number;
+  /** 滑空時の最大降下速度（m/s） */
+  glideFall?: number;
+  /** 滑空・飛行時の空中スピード倍率 */
+  airSpeed?: number;
+  /** 飛行時の最大地上高（m） */
+  maxAlt?: number;
+  /** 飛行時の上昇・下降速度（m/s） */
+  climbSpeed?: number;
+  /** 水上移動可能か */
+  water?: boolean;
+  /** 騎乗シートの高さ・前後オフセット（m） */
+  seatY: number;
+  seatZ: number;
+  /** 乗り心地の説明 */
+  feel: string;
+}
+
 export interface SpeciesDef {
   id: string;
   name: string;
@@ -81,6 +108,8 @@ export interface SpeciesDef {
   growth: Growth;
   /** 進化（この レベルに なると、戦いの あとで 進化する） */
   evo?: { to: string; level: number };
+  /** 乗れるモンスターのライド性能と乗り心地 */
+  ride?: RideProfile;
 }
 
 export type Growth = 'fast' | 'medium_fast' | 'medium_slow' | 'slow' | 'erratic';
@@ -577,6 +606,39 @@ const L: Record<string, Learn> = {
   shiroganezuru: [[1, 'kouri_tsubute'], [10, 'kaze_kiri'], [18, 'kogoeru_kaze'], [26, 'kogarashi_yaiba'], [34, 'reitou_kousen'], [42, 'fubuki_arashi']],
 };
 
+/** 特定のモンスターに乗れるライド性能（種族ごとに速度・小回り・跳躍・水上・滑空・飛行の乗り心地が異なる） */
+const RIDES: Record<string, RideProfile> = {
+  // ── 陸上ライド（ダッシュ内包・種族ごとの乗り心地） ──
+  hiitachi:     { kind: 'land',  speed: 1.85, handling: 0.24, jumpVel: 8.2,  seatY: 0.92, seatZ: -0.08, feel: '軽快な俊足・小回り抜群' },
+  kanoko:       { kind: 'land',  speed: 1.65, handling: 0.22, jumpVel: 9.2,  seatY: 0.95, seatZ: -0.06, feel: '跳躍力に優れた軽やかステップ' },
+  nishikimori:  { kind: 'land',  speed: 1.95, handling: 0.18, jumpVel: 10.2, seatY: 1.38, seatZ: -0.10, feel: '森を駆ける大跳躍の王' },
+  moushishi:    { kind: 'land',  speed: 2.15, handling: 0.10, jumpVel: 7.4,  seatY: 1.65, seatZ: -0.12, feel: '圧倒的突進力・重厚なドリフト感' },
+  yuagari:      { kind: 'land',  speed: 1.50, handling: 0.14, jumpVel: 6.8,  seatY: 1.25, seatZ: -0.10, feel: 'ぽかぽか揺れる癒やしの乗り心地' },
+  kageegitsune: { kind: 'land',  speed: 2.10, handling: 0.28, jumpVel: 9.8,  seatY: 0.95, seatZ: -0.08, feel: '影を駆ける超敏捷ステップ' },
+  fubukimashira:{ kind: 'land',  speed: 1.80, handling: 0.20, jumpVel: 11.0, seatY: 1.35, seatZ: -0.15, feel: '雪山を跳び越える大ジャンプ' },
+  nebukuro:     { kind: 'land',  speed: 1.45, handling: 0.12, jumpVel: 6.6,  seatY: 1.35, seatZ: -0.12, feel: 'ふかふか安定・ゆったり移動' },
+  ginsetsu:     { kind: 'land',  speed: 2.25, handling: 0.26, jumpVel: 10.8, seatY: 1.60, seatZ: -0.12, feel: '銀雪を滑る神速の白狐' },
+  enzan:        { kind: 'land',  speed: 2.10, handling: 0.11, jumpVel: 9.5,  seatY: 1.75, seatZ: -0.12, feel: '大地を揺らす豪快な重戦車' },
+  kagamimori:   { kind: 'land',  speed: 1.90, handling: 0.18, jumpVel: 9.6,  seatY: 1.68, seatZ: -0.12, feel: '鏡光を纏う気品ある歩み' },
+  // ── 水上ライド（陸も移動でき、そのまま池・海・川を疾走） ──
+  namihashi:    { kind: 'water', speed: 1.65, handling: 0.22, jumpVel: 7.6,  water: true, seatY: 0.92, seatZ: -0.08, feel: '波を切る軽快な水上ライド' },
+  narukamo:     { kind: 'water', speed: 2.05, handling: 0.24, jumpVel: 8.6,  water: true, seatY: 1.32, seatZ: -0.10, feel: '雷光のように水面を疾走' },
+  sumougaeru:   { kind: 'water', speed: 1.70, handling: 0.18, jumpVel: 10.5, water: true, seatY: 0.98, seatZ: -0.10, feel: '水陸両用・大跳躍の水上ライド' },
+  samidare:     { kind: 'water', speed: 1.85, handling: 0.25, jumpVel: 8.4,  water: true, seatY: 1.00, seatZ: -0.08, feel: '水面を滑るしなやかな泳ぎ' },
+  // ── 滑空ライド（ジャンプから長押しで風に乗って大滑空） ──
+  tsumujidori:  { kind: 'glide', speed: 1.75, handling: 0.24, jumpVel: 9.8,  glideFall: 1.8, airSpeed: 1.25, seatY: 0.95, seatZ: -0.06, feel: 'ジャンプから風に乗る軽快グライド' },
+  kazamidori:   { kind: 'glide', speed: 2.10, handling: 0.26, jumpVel: 11.2, glideFall: 1.3, airSpeed: 1.45, seatY: 1.02, seatZ: -0.08, feel: '疾風のごとき高速ロンググライド' },
+  hikarimai:    { kind: 'glide', speed: 1.90, handling: 0.28, jumpVel: 10.0, glideFall: 1.5, airSpeed: 1.30, seatY: 0.96, seatZ: -0.08, feel: '光を散らしてふわりと滑空' },
+  watahime:     { kind: 'glide', speed: 1.55, handling: 0.22, jumpVel: 9.5,  glideFall: 1.0, airSpeed: 1.15, seatY: 1.02, seatZ: -0.08, feel: '綿毛のように極めて緩やかな浮遊滑空' },
+  kumotatsu:    { kind: 'glide', speed: 1.80, handling: 0.20, jumpVel: 10.5, glideFall: 1.4, airSpeed: 1.35, seatY: 1.02, seatZ: -0.08, feel: '雲を掴むような滑らかな滑空' },
+  // ── 飛行ライド（上昇・下降自在！崖も海も飛び越える大空飛行） ──
+  shiroganezuru:{ kind: 'fly',   speed: 2.00, handling: 0.22, jumpVel: 9.5,  glideFall: 1.2, airSpeed: 1.35, maxAlt: 14, climbSpeed: 6.5, water: true, seatY: 1.32, seatZ: -0.10, feel: '銀翼で凍空を舞う優雅な飛行' },
+  ryuugane:     { kind: 'fly',   speed: 2.05, handling: 0.16, jumpVel: 9.0,  glideFall: 1.5, airSpeed: 1.40, maxAlt: 15, climbSpeed: 6.0, water: true, seatY: 1.38, seatZ: -0.12, feel: '鋼鉄の翼で力強く大空を貫く飛行' },
+  hoshiryu:     { kind: 'fly',   speed: 2.15, handling: 0.24, jumpVel: 10.0, glideFall: 1.0, airSpeed: 1.45, maxAlt: 18, climbSpeed: 7.5, water: true, seatY: 1.38, seatZ: -0.10, feel: '星屑を纏い自在に舞う天翔飛行' },
+  unryu:        { kind: 'fly',   speed: 2.10, handling: 0.20, jumpVel: 10.0, glideFall: 1.0, airSpeed: 1.40, maxAlt: 18, climbSpeed: 7.2, water: true, seatY: 1.62, seatZ: -0.12, feel: '雲海をうねり泳ぐ幻想的な大飛行' },
+  amakakeru:    { kind: 'fly',   speed: 2.35, handling: 0.26, jumpVel: 11.5, glideFall: 0.8, airSpeed: 1.60, maxAlt: 22, climbSpeed: 9.0, water: true, seatY: 1.72, seatZ: -0.12, feel: '最速・最高高度を誇る伝説の大空飛行' },
+};
+
 type Row = [id: string, name: string, types: TypeId[], base: SpeciesDef['base'], size: SizeClass, shape: BodyShape,
   style: 'melee' | 'ranged', line: string, catchRate: number, expYield: number, growth: Growth, evo?: [string, number]];
 
@@ -651,7 +713,11 @@ const ROWS: Row[] = [
 
 export const SPECIES: Record<string, SpeciesDef> = {};
 for (const [id, name, types, base, size, shape, attackStyle, line, catchRate, expYield, growth, evo] of ROWS) {
-  SPECIES[id] = { id, name, types, base, size, shape, attackStyle, learn: L[line], catchRate, expYield, growth, evo: evo ? { to: evo[0], level: evo[1] } : undefined };
+  SPECIES[id] = {
+    id, name, types, base, size, shape, attackStyle, learn: L[line], catchRate, expYield, growth,
+    evo: evo ? { to: evo[0], level: evo[1] } : undefined,
+    ride: RIDES[id],
+  };
 }
 
 /** その レベルで 使える 技（覚えた 順の、新しい 4 つ） */

@@ -19,7 +19,13 @@ export const BTN = {
   STANCE: 256,
   /** カプセルを 投げる */
   BALL: 512,
+  /** 探索：ジャンプ・滑空・飛行上昇 */
+  JUMP: 1024,
+  /** 探索：飛行下降 */
+  DESCEND: 2048,
 } as const;
+
+export type WeatherId = 'sunny' | 'rain' | 'snow' | 'sandstorm' | 'wind' | 'fog';
 
 export const MOVE_BTNS = [BTN.M1, BTN.M2, BTN.M3, BTN.M4] as const;
 
@@ -136,12 +142,13 @@ export interface Actor {
   buf: number;
   bufT: number;
 
-  // 野生
+  // 野生・ボス
   engaged: boolean;
   group: number;
   behavior: 'territorial' | 'docile';
   returning: boolean;
   respawnT: number;
+  enraged?: boolean;
   ai: AiMem | null;
 }
 
@@ -203,6 +210,21 @@ export interface Trainer {
   fx: number;
   fz: number;
   moving: number;
+  /** 地面からの 相対高度（m。ジャンプ・滑空・飛行） */
+  alt: number;
+  /** 垂直速度（m/s） */
+  vy: number;
+  /** 水平速度（m/s。モンスターごとの慣性・乗り心地） */
+  vx: number;
+  vz: number;
+  /** 滑空中フラグ */
+  gliding: boolean;
+  /** 飛行中フラグ */
+  flying: boolean;
+  /** 水面上にいるか */
+  onWater: boolean;
+  /** 旋回バンク角（-1〜+1。描画用） */
+  bank: number;
 }
 
 export interface Npc {
@@ -256,11 +278,20 @@ export type SimEvent =
   | { t: 'ballBreak'; ball: number; target: number }
   | { t: 'ballRefuse'; reason: 'none' | 'trainer' | 'boss' | 'far' }
   | { t: 'caught'; id: number; species: string; level: number; boxed: boolean }
+  | { t: 'enrage'; id: number }
+  | { t: 'rideJump'; x: number; z: number; kind: 'foot' | 'land' | 'water' | 'glide' | 'fly' }
+  | { t: 'rideChange'; species: string | null }
   | { t: 'over'; winner: number };
 
 /** 地面（歩ける 場所と 障害物）。地形の 生成は src/world/ */
 export interface Ground {
   walkable(x: number, z: number): boolean;
+  /** 水上ライド時に 水上も含めて 歩けるか（省略時は walkable と同じ） */
+  waterWalkable?(x: number, z: number): boolean;
+  /** 滑空・飛行時に 崖や水の上も 飛べるか（ゾーン境界内のみ true） */
+  flyWalkable?(x: number, z: number): boolean;
+  /** 水面上かどうか（波しぶき・水上ライド判定用） */
+  isWater?(x: number, z: number): boolean;
   /** 円の 障害物から 押し出す（p を 書きかえる） */
   pushOut(p: { x: number; z: number }, r: number): void;
 }
@@ -327,4 +358,6 @@ export interface WorldConfig {
   ballBonus?: number;
   /** 1 対 1 の 試合（画面なしの 計測など） */
   foe?: { party: PartyMember[]; aiLevel: number };
+  /** バイオームの 天候（属性威力補正） */
+  weather?: WeatherId;
 }

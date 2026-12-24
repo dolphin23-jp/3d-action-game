@@ -22,6 +22,7 @@ export const ZONE_TOWN: ZoneDef = {
   name: 'コモレビの さと',
   kind: 'town',
   biome: 'meadow',
+  weather: 'sunny',
   levelRange: [1, 15],
   desc: '旅立ちの里。研究所・回復所・道具屋・わかばの試練の館がある。',
   seed: 20261223,
@@ -115,7 +116,7 @@ export const ZONE_TOWN: ZoneDef = {
     },
     {
       key: 'v3', name: 'ものしり', model: 'chr_hiker', x: 184, z: 124.4, face: 200, role: 'talk',
-      lines: ['この 先は ワカクサの はら。', '里の 試練に いどむ なら、手持ちを レベル 14 くらいまで 育てて おくと いい。'],
+      lines: ['この 先は ワカクサの はら。', 'カノコや ツムジドリ、ナミハシなどの 乗れる モンスターが 手持ちに いると、背中に 乗って 陸も 水上も 大空も 駆けられるぞ！'],
     },
   ],
   herds: [],
@@ -141,6 +142,7 @@ export const ZONE_FIELD: ZoneDef = {
   name: 'ワカクサの はら',
   kind: 'field',
   biome: 'meadow',
+  weather: 'sunny',
   levelRange: [2, 20],
   desc: '緑豊かな草原。北に里、東に港・砂漠、西に雪山、南に温泉火山へ通じる要所。',
   seed: 20261222,
@@ -200,6 +202,10 @@ export const ZONE_FIELD: ZoneDef = {
     { key: 'field_chest_2', x: 374, z: 192, model: 'prop_treasure_crystal', item: 'good_capsule', count: 3, money: 500, label: 'グッドカプセル 3こと 500円' },
   ],
   springs: [{ x: 204, z: 298 }],
+  jumpPads: [
+    { x: 278, z: 258, tx: 340, tz: 222 },
+    { x: 212, z: 294, tx: 146, tz: 286 },
+  ],
   exits: [
     { x: 244, z: 91.5, r: 3, to: 'town', tx: 203, tz: 128, label: 'コモレビの さと' },
     { x: 422, z: 242, r: 3.4, to: 'harbor', tx: 76, tz: 192, label: 'シオカゼの みなと・さばく' },
@@ -256,6 +262,7 @@ export const ZONE_HARBOR: ZoneDef = {
   name: 'シオカゼの みなと・さばく',
   kind: 'field',
   biome: 'harbor',
+  weather: 'sandstorm',
   levelRange: [14, 28],
   desc: '潮風の吹く港市場と古代ピラミッドが眠る砂漠。進化形モンスターが多く生息。',
   seed: 20261224,
@@ -306,6 +313,9 @@ export const ZONE_HARBOR: ZoneDef = {
     { key: 'harbor_chest_2', x: 308, z: 178, model: 'prop_treasure_crystal', item: 'good_potion', count: 3, money: 1000, label: 'いいキズぐすり 3こと 1000円' },
   ],
   springs: [{ x: 256, z: 274 }],
+  jumpPads: [
+    { x: 220, z: 196, tx: 274, tz: 192 },
+  ],
   exits: [
     { x: 66, z: 192, r: 3.4, to: 'field', tx: 412, tz: 242, label: 'ワカクサの はら' },
   ],
@@ -361,6 +371,7 @@ export const ZONE_SNOW: ZoneDef = {
   name: 'ギンセツの とうげ・ちくりん',
   kind: 'field',
   biome: 'snow',
+  weather: 'snow',
   levelRange: [22, 36],
   desc: '白銀の雪山と静かな竹林の茶屋。氷の試練の主フブキと伝説のヌシ・ギンセツが待つ。',
   seed: 20261225,
@@ -414,6 +425,12 @@ export const ZONE_SNOW: ZoneDef = {
     { key: 'snow_chest_2', x: 138, z: 232, model: 'prop_treasure_crystal', item: 'revive', count: 3, money: 1500, label: 'げんきのもと 3こと 1500円' },
   ],
   springs: [{ x: 156, z: 244 }],
+  jumpPads: [
+    { x: 192, z: 214, tx: 192, tz: 274 },
+  ],
+  switches: [
+    { key: 'snow_gate', x: 162, z: 184, gateX: 146, gateZ: 192, rewardItem: 'ultra_capsule', rewardCount: 3, rewardMoney: 1500, label: '氷晶の封印を解いた！ウルトラカプセル 3こと 1500円' },
+  ],
   exits: [
     { x: 318, z: 192, r: 3.4, to: 'field', tx: 106, tz: 262, label: 'ワカクサの はら' },
     { x: 192, z: 66, r: 3.4, to: 'sanctum', tx: 192, tz: 304, label: 'テンキュウの せいどう' },
@@ -466,6 +483,7 @@ export const ZONE_VOLCANO: ZoneDef = {
   name: 'エンザンと ゆのさと',
   kind: 'field',
   biome: 'volcano',
+  weather: 'sunny',
   levelRange: [30, 44],
   desc: '湯けむり立つ温泉旅館と黒曜の火山鍛冶場。黒煙のボス・クロガネとヌシ・エンザンが君臨。',
   seed: 20261226,
@@ -516,6 +534,9 @@ export const ZONE_VOLCANO: ZoneDef = {
     { key: 'volcano_chest_2', x: 250, z: 134, model: 'prop_treasure_crystal', item: 'elixir', count: 2, money: 2500, label: 'まんたんのくすり 2こと 2500円' },
   ],
   springs: [{ x: 150, z: 174 }],
+  jumpPads: [
+    { x: 216, z: 192, tx: 268, tz: 192 },
+  ],
   exits: [
     { x: 192, z: 66, r: 3.4, to: 'field', tx: 256, tz: 414, label: 'ワカクサの はら' },
     { x: 192, z: 318, r: 3.4, to: 'sanctum', tx: 76, tz: 192, label: 'テンキュウの せいどう' },
@@ -567,6 +588,7 @@ export const ZONE_SANCTUM: ZoneDef = {
   name: 'テンキュウの せいどう',
   kind: 'field',
   biome: 'sanctum',
+  weather: 'wind',
   levelRange: [40, 55],
   desc: '星と水晶が輝く天空の聖域。三体の伝説モンスターと決戦コロシアムが待つ最終舞台。',
   seed: 20261227,
@@ -622,6 +644,13 @@ export const ZONE_SANCTUM: ZoneDef = {
     { key: 'sanctum_chest_2', x: 238, z: 176, model: 'prop_treasure_crystal', item: 'elixir', count: 3, money: 5000, label: 'まんたんのくすり 3こと 5000円' },
   ],
   springs: [{ x: 192, z: 224 }],
+  jumpPads: [
+    { x: 214, z: 192, tx: 274, tz: 192 },
+    { x: 192, z: 166, tx: 192, tz: 120 },
+  ],
+  switches: [
+    { key: 'sanctum_gate', x: 174, z: 176, gateX: 164, gateZ: 164, rewardItem: 'elixir', rewardCount: 3, rewardMoney: 3000, label: '天穹の封印を解いた！まんたんのくすり 3こと 3000円' },
+  ],
   exits: [
     { x: 192, z: 314, r: 3.4, to: 'snow', tx: 192, tz: 76, label: 'ギンセツの とうげ' },
     { x: 66, z: 192, r: 3.4, to: 'volcano', tx: 192, tz: 306, label: 'エンザンと ゆのさと' },

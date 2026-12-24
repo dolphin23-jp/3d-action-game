@@ -160,4 +160,47 @@ describe('全 6 ゾーンの 接続と 61 種の 生息分布', () => {
       }
     }
   });
+
+  it('全ゾーンの天候・水上/飛行判定・ジャンプ台・クリスタルスイッチが正常に機能する', () => {
+    for (const id of ZONE_ORDER) {
+      const z = built[id];
+      expect(z.def.weather, `${id}: weather`).toBeDefined();
+      expect(typeof z.ground.waterWalkable).toBe('function');
+      expect(typeof z.ground.flyWalkable).toBe('function');
+      expect(typeof z.ground.isWater).toBe('function');
+      for (const jp of z.jumpPads) {
+        expect(z.ground.walkable(jp.x, jp.z), `${id}: jumpPad start`).toBe(true);
+        expect(z.ground.walkable(jp.tx, jp.tz), `${id}: jumpPad landing`).toBe(true);
+      }
+      for (const sw of z.switches) {
+        expect(z.ground.walkable(sw.x, sw.z), `${id}: switch ${sw.key}`).toBe(true);
+        if (sw.rewardItem) expect(ITEMS[sw.rewardItem], `${id}: switch item`).toBeDefined();
+      }
+    }
+    // ワカクサの池中心は通常歩行不可だが水上ライド・飛行ライドなら通行可能
+    const field = built.field;
+    expect(field.ground.walkable(168, 248)).toBe(false);
+    expect(field.ground.waterWalkable!(168, 248)).toBe(true);
+    expect(field.ground.flyWalkable!(168, 248)).toBe(true);
+    expect(field.ground.isWater!(168, 248)).toBe(true);
+  });
+
+  it('全 10 種のサブクエストが有効なアイテム報酬を持ち、達成・受取できる', async () => {
+    const { QUESTS, claimQuest, isClaimed } = await import('../src/game/quests');
+    const { newSave } = await import('../src/game/save');
+    expect(QUESTS.length).toBe(10);
+    const s = newSave('ponha', 5, 'town', 128, 104);
+    for (const q of QUESTS) {
+      if (q.reward.item) expect(ITEMS[q.reward.item], `quest ${q.id}`).toBeDefined();
+      const p = q.check(s);
+      expect(p.max).toBeGreaterThan(0);
+    }
+    // 3 種類捕獲して最初のクエストを受取テスト
+    s.dex.kororin = 2; s.dex.kanoko = 2;
+    const q0 = QUESTS[0];
+    expect(q0.check(s).done).toBe(true);
+    expect(claimQuest(s, q0)).toBe(true);
+    expect(isClaimed(s, q0)).toBe(true);
+    expect(claimQuest(s, q0)).toBe(false);
+  });
 });
