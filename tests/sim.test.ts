@@ -506,6 +506,82 @@ describe('モンスターライド・天候補正・ボス怒りフェーズ・�
     expect(p.sashUsed).toBe(true);
     expect(foe.hp).toBeLessThan(foe.maxHp);
   });
+
+  it('フェーズ 4：なかよし度（絆のHP1耐え・状態異常自力回復・保存）と ボス怒り衝撃波・AI作戦が機能する', () => {
+    // 1) なかよし度（addBond・exportParty保存・絆90でHP1耐え）
+    const w = new World({
+      seed: 19,
+      ground: arenaGround(20),
+      player: [{ species: 'ponha', level: 5, bond: 85 }],
+      playerCtrl: 'player',
+      foe: { party: [{ species: 'hoshiryu', level: 80 }], aiLevel: 3 },
+    });
+    expect(w.addBond(0, 10)).toBe(95);
+    expect(w.addBond(0, 50)).toBe(100);
+    expect(w.exportParty()[0].bond).toBe(100);
+
+    const p = w.playerActive()!;
+    const foe = w.actors.find((a) => a.side !== 0)!;
+    let sawBondEndure = false;
+    for (let f = 0; f < 300 && !sawBondEndure; f++) {
+      w.step({ mx: 0, mz: 0, buttons: 0, target: foe.id });
+      if (w.events.some((e) => e.t === 'bond' && e.id === p.id && e.kind === 'endure')) sawBondEndure = true;
+    }
+    expect(sawBondEndure).toBe(true);
+    expect(p.bondUsed).toBe(true);
+
+    // 2) なかよし度 65 以上で状態異常を気合で自力回復
+    const wCure = new World({
+      seed: 31,
+      ground: arenaGround(20),
+      player: [{ species: 'hiitachi', level: 40, bond: 70 }],
+      playerCtrl: 'player',
+      foe: { party: [{ species: 'kororin', level: 10 }], aiLevel: 0 },
+    });
+    const pc = wCure.playerActive()!;
+    pc.status = 'brn';
+    pc.statusT = 1800;
+    let sawCure = false;
+    for (let f = 0; f < 1800 && !sawCure; f++) {
+      wCure.step({ mx: 0, mz: 0, buttons: 0, target: -1 });
+      if (wCure.events.some((e) => e.t === 'bond' && e.id === pc.id && e.kind === 'cure')) sawCure = true;
+    }
+    expect(sawCure).toBe(true);
+    expect(pc.status).toBeNull();
+
+    // 3) ボス怒りフェーズで衝撃波リング（ring イベント）が発生する
+    const wBoss = new World({
+      seed: 77,
+      ground: arenaGround(20),
+      player: [{ species: 'tsuraragi', level: 40, moves: ['kouri_tsubute'] }],
+      playerCtrl: 'player',
+      foe: { party: [{ species: 'moushishi', level: 30, boss: true }], aiLevel: 0 },
+    });
+    const a0 = wBoss.playerActive()!, b0 = wBoss.actors[1];
+    a0.x = 0; a0.z = 0; b0.x = 2.5; b0.z = 0;
+    b0.hp = Math.floor(b0.maxHp * 0.51);
+    let sawEnrageRing = false;
+    for (let f = 0; f < 60; f++) {
+      wBoss.step({ mx: 0, mz: 0, buttons: f === 1 ? BTN.M1 : 0, target: b0.id });
+      if (wBoss.events.some((e) => e.t === 'enrage') && wBoss.events.some((e) => e.t === 'ring')) sawEnrageRing = true;
+    }
+    expect(sawEnrageRing).toBe(true);
+
+    // 4) AI 作戦切替（defensive / conserve）でオート操作がクラッシュせず動作する
+    const wAi = new World({
+      seed: 55,
+      ground: arenaGround(20),
+      player: [{ species: 'hiitachi', level: 25 }],
+      playerCtrl: 2,
+      foe: { party: [{ species: 'kororin', level: 20 }], aiLevel: 1 },
+    });
+    wAi.tactic = 'defensive';
+    for (let f = 0; f < 60; f++) wAi.step({ mx: 0, mz: 0, buttons: 0, target: -1 });
+    wAi.tactic = 'conserve';
+    for (let f = 0; f < 60; f++) wAi.step({ mx: 0, mz: 0, buttons: 0, target: -1 });
+    expect(wAi.frame).toBe(120);
+  });
 });
+
 
 

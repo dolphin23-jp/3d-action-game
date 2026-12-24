@@ -1,5 +1,8 @@
 import './style.css';
 import { Game } from './game/game';
+import { getActiveSlot, listSaves, setActiveSlot } from './game/save';
+import { SPECIES } from './sim/defs';
+import { ZONES } from './world/zones';
 
 const canvas = document.getElementById('screen') as HTMLCanvasElement;
 const ui = document.getElementById('ui') as HTMLElement;
@@ -20,8 +23,39 @@ try {
     title.style.display = 'none';
     game.start(fresh);
   };
-  const ready = (): void => {
+  const renderTitle = (): void => {
     msg.textContent = '';
+    btns.innerHTML = '';
+    const slot = getActiveSlot();
+    const saves = listSaves();
+
+    // 3 スロット選択バー（URL テスト指定時を除く）
+    if (!game.ephemeral) {
+      const strip = document.createElement('div');
+      strip.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-bottom:10px;width:100%';
+      saves.forEach((sv, idx) => {
+        const b = document.createElement('button');
+        const active = idx === slot;
+        b.style.cssText = `font-size:12px;padding:7px 11px;border-radius:10px;text-align:left;min-width:142px;border:1.5px solid ${active ? '#74e8ff' : 'rgba(255,255,255,.22)'};background:${active ? 'rgba(40,120,175,.55)' : 'rgba(12,20,34,.68)'};color:#eef6ff;cursor:pointer`;
+        if (sv) {
+          const lead = sv.party[0];
+          const sp = SPECIES[lead?.species]?.name ?? '相棒';
+          const zn = ZONES[sv.zone]?.name ?? sv.zone;
+          const got = Object.values(sv.dex).filter((v) => v >= 2).length;
+          b.innerHTML = `<b>枠 ${idx + 1}${active ? ' ★' : ''}</b> ${sp} Lv${lead?.level ?? 1}<br><small style="opacity:.8">${zn} ／ 捕獲 ${got}</small>`;
+        } else {
+          b.innerHTML = `<b>枠 ${idx + 1}${active ? ' ★' : ''}</b><br><small style="opacity:.7">あきスロット</small>`;
+        }
+        b.onclick = () => {
+          setActiveSlot(idx);
+          game.selectSlot(idx);
+          renderTitle();
+        };
+        strip.appendChild(b);
+      });
+      btns.appendChild(strip);
+    }
+
     const add = (text: string, on: boolean, fn: () => void): HTMLButtonElement => {
       const b = document.createElement('button');
       b.textContent = text;
@@ -30,18 +64,21 @@ try {
       btns.appendChild(b);
       return b;
     };
-    if (Game.hasSave()) {
-      add('つづきから', true, () => begin(false));
+    const hasCur = !!saves[slot];
+    if (hasCur && !game.ephemeral) {
+      add(`枠 ${slot + 1} の つづきから`, true, () => begin(false));
       let armed = false;
-      const fresh = add('はじめから', false, () => {
-        if (!armed) { armed = true; fresh.textContent = 'セーブを 消して はじめる（もう 1 度 押す）'; return; }
+      const fresh = add(`枠 ${slot + 1} を さいしょから`, false, () => {
+        if (!armed) { armed = true; fresh.textContent = 'この枠を 消して はじめる（もう 1 度 押す）'; return; }
         begin(true);
       });
-    } else add('はじめる', true, () => begin(true));
+    } else {
+      add('はじめる', true, () => begin(true));
+    }
   };
   // 自動テスト・計測用：?auto=1 で タップなしに 始める
   const auto = new URLSearchParams(location.search).has('auto');
-  game.boot().then(() => { if (auto) begin(false); else ready(); }, fail);
+  game.boot().then(() => { if (auto) begin(false); else renderTitle(); }, fail);
 } catch (e) {
   fail(e);
 }

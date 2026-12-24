@@ -6,6 +6,7 @@ import type { TypeId } from '../sim/types';
 
 export class Sfx {
   enabled = true;
+  volume = 1;
   private ctx: AudioContext | null = null;
   private noise: AudioBuffer | null = null;
 
@@ -23,15 +24,18 @@ export class Sfx {
   /** 曲と 同じ 出口を 使う */
   context(): AudioContext | null { return this.ctx; }
 
+  setVolume(v: number): void { this.volume = Math.max(0, Math.min(1, v)); }
+
   private tone(type: OscillatorType, f0: number, f1: number, dur: number, vol: number, delay = 0): void {
     const c = this.ctx;
-    if (!c || !this.enabled || c.state !== 'running') return;
+    const gain = vol * this.volume;
+    if (!c || !this.enabled || gain <= 0.001 || c.state !== 'running') return;
     const t = c.currentTime + delay;
     const o = c.createOscillator(), g = c.createGain();
     o.type = type;
     o.frequency.setValueAtTime(f0, t);
     o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
-    g.gain.setValueAtTime(vol, t);
+    g.gain.setValueAtTime(gain, t);
     g.gain.exponentialRampToValueAtTime(0.001, t + dur);
     o.connect(g).connect(c.destination);
     o.start(t); o.stop(t + dur + 0.02);
@@ -39,15 +43,30 @@ export class Sfx {
 
   private burst(dur: number, vol: number, freq: number, delay = 0): void {
     const c = this.ctx;
-    if (!c || !this.enabled || !this.noise || c.state !== 'running') return;
+    const gain = vol * this.volume;
+    if (!c || !this.enabled || gain <= 0.001 || !this.noise || c.state !== 'running') return;
     const t = c.currentTime + delay;
     const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
     s.buffer = this.noise;
     f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = 0.8;
-    g.gain.setValueAtTime(vol, t);
+    g.gain.setValueAtTime(gain, t);
     g.gain.exponentialRampToValueAtTime(0.001, t + dur);
     s.connect(f).connect(g).connect(c.destination);
     s.start(t); s.stop(t + dur + 0.02);
+  }
+
+  /** キャンプふれあい（なでる・おやつ）の温かな音 */
+  pet(): void {
+    this.tone('sine', 523, 659, 0.14, 0.13);
+    this.tone('triangle', 659, 880, 0.16, 0.12, 0.08);
+    this.tone('sine', 880, 1046, 0.18, 0.11, 0.16);
+  }
+
+  /** ライドリング通過の爽快なチャイム */
+  ring(combo = 1): void {
+    const base = 523 * Math.pow(1.06, Math.min(combo, 10));
+    this.tone('triangle', base, base * 1.5, 0.16, 0.16);
+    this.tone('sine', base * 1.5, base * 2, 0.18, 0.13, 0.06);
   }
 
   swing(type?: TypeId): void {

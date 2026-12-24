@@ -223,4 +223,47 @@ describe('全 11 ゾーンの 接続と 294 種の 生息分布', () => {
     expect(isClaimed(s, q0)).toBe(true);
     expect(claimQuest(s, q0)).toBe(false);
   });
+
+  it('フェーズ 4：5章ストーリー・8段階図鑑報酬・3ライドレース・JSONセーブ入出力が整合する', async () => {
+    const { STORY_EVENTS, DEX_MILESTONES, claimDexMilestone } = await import('../src/game/story');
+    const { RACE_COURSES } = await import('../src/game/race');
+    const { bondRank } = await import('../src/game/camp');
+    const { newSave, exportSaveJson, importSaveJson } = await import('../src/game/save');
+
+    expect(STORY_EVENTS.length).toBe(5);
+    for (const ev of STORY_EVENTS) {
+      expect(ZONES[ev.zone], `story zone ${ev.zone}`).toBeDefined();
+      expect(ev.beats.length).toBeGreaterThanOrEqual(2);
+      if (ev.rewardItem) expect(ITEMS[ev.rewardItem], `story item ${ev.rewardItem}`).toBeDefined();
+    }
+
+    expect(DEX_MILESTONES.length).toBe(8);
+    const s = newSave('ponha', 5, 'town', 128, 104);
+    expect(s.party[0].bond).toBe(10);
+    for (const m of DEX_MILESTONES) {
+      expect(ITEMS[m.item], `dex milestone ${m.id}`).toBeDefined();
+    }
+    for (const sp of ['kororin', 'kanoko', 'watabo', 'hiitachi']) s.dex[sp] = 2;
+    expect(claimDexMilestone(s, DEX_MILESTONES[0])).toBe(true);
+    expect(claimDexMilestone(s, DEX_MILESTONES[0])).toBe(false);
+
+    expect(RACE_COURSES.length).toBe(3);
+    for (const rc of RACE_COURSES) {
+      expect(ZONES[rc.zone], `race zone ${rc.zone}`).toBeDefined();
+      expect(ITEMS[rc.rewardItem], `race item ${rc.rewardItem}`).toBeDefined();
+      expect(rc.rings.length).toBe(8);
+    }
+
+    expect(bondRank(0).lv).toBe(1);
+    expect(bondRank(40).lv).toBe(3);
+    expect(bondRank(95).lv).toBe(5);
+
+    const json = exportSaveJson(s);
+    const parsed = importSaveJson(json);
+    expect(parsed).not.toBeNull();
+    expect(parsed!.party[0].species).toBe('ponha');
+    expect(parsed!.money).toBe(s.money);
+    expect(importSaveJson('{"bad":true}')).toBeNull();
+  });
 });
+

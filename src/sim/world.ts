@@ -182,7 +182,7 @@ export class World {
       radius: SIZE_RADIUS[sp.size],
       speed: TUNE.baseSpeed * (TUNE.speedMin + (TUNE.speedMax - TUNE.speedMin) * norm) * swiftSpd,
       cdRate: (TUNE.cdRateMin + (TUNE.cdRateMax - TUNE.cdRateMin) * norm) * swiftCd,
-      boss, shiny, nature, heldItem,
+      boss, shiny, nature, heldItem, bond: clamp(m.bond ?? 0, 0, 100),
       maxHp, hp: maxHp, maxPoise, poise: maxPoise, poiseDelay: 0, breakResist: 0,
       x: 0, z: 0, fx: 0, fz: 1, moving: 0,
       onField: false, fainted: false, state: 'bench', t: 0, attack: null, combo: 0,
@@ -462,7 +462,10 @@ export class World {
           a.hp = Math.max(1, a.hp - Math.max(1, Math.floor((a.maxHp * perTurn * HZ) / TUNE.turnFrames)));
         }
       }
-      if (--a.statusT <= 0) { a.status = null; a.statusResist = TUNE.statusResistFrames; }
+      if (a.side === 0 && a.bond >= 65 && this.frame % 180 === 0 && hash2(a.id, this.frame, 773) % 100 < 30) {
+        a.status = null; a.statusResist = TUNE.statusResistFrames;
+        this.events.push({ t: 'bond', id: a.id, kind: 'cure' });
+      } else if (--a.statusT <= 0) { a.status = null; a.statusResist = TUNE.statusResistFrames; }
     }
     for (const k of ['brn', 'psn', 'par'] as StatusId[]) if (a.buildup[k] > 0) a.buildup[k] = Math.max(0, a.buildup[k] - 4 / HZ);
     if (a.heldItem === 'leftovers' && this.mode === 'battle' && !a.fainted && a.hp < a.maxHp && this.frame % 180 === 0) {
@@ -751,7 +754,10 @@ export class World {
     const eff = effectiveness(m.type, def.types);
     if (eff === 0) { this.events.push({ t: 'immune', to: def.id }); return; }
 
-    const crit = def.state === 'break' || rngNext(this.rng) < TUNE.critChance;
+    const critP = TUNE.critChance + (att.side === 0 && att.bond >= 40 ? 0.05 : 0);
+    const critRoll = def.state === 'break' ? 0 : rngNext(this.rng);
+    const crit = def.state === 'break' || critRoll < critP;
+    const bondCrit = def.state !== 'break' && crit && critRoll >= TUNE.critChance;
     const phys = m.category === 'physical';
     const A = (phys ? att.stats.atk : att.stats.spa) * stageMul(phys ? att.boosts.atk : att.boosts.spa);
     const D = (phys ? def.stats.def : def.stats.spd) * stageMul(phys ? def.boosts.def : def.boosts.spd);
@@ -780,10 +786,18 @@ export class World {
       def.sashUsed = true;
       this.events.push({ t: 'hit', from: att.id, to: def.id, dmg, eff, crit, x: def.x, z: def.z, type: m.type, combo });
       this.events.push({ t: 'sash', id: def.id });
+    } else if (def.side === 0 && def.bond >= 90 && !def.bondUsed && def.hp > 1 && def.hp - dmg <= 0) {
+      // なかよし度 90 以上（最高の相棒）：戦闘中 1 度だけ絆の根性で HP 1 残す
+      dmg = Math.max(1, def.hp - 1);
+      def.hp = 1;
+      def.bondUsed = true;
+      this.events.push({ t: 'hit', from: att.id, to: def.id, dmg, eff, crit, x: def.x, z: def.z, type: m.type, combo });
+      this.events.push({ t: 'bond', id: def.id, kind: 'endure' });
     } else {
       def.hp = Math.max(0, def.hp - dmg);
       this.events.push({ t: 'hit', from: att.id, to: def.id, dmg, eff, crit, x: def.x, z: def.z, type: m.type, combo });
     }
+    if (bondCrit) this.events.push({ t: 'bond', id: att.id, kind: 'crit' });
     // いのちのしずく：攻撃成功時に HP を 6% 消費（HP 1 未満にはならない）
     if (att.heldItem === 'life_orb' && att.hp > 1) {
       att.hp = Math.max(1, att.hp - Math.max(1, Math.floor(att.maxHp * 0.06)));
@@ -791,13 +805,14 @@ export class World {
 
     if (def.hp <= 0) { this.faint(def); return; }
 
-    // ヌシ・伝説ボス 第2形態（HP 50% 以下で 怒りフェーズ発動！）
+    // ヌシ・伝説ボス 第2形態（HP 50% 以下で 怒りフェーズ＋衝撃波パルス発動！）
     if (def.boss && !def.enraged && def.hp <= def.maxHp * 0.5) {
       def.enraged = true;
       this.boost(def, 'atk', 1);
       this.boost(def, 'spa', 1);
       this.boost(def, 'spe', 1);
       def.poise = Math.min(def.maxPoise, def.poise + Math.floor(def.maxPoise * 0.4));
+      this.events.push({ t: 'ring', x: def.x, z: def.z, radius: 5.5, type: def.types[0] });
       this.events.push({ t: 'enrage', id: def.id });
     }
 
@@ -873,7 +888,9 @@ export class World {
       const a = this.actors[id];
       if (a.fainted) continue;
       const share = a === act ? 1 : TUNE.expShare;
-      this.addExp(a, Math.floor(expGain(foe.species.expYield, foe.level, a.level, share) * TUNE.expK * (foe.boss ? 2 : 1) * (hasCoin ? 1.3 : 1)));
+      const bondMul = a.bond >= 90 ? 1.1 : 1;
+      if (a === act) a.bond = clamp(a.bond + 1, 0, 100);
+      this.addExp(a, Math.floor(expGain(foe.species.expYield, foe.level, a.level, share) * TUNE.expK * (foe.boss ? 2 : 1) * (hasCoin ? 1.3 : 1) * bondMul));
     }
   }
 
@@ -1043,8 +1060,17 @@ export class World {
         ...(a.shiny ? { shiny: true } : {}),
         ...(a.nature ? { nature: a.nature } : {}),
         ...(a.heldItem ? { heldItem: a.heldItem } : {}),
+        ...(a.bond > 0 ? { bond: a.bond } : {}),
       };
     });
+  }
+
+  /** 手持ちの なかよし度を 増やす（キャンプふれあい・おやつ） */
+  addBond(index: number, delta: number): number {
+    const a = this.actors[this.sides[0].party[index]];
+    if (!a) return 0;
+    a.bond = clamp(a.bond + delta, 0, 100);
+    return a.bond;
   }
 
   /** 手持ちに もちものを 持たせる／外す（以前 持っていた 道具 id を 返す） */
@@ -1557,7 +1583,7 @@ export class World {
       act.attack = null; act.combo = 0;
       if (act.state === 'attack' || act.state === 'dodge') { act.state = 'idle'; act.t = 0; }
       act.prevButtons = 0; act.buf = 0;
-      for (const id of this.sides[0].party) this.actors[id].sashUsed = false;
+      for (const id of this.sides[0].party) { this.actors[id].sashUsed = false; this.actors[id].bondUsed = false; }
     }
     this.events.push({ t: 'mode', mode });
   }
@@ -1632,7 +1658,7 @@ export class World {
   }
 
   private healFull(a: Actor): void {
-    a.fainted = false; a.hp = a.maxHp; a.poise = a.maxPoise; a.status = null; a.sashUsed = false;
+    a.fainted = false; a.hp = a.maxHp; a.poise = a.maxPoise; a.status = null; a.sashUsed = false; a.bondUsed = false;
     if (!a.onField) a.state = 'bench';
     else if (a.state === 'faint') { a.state = 'idle'; a.t = 0; }
     for (let i = 0; i < a.cd.length; i++) a.cd[i] = 0;

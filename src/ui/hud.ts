@@ -40,7 +40,7 @@ interface Btn { el: HTMLDivElement; ic: HTMLDivElement; icon: string; cd: HTMLDi
 interface Tag { el: HTMLDivElement; nm: HTMLDivElement; hp: HTMLElement; poise: HTMLElement; st: HTMLDivElement; id: number }
 interface Num { el: HTMLDivElement; x: number; y: number; z: number; t: number; dur: number }
 
-export interface HudOptions { perf: boolean; swapHint: boolean }
+export interface HudOptions { perf: boolean; swapHint: boolean; hudScale: number }
 /** 画面の 側から 渡す、その ときの 状況 */
 export interface HudCtx {
   /** 話しかけられる 相手・調べられる 物（いなければ null） */
@@ -58,7 +58,7 @@ export interface HudCtx {
 }
 
 export class Hud {
-  opts: HudOptions = { perf: true, swapHint: true };
+  opts: HudOptions = { perf: true, swapHint: true, hudScale: 1 };
   /** タグを タップして 選んだ 相手（読んだら -1 に もどす） */
   pickedTarget = -1;
   menuOpen = false;
@@ -235,7 +235,7 @@ export class Hud {
   }
 
   layout(): void {
-    const U = Math.min(1.5, Math.max(0.78, Math.min(window.innerHeight / 400, window.innerWidth / 760)));
+    const U = Math.min(1.5, Math.max(0.78, Math.min(window.innerHeight / 400, window.innerWidth / 760))) * (this.opts.hudScale || 1);
     for (const b of this.all) {
       const s = b.el.style;
       if (b === this.menuBtn) {
@@ -320,6 +320,13 @@ export class Hud {
         case 'dodge': if (e.just) { const a = world.actors[e.id]; this.num(a.x, scene.headY(a) + 0.3, a.z, 'ジャスト回避！', 'good', 0.9); } break;
         case 'break': { const a = world.actors[e.id]; this.num(a.x, scene.headY(a) + 0.5, a.z, 'ブレイク！', 'se', 1.2); break; }
         case 'sash': { const a = world.actors[e.id]; this.say(`${a.species.name}は きあいのタスキで 持ちこたえた！`, 1.8, true); break; }
+        case 'bond': {
+          const a = world.actors[e.id];
+          if (e.kind === 'crit') this.num(a.x, scene.headY(a) + 0.65, a.z, '♡ 絆の急所！', 'se', 1.25);
+          else if (e.kind === 'cure') this.say(`♡ ${a.species.name}は 気合で 状態異常を 振り払った！`, 1.8, true);
+          else if (e.kind === 'endure') this.say(`♡ ${a.species.name}は 主人公との 絆で 持ちこたえた！`, 2.0, true);
+          break;
+        }
         case 'status': { const a = world.actors[e.id]; this.num(a.x, scene.headY(a) + 0.3, a.z, STATUS_NAME[e.status], 'txt', 1.1); break; }
         case 'boost': { const a = world.actors[e.id]; this.num(a.x, scene.headY(a) + 0.3, a.z, `${BOOST_NAME[e.stat]} ${e.stages > 0 ? '↑' : '↓'}`, e.stages > 0 ? 'good' : 'nve', 1.1); break; }
         case 'heal': { const a = world.actors[e.id]; if (e.amount > 0) this.num(a.x, scene.headY(a), a.z, `+${e.amount}`, 'good', 1.0); break; }
