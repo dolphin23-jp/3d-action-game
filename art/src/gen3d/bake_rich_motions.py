@@ -103,8 +103,28 @@ SPECIES_UNIQUE_MAP = {
     "chr_sailor":       ["throw_ball", "command", "cheer", "talk"],
     "chr_healer":       ["throw_ball", "command", "cheer", "talk"],
     "chr_shopkeeper":   ["throw_ball", "command", "cheer", "talk"],
-    "chr_trainer_boy":  ["throw_ball", "command", "cheer", "talk"],
-    "chr_trial_leader": ["throw_ball", "command", "cheer", "talk"],
+    "chr_trainer_boy":     ["throw_ball", "command", "cheer", "talk"],
+    "chr_trial_leader":    ["throw_ball", "command", "cheer", "talk"],
+
+    # ── P4 大規模拡張 18 体 ──
+    "chr_fisher":          ["throw_ball", "command", "cheer", "talk"],
+    "chr_hiker":           ["throw_ball", "command", "cheer", "talk"],
+    "chr_trial_ice":       ["throw_ball", "command", "cheer", "talk"],
+    "chr_antagonist_boss": ["throw_ball", "command", "cheer", "talk"],
+    "kiraseki":            ["earth_stomp"],
+    "iouseki":             ["earth_stomp"],
+    "nebukuro":            ["onsen_relax"],
+    "samidare":            ["super_hop"],
+    "chunpi":              ["takeoff", "fly_loop", "land", "dive_attack"],
+    "kumotatsu":           ["pounce"],
+    "karamusha":           ["blade_combo"],
+    "tekage":              ["pounce"],
+    "bonbori":             ["spirit_glide"],
+    "birikura":            ["pulse_rise"],
+    "ryuugane":            ["takeoff", "fly_loop", "land", "dive_attack"],
+    "hoshiryu":            ["takeoff", "fly_loop", "land", "dive_attack"],
+    "kagegatana":          ["blade_combo"],
+    "shiroganezuru":       ["takeoff", "fly_loop", "land", "dive_attack"],
 }
 
 
