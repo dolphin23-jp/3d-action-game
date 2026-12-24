@@ -1,6 +1,29 @@
+import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { buildZone } from '../src/world/zone';
-import { ZONE_FIELD, ZONE_TOWN } from '../src/world/zones';
+import { ITEMS } from '../src/game/items';
+import { SPECIES } from '../src/sim/defs';
+import { buildZone, type Zone } from '../src/world/zone';
+import { ZONE_FIELD, ZONE_ORDER, ZONE_TOWN, ZONES } from '../src/world/zones';
+
+function bfs2m(z: Zone, sx: number, sz: number): { seen: Uint8Array; N: number; idx: (x: number, y: number) => number } {
+  const N = Math.ceil(z.size / 2);
+  const seen = new Uint8Array(N * N);
+  const idx = (x: number, y: number): number => Math.floor(y / 2) * N + Math.floor(x / 2);
+  const q: number[] = [idx(sx, sz)];
+  seen[q[0]] = 1;
+  while (q.length) {
+    const c = q.pop()!;
+    const cx = c % N, cy = Math.floor(c / N);
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = cx + dx, ny = cy + dy;
+      if (nx < 0 || ny < 0 || nx >= N || ny >= N) continue;
+      const k = ny * N + nx;
+      if (seen[k] || !z.ground.walkable(nx * 2 + 1, ny * 2 + 1)) continue;
+      seen[k] = 1; q.push(k);
+    }
+  }
+  return { seen, N, idx };
+}
 
 describe('ゾーン（フィールド）', () => {
   const z = buildZone(ZONE_FIELD);
@@ -18,23 +41,7 @@ describe('ゾーン（フィールド）', () => {
   });
 
   it('たき火から、すべての 群れと トレーナーへ 歩いて 行ける', () => {
-    // 2m 格子で 塗りつぶして つながりを 調べる
-    const N = 256;
-    const seen = new Uint8Array(N * N);
-    const idx = (x: number, y: number): number => Math.floor(y / 2) * N + Math.floor(x / 2);
-    const q: number[] = [idx(z.field.camp!.x, z.field.camp!.z)];
-    seen[q[0]] = 1;
-    while (q.length) {
-      const c = q.pop()!;
-      const cx = c % N, cy = Math.floor(c / N);
-      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        const nx = cx + dx, ny = cy + dy;
-        if (nx < 0 || ny < 0 || nx >= N || ny >= N) continue;
-        const k = ny * N + nx;
-        if (seen[k] || !z.ground.walkable(nx * 2 + 1, ny * 2 + 1)) continue;
-        seen[k] = 1; q.push(k);
-      }
-    }
+    const { seen, idx } = bfs2m(z, z.field.camp!.x, z.field.camp!.z);
     for (const w of z.field.wild) expect(seen[idx(w.x, w.z)], `${w.species} (${w.x.toFixed(0)}, ${w.z.toFixed(0)})`).toBe(1);
     for (const n of z.field.npcs) expect(seen[idx(n.x, n.z)], n.name).toBe(1);
     for (const e of z.exits) expect(seen[idx(e.x, e.z)], `出入口 ${e.label}`).toBe(1);
@@ -95,15 +102,61 @@ describe('ゾーン（町）', () => {
     expect(z.field.wild.length).toBe(0);
     expect(z.people.some((p) => p.role === 'leader' && p.npc === 0)).toBe(true);
   });
+});
 
-  it('ゾーンの 出入口は、行き先の 歩ける 場所に つながる', () => {
-    const f = buildZone(ZONE_FIELD);
-    for (const [a, b] of [[z, f], [f, z]] as const) {
+describe('全 6 ゾーンの 接続と 61 種の 生息分布', () => {
+  const built: Record<string, Zone> = {};
+  for (const id of ZONE_ORDER) built[id] = buildZone(ZONES[id]);
+
+  it('全ゾーンの 出入口は、行き先の 歩ける 場所に つながる', () => {
+    for (const id of ZONE_ORDER) {
+      const a = built[id];
       for (const e of a.exits) {
-        expect(e.to).toBe(b.def.id);
-        expect(b.ground.walkable(e.tx, e.tz), `${a.def.id} → ${e.to}`).toBe(true);
-        // 着いた 場所が、行き先の 出入口の 中では ない（行ったり 来たりに ならない）
-        for (const back of b.exits) expect(Math.hypot(back.x - e.tx, back.z - e.tz)).toBeGreaterThan(back.r + 2);
+        const b = built[e.to];
+        expect(b, `${id} → ${e.to}`).toBeDefined();
+        expect(b.ground.walkable(e.tx, e.tz), `${id} → ${e.to} (${e.tx}, ${e.tz})`).toBe(true);
+        for (const back of b.exits) expect(Math.hypot(back.x - e.tx, back.z - e.tz), `${id}→${e.to} 戻り口`).toBeGreaterThan(back.r + 2);
+      }
+    }
+  });
+
+  it('全フィールドゾーンで たき火から すべての 野生・NPC・宝箱・出入口へ 歩いて 行ける', () => {
+    for (const id of ZONE_ORDER) {
+      const z = built[id];
+      if (z.def.kind !== 'field') continue;
+      const origin = z.field.camp ?? z.field.start!;
+      const { seen, idx } = bfs2m(z, origin.x, origin.z);
+      for (const w of z.field.wild) expect(seen[idx(w.x, w.z)], `${id}: ${w.species}`).toBe(1);
+      for (const n of z.field.npcs) expect(seen[idx(n.x, n.z)], `${id}: ${n.name}`).toBe(1);
+      for (const e of z.exits) expect(seen[idx(e.x, e.z)], `${id}: exit ${e.label}`).toBe(1);
+      for (const t of z.treasures) expect(seen[idx(t.x, t.z)], `${id}: chest ${t.key}`).toBe(1);
+      for (const s of z.springs) expect(seen[idx(s.x, s.z)], `${id}: spring`).toBe(1);
+      expect(seen[idx(z.field.start!.x, z.field.start!.z)], `${id}: start`).toBe(1);
+    }
+  });
+
+  it('全 61 種の モンスターが 6 ゾーンの どこかに 野生出現する', () => {
+    const seen = new Set<string>();
+    for (const id of ZONE_ORDER) {
+      for (const w of built[id].field.wild) seen.add(w.species);
+    }
+    const missing = Object.keys(SPECIES).filter((id) => !seen.has(id));
+    expect(missing).toEqual([]);
+  });
+
+  it('全ゾーンの 宝箱アイテム・建物・小物・人物モデルが 実在する', () => {
+    for (const id of ZONE_ORDER) {
+      const z = built[id];
+      for (const t of z.treasures) {
+        if (t.item) expect(ITEMS[t.item], `${id}: ${t.key} item ${t.item}`).toBeDefined();
+      }
+      for (const p of z.people) {
+        expect(existsSync(`public/models/character/${p.model}.glb`), `${id}: ${p.model}`).toBe(true);
+      }
+      for (const q of z.placed) {
+        const isBld = q.model.startsWith('bld_');
+        const path = `public/models/${isBld ? 'building' : 'prop'}/${q.model}.glb`;
+        expect(existsSync(path), `${id}: ${path}`).toBe(true);
       }
     }
   });

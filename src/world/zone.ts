@@ -37,12 +37,28 @@ export interface PersonDef {
   /** 色あい（同じ モデルを 別人に 見せる） */
   tint?: number;
 }
+export type BiomeId = 'meadow' | 'harbor' | 'snow' | 'volcano' | 'sanctum';
+export interface TreasureDef {
+  key: string;
+  x: number;
+  z: number;
+  model?: string;
+  item?: string;
+  count?: number;
+  money?: number;
+  label: string;
+}
+export interface SpringDef { x: number; z: number }
 /** 勝負を する 人（計算の 側の NpcDef に、見た目と せりふを 足した もの） */
 export interface TrainerDef extends NpcDef {
   model: string; face?: number; role?: 'trainer' | 'leader';
   lines?: string[]; after?: string[]; prize: number; tint?: number;
+  /** 勝った ときに もらえる あかしの フラグと 名前 */
+  badge?: string; badgeName?: string;
 }
 export interface Person extends PersonDef { npc: number; y: number }
+export interface Treasure extends TreasureDef { y: number }
+export interface Spring extends SpringDef { y: number }
 
 export interface ZoneDef {
   id: string;
@@ -50,6 +66,10 @@ export interface ZoneDef {
   seed: number;
   size: number;
   kind: 'field' | 'town';
+  biome?: BiomeId;
+  /** 推奨レベル帯 [最小, 最大]（地図に 表示） */
+  levelRange?: [number, number];
+  desc?: string;
   /** たき火（フィールド） */
   camp?: { x: number; z: number };
   /** 始まる 場所・全滅した ときに もどる 場所 */
@@ -66,6 +86,9 @@ export interface ZoneDef {
   fences?: [number, number][][];
   exits?: ExitDef[];
   people?: PersonDef[];
+  treasures?: TreasureDef[];
+  springs?: SpringDef[];
+  warpStone?: { x: number; z: number };
   /** 曲 */
   bgm?: string;
   /** 池・くぼ地（深さ m） */
@@ -105,6 +128,9 @@ export interface Zone {
   placed: Placed[];
   people: Person[];
   exits: ExitDef[];
+  treasures: Treasure[];
+  springs: Spring[];
+  warpStone?: { x: number; y: number; z: number };
 }
 
 /** 値ノイズ（-1〜1）。四則演算だけで 書く */
@@ -222,6 +248,9 @@ export function buildZone(def: ZoneDef): Zone {
     for (const q of def.placed ?? []) if ((x - q.x) * (x - q.x) + (z - q.z) * (z - q.z) < 9) return false;
     for (const e of def.exits ?? []) if ((x - e.x) * (x - e.x) + (z - e.z) * (z - e.z) < 64) return false;
     for (const q of def.people ?? []) if ((x - q.x) * (x - q.x) + (z - q.z) * (z - q.z) < 9) return false;
+    for (const q of def.treasures ?? []) if ((x - q.x) * (x - q.x) + (z - q.z) * (z - q.z) < 12) return false;
+    for (const q of def.springs ?? []) if ((x - q.x) * (x - q.x) + (z - q.z) * (z - q.z) < 16) return false;
+    if (def.warpStone && (x - def.warpStone.x) * (x - def.warpStone.x) + (z - def.warpStone.z) * (z - def.warpStone.z) < 16) return false;
     return true;
   };
   const step = 7;
@@ -348,9 +377,30 @@ export function buildZone(def: ZoneDef): Zone {
     return { name: npc.name, x: q.x, z: q.z, party: npc.party, aiLevel: npc.aiLevel, key: npc.key ?? npc.name, auto: npc.auto, defeated: npc.defeated };
   });
 
+  // フィールドの 宝箱・いやしの泉・ワープストーンを 配置
+  const treasures: Treasure[] = (def.treasures ?? []).map((t) => {
+    const q = settle(t.x, t.z);
+    const y = heightAt(q.x, q.z);
+    placed.push({ model: t.model ?? 'prop_chest', x: q.x, y, z: q.z, rot: 0, s: 1.05 });
+    return { ...t, x: q.x, z: q.z, y };
+  });
+  const springs: Spring[] = (def.springs ?? []).map((s) => {
+    const q = settle(s.x, s.z);
+    const y = heightAt(q.x, q.z);
+    placed.push({ model: 'prop_healing_spring', x: q.x, y, z: q.z, rot: 0, s: 1.15 });
+    return { x: q.x, z: q.z, y };
+  });
+  let warpStone: { x: number; y: number; z: number } | undefined;
+  if (def.warpStone) {
+    const q = settle(def.warpStone.x, def.warpStone.z);
+    const y = heightAt(q.x, q.z);
+    placed.push({ model: 'prop_warp_stone', x: q.x, y, z: q.z, rot: 0, s: 1.1 });
+    warpStone = { x: q.x, y, z: q.z };
+  }
+
   return {
     def, size, cell, n, heights, sea, heightAt, pathDist, forest, slopeAt, ground, props,
     field: { camp, start: settle(def.start.x, def.start.z), home: def.home ? settle(def.home.x, def.home.z) : undefined, wild, npcs },
-    placed, people, exits: def.exits ?? [],
+    placed, people, exits: def.exits ?? [], treasures, springs, warpStone,
   };
 }

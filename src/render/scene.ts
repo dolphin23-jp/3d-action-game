@@ -12,6 +12,7 @@ import { Environment } from './env';
 import { setFxFrame, typeBurst, typeTrail } from './partfx';
 import { Particles } from './particles';
 import { buildTerrain, mergeColored, type PropGeos, type TerrainView } from './terrain';
+import { VfxManager } from './vfx';
 
 const DECAL_N = 9;
 const MAX_DECALS = 28;
@@ -81,6 +82,7 @@ export class SceneView {
   opts: ViewOptions = { quality: 'auto', grass: 1, shadows: true, camAssist: true };
   lost = false;
   env: Environment;
+  vfx: VfxManager;
 
   private zone!: Zone;
   private terrain: TerrainView | null = null;
@@ -90,7 +92,7 @@ export class SceneView {
   private trainerView: ModelView;
   private peopleViews: ModelView[] = [];
   private zoneGroup = new THREE.Group();
-  private balls: THREE.Mesh[] = [];
+  private balls: THREE.Object3D[] = [];
   private exitArrows: THREE.Mesh[] = [];
   private hint: THREE.Mesh;
   /** 話しかけられる 相手の 上に 出す しるしの 位置（なければ null） */
@@ -129,6 +131,7 @@ export class SceneView {
     canvas.addEventListener('webglcontextrestored', () => { this.lost = false; });
 
     this.env = new Environment(this.scene, this.opts.shadows);
+    this.vfx = new VfxManager(this.scene);
     this.scene.add(this.zoneGroup);
 
     // たき火（フィールドに ある ときだけ 出す）
@@ -244,6 +247,7 @@ export class SceneView {
     this.flashes.length = 0;
     for (const s of this.sparks) { s.t = s.dur; s.mesh.visible = false; }
     this.particles.clear();
+    this.vfx.clear();
     this.terrain = buildTerrain(zone);
     this.zoneGroup.add(this.terrain.group);
     this.terrain.setGrass(this.autoCut >= 2 ? 0 : this.opts.grass);
@@ -354,6 +358,27 @@ export class SceneView {
     if (this.zone) this.buildPeople();
   }
 
+  /** 納品された カプセルモデル（fx_capture_capsule）に 差し替える */
+  upgradeBalls(): void {
+    if (!this.vfx.hasModel('fx_capture_capsule')) return;
+    for (let k = 0; k < this.balls.length; k++) {
+      this.scene.remove(this.balls[k]);
+      const g = this.vfx.cloneModel('fx_capture_capsule')!;
+      g.scale.setScalar(0.52);
+      g.visible = false;
+      this.scene.add(g);
+      this.balls[k] = g;
+    }
+  }
+
+  triggerPlayerClip(clip: string, dur = 0.85): void {
+    this.trainerView.triggerHumanClip(clip, dur);
+  }
+
+  triggerNpcClip(index: number, clip: string, dur = 0.9): void {
+    this.peopleViews[index]?.triggerHumanClip(clip, dur);
+  }
+
   /** 納品された 小物・建物の 形を 渡す（木・岩・たき火・建物・手置きの 小物に 使う） */
   setProps(geos: PropGeos): void {
     this.geos = geos;
@@ -376,13 +401,30 @@ export class SceneView {
   onEvents(world: World, events: readonly SimEvent[]): void {
     for (const e of events) {
       switch (e.t) {
+        case 'attack': {
+          const a = world.actors[e.id];
+          if (a?.attack) {
+            const ay = this.zone.heightAt(a.x, a.z);
+            const h = this.views.get(a.id)?.height ?? 1.2;
+            this.vfx.onAttack(a.attack.move, a.x, ay, a.z, a.attack.dx, a.attack.dz, a.attack.ax, a.attack.az, h);
+            if (a.side === 0 && e.slot >= 0) this.trainerView.triggerHumanClip('command', 0.65);
+          }
+          break;
+        }
         case 'hit': {
           const to = world.actors[e.to];
           this.view(to).flash = e.eff > 1 ? 1 : 0.6;
           const h = this.zone.heightAt(e.x, e.z) + 0.6 * (this.views.get(to.id)?.height ?? 1);
           this.spark(e.x, h, e.z, this.typeColor.get(e.type)!, e.eff > 1 ? 1.5 : e.eff < 1 ? 0.6 : 1.0, e.crit);
           typeBurst(e.type, e.x, h, e.z, e.crit ? 16 : e.eff > 1 ? 13 : 9, e.eff > 1 ? 1.3 : e.eff < 1 ? 0.7 : 1);
+          this.vfx.onHit(e.type, e.x, h, e.z, e.eff, e.crit);
           if (to.side === 0) this.shake = Math.max(this.shake, e.eff > 1 ? 0.28 : 0.14);
+          else if (e.crit || e.eff > 1) this.shake = Math.max(this.shake, e.crit ? 0.22 : 0.12);
+          break;
+        }
+        case 'dodge': {
+          const a = world.actors[e.id];
+          if (a) this.vfx.onDodge(a.x, this.zone.heightAt(a.x, a.z), a.z, e.just);
           break;
         }
         case 'spot': case 'ring':
@@ -391,12 +433,14 @@ export class SceneView {
         case 'break': {
           const a = world.actors[e.id];
           this.flashes.push({ x: a.x, z: a.z, r: 4.5, color: this.col.set(0xffe060).clone(), t: 0, dur: 0.5 });
-          this.shake = Math.max(this.shake, 0.2);
+          this.vfx.onBreak(a.x, this.zone.heightAt(a.x, a.z), a.z);
+          this.shake = Math.max(this.shake, 0.26);
           break;
         }
         case 'swap': {
           const a = world.actors[e.to];
           this.flashes.push({ x: a.x, z: a.z, r: e.just ? 5 : 2.4, color: this.col.set(e.just ? 0x70f0ff : 0xffffff).clone(), t: 0, dur: e.just ? 0.5 : 0.3 });
+          this.vfx.onSwap(a.x, this.zone.heightAt(a.x, a.z), a.z, e.just);
           break;
         }
         case 'faint': {
@@ -404,27 +448,38 @@ export class SceneView {
           this.spark(a.x, this.zone.heightAt(a.x, a.z) + 0.6, a.z, this.col.set(0xffffff), 1.4, false);
           break;
         }
+        case 'ballThrow': {
+          this.trainerView.triggerHumanClip('throw_ball', 0.72);
+          break;
+        }
         case 'ballIn': {
           const a = world.actors[e.target];
           this.flashes.push({ x: a.x, z: a.z, r: 2.6, color: this.col.set(0x9ff4e8).clone(), t: 0, dur: 0.35 });
           this.spark(a.x, this.zone.heightAt(a.x, a.z) + 0.7, a.z, this.col.set(0x9ff4e8), 1.6, false);
+          this.vfx.playFlipbook('fx_capture_burst', a.x, this.zone.heightAt(a.x, a.z) + 0.7, a.z, 1.4, 2.2, 0.38, 0x9ff4e8, 0.2);
           break;
         }
         case 'ballBreak': {
           const a = world.actors[e.target];
           this.flashes.push({ x: a.x, z: a.z, r: 3.2, color: this.col.set(0xff9a70).clone(), t: 0, dur: 0.4 });
           this.spark(a.x, this.zone.heightAt(a.x, a.z) + 0.7, a.z, this.col.set(0xffc090), 1.8, true);
+          this.vfx.playFlipbook('fx_impact_hit', a.x, this.zone.heightAt(a.x, a.z) + 0.7, a.z, 1.6, 2.5, 0.36, 0xffa070, 0.2);
           break;
         }
         case 'caught': {
           const b = this.lastBall;
           this.flashes.push({ x: b.x, z: b.z, r: 4.5, color: this.col.set(0xfff2a0).clone(), t: 0, dur: 0.7 });
           for (let k = 0; k < 5; k++) this.spark(b.x + Math.cos(k * 1.26) * 0.7, this.zone.heightAt(b.x, b.z) + 0.5 + (k % 2) * 0.5, b.z + Math.sin(k * 1.26) * 0.7, this.col.set(0xfff2a0), 0.9, true);
+          this.vfx.onCaught(b.x, this.zone.heightAt(b.x, b.z), b.z);
+          this.trainerView.triggerHumanClip('cheer', 1.1);
           break;
         }
         case 'levelup': {
           const a = world.actors[e.id];
-          if (a.onField) this.flashes.push({ x: a.x, z: a.z, r: 2.6, color: this.col.set(0xa8ff9a).clone(), t: 0, dur: 0.6 });
+          if (a.onField) {
+            this.flashes.push({ x: a.x, z: a.z, r: 2.6, color: this.col.set(0xa8ff9a).clone(), t: 0, dur: 0.6 });
+            this.vfx.onHeal(a.x, this.zone.heightAt(a.x, a.z), a.z);
+          }
           break;
         }
         case 'evolve': {
@@ -434,12 +489,21 @@ export class SceneView {
           if (a.onField) {
             this.flashes.push({ x: a.x, z: a.z, r: 6, color: this.col.set(0xffffff).clone(), t: 0, dur: 0.9 });
             for (let k = 0; k < 6; k++) this.spark(a.x + Math.cos(k * 1.05) * 0.9, this.zone.heightAt(a.x, a.z) + 0.4 + k * 0.25, a.z + Math.sin(k * 1.05) * 0.9, this.col.set(0xfff8d0), 1.3, true);
+            this.vfx.onEvolve(a.x, this.zone.heightAt(a.x, a.z), a.z);
           }
+          break;
+        }
+        case 'heal': {
+          const a = world.actors[e.id];
+          if (a?.onField) this.vfx.onHeal(a.x, this.zone.heightAt(a.x, a.z), a.z);
           break;
         }
         case 'rest': {
           const tr = world.trainer;
-          if (tr) this.flashes.push({ x: tr.x, z: tr.z, r: 4, color: this.col.set(0xa8ffd8).clone(), t: 0, dur: 0.7 });
+          if (tr) {
+            this.flashes.push({ x: tr.x, z: tr.z, r: 4, color: this.col.set(0xa8ffd8).clone(), t: 0, dur: 0.7 });
+            this.vfx.onHeal(tr.x, this.zone.heightAt(tr.x, tr.z), tr.z);
+          }
           break;
         }
         default: break;
@@ -556,7 +620,7 @@ export class SceneView {
       if (Math.abs(px - x) + Math.abs(pz - z) < 3) { x = px + (x - px) * alpha; z = pz + (z - pz) * alpha; }
       const y = zone.heightAt(x, z);
       this.trainerView.place(x, y, z, tr.fx, tr.fz, dt);
-      this.trainerView.animateHuman(tr.moving, time);
+      this.trainerView.animateHuman(tr.moving, time, dt);
       blob(x, y, z, 0.45);
     }
     zone.people.forEach((p, i) => {
@@ -571,7 +635,7 @@ export class SceneView {
       if (tr && (tr.x - p.x) * (tr.x - p.x) + (tr.z - p.z) * (tr.z - p.z) < 49) { fx = tr.x - p.x; fz = tr.z - p.z; }
       v.setFar((p.x - cam.x) * (p.x - cam.x) + (p.z - cam.z) * (p.z - cam.z) > LOD_DIST * LOD_DIST);
       v.place(p.x, p.y, p.z, fx, fz, dt * 0.35);
-      v.animateHuman(0, time + i * 1.7);
+      v.animateHuman(0, time + i * 1.7, dt);
       blob(p.x, p.y, p.z, 0.45);
     });
     this.blobs.count = blobN;
@@ -611,21 +675,26 @@ export class SceneView {
     this.blobs.instanceMatrix.needsUpdate = true;
 
     // ── 弾 ──
+    const has3dShots = this.vfx.syncShots(world.shots, alpha, time, (x, z) => zone.heightAt(x, z));
     let sn = 0;
     for (const s of world.shots) {
       if (sn >= MAX_SHOTS) break;
       const x = s.x + s.dx * (s.speed / 60) * alpha, z = s.z + s.dz * (s.speed / 60) * alpha;
-      // 芯は 小さく 明るく。まわりと 尾は、タイプの 粒で 見せる
-      const r = s.radius * 0.72 * (1 + 0.12 * Math.sin(time * 30 + sn));
       const sy = zone.heightAt(x, z) + 0.75;
-      this.shots.setMatrixAt(sn, this.m4.compose(this.v.set(x, sy, z), this.q.identity(), this.s.set(r, r, r)));
-      this.shots.setColorAt(sn, this.col.copy(this.typeColor.get(s.inst.move.type)!).lerp(this.white, 0.6));
       typeTrail(s.inst.move.type, x, sy, z, s.radius, dt);
-      sn++;
+      if (!has3dShots) {
+        // 3D エフェクト未読込時の 予備表現
+        const r = s.radius * 0.72 * (1 + 0.12 * Math.sin(time * 30 + sn));
+        this.shots.setMatrixAt(sn, this.m4.compose(this.v.set(x, sy, z), this.q.identity(), this.s.set(r, r, r)));
+        this.shots.setColorAt(sn, this.col.copy(this.typeColor.get(s.inst.move.type)!).lerp(this.white, 0.6));
+        sn++;
+      }
     }
     this.shots.count = sn;
-    this.shots.instanceMatrix.needsUpdate = true;
-    if (this.shots.instanceColor) this.shots.instanceColor.needsUpdate = true;
+    if (sn > 0) {
+      this.shots.instanceMatrix.needsUpdate = true;
+      if (this.shots.instanceColor) this.shots.instanceColor.needsUpdate = true;
+    }
 
     // ── 光と 波 ──
     for (let i = this.flashes.length - 1; i >= 0; i--) {
@@ -704,6 +773,7 @@ export class SceneView {
     this.terrain?.update(this.focus.x, this.focus.z, time, this.env, pusher ? pusher.x : -999, pusher ? pusher.z : -999);
     setFxFrame(time, this.camera, this.particles);
     this.particles.update(dt, time, this.renderer.domElement.height, this.camera.fov);
+    this.vfx.update(dt, this.camera);
     this.renderer.render(this.scene, this.camera);
   }
   private white = new THREE.Color(0xffffff);

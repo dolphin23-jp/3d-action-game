@@ -7,7 +7,7 @@ import { Bgm } from '../audio/bgm';
 import { Sfx } from '../audio/sfx';
 import { Input } from '../engine/input';
 import { ModelView } from '../render/actors';
-import { loadManifest, loadModel, loadPropGeometry, type ModelEntry } from '../render/models';
+import { loadFxModel, loadManifest, loadModel, loadPropGeometry, type ModelEntry } from '../render/models';
 import type { PropGeos } from '../render/terrain';
 import { SceneView } from '../render/scene';
 import { SPECIES } from '../sim/defs';
@@ -15,7 +15,7 @@ import { BTN, type Actor, type FieldConfig, type InputFrame, type PartyMember } 
 import { World } from '../sim/world';
 import { Dialog } from '../ui/dialog';
 import { Hud, portraitUrl, type HudCtx } from '../ui/hud';
-import { buildZone, type ExitDef, type Person, type Zone } from '../world/zone';
+import { buildZone, type ExitDef, type Person, type Spring, type Treasure, type Zone } from '../world/zone';
 import { STARTER_LEVEL, TEST_PARTY, ZONES } from '../world/zones';
 import { BALLS, ITEMS } from './items';
 import { openBox, openMainMenu, openShop, openStarter } from './menus';
@@ -23,9 +23,18 @@ import { clearSave, loadSave, newSave, storeSave, type SaveData } from './save';
 
 const STEP = 1 / 60;
 const OPT_KEY = '3dag.pilot.opts';
-const TALK_RANGE = 2.8;
-/** 顔の 絵が ある 人 */
-const FACES = new Set(['chr_healer', 'chr_shopkeeper', 'chr_trial_leader']);
+const TALK_RANGE = 3.0;
+/** 顔の 絵が ある 人（全 13 キャラ） */
+const FACES = new Set([
+  'chr_player', 'chr_trainer_boy', 'chr_healer', 'chr_shopkeeper', 'chr_trial_leader',
+  'chr_professor', 'chr_rival', 'chr_keeper', 'chr_sailor', 'chr_fisher',
+  'chr_hiker', 'chr_trial_ice', 'chr_antagonist_boss',
+]);
+const BADGE_DEFS = [
+  { flag: 'badge_wakaba', name: 'わかばの あかし', icon: 'badge_meadow' },
+  { flag: 'badge_hyousetsu', name: 'ひょうせつの あかし', icon: 'badge_snow' },
+  { flag: 'badge_kokuen', name: 'こくえんの あかし', icon: 'badge_volcano' },
+] as const;
 
 interface Saved {
   quality: 'auto' | 'high' | 'mid' | 'low'; grass: number; shadows: boolean; camAssist: boolean;
@@ -68,6 +77,10 @@ export class Game {
   private busy = 0;
   private started = false;
   private talkTo: Person | null = null;
+  private talkIdx = -1;
+  private nearTreasure: Treasure | null = null;
+  private nearSpring: Spring | null = null;
+  private nearWarp = false;
   private lastButtons = 0;
   private saveT = 0;
   private bgmT = 0;
@@ -96,6 +109,7 @@ export class Game {
     this.zoneName = document.createElement('div'); this.zoneName.className = 'zone-name'; ui.appendChild(this.zoneName);
     this.hud.onMenu = (open) => { if (!open && this.started) this.persist(); };
     this.hud.onMenuButton = () => { if (this.busy === 0 && this.started) openMainMenu(this); };
+    this.hud.onMapButton = () => { if (this.busy === 0 && this.started) openMainMenu(this, 'map'); };
     this.loadOptions();
     this.buildWorld(this.save.zone, this.save.x >= 0 ? { x: this.save.x, z: this.save.z } : null);
     this.scene.env.tod = this.save.tod;
@@ -109,14 +123,27 @@ export class Game {
 
   // ── モデルの 読みこみ ──
 
-  /** はじめの 読みこみ：一覧、小物と 建物（軽いので ぜんぶ）、いまの ゾーンに 出る 人と モンスター */
+  /** はじめの 読みこみ：一覧、小物・建物・3D VFX、いまの ゾーンに 出る 人と モンスター */
   async boot(): Promise<void> {
     this.manifest = await loadManifest();
-    await Promise.all(this.manifest.filter((m) => m.kind === 'prop' || m.kind === 'building').map(async (m) => {
+    const batch = async <T>(list: T[], size: number, fn: (item: T) => Promise<void>): Promise<void> => {
+      for (let i = 0; i < list.length; i += size) await Promise.all(list.slice(i, i + size).map(fn));
+    };
+    const props = this.manifest.filter((m) => m.kind === 'prop' || m.kind === 'building');
+    await batch(props, 8, async (m) => {
       try { this.geos[m.id] = await loadPropGeometry(m.path); } catch (e) { console.warn(`小物を 読めなかった: ${m.path}`, e); }
-    }));
+    });
     this.scene.setProps(this.geos);
     await this.loadZoneModels(true);
+    // 3D VFX は バックグラウンドで 6 件ずつ 読みこみ、初回表示を ブロックしない
+    const fxs = this.manifest.filter((m) => m.kind === 'fx');
+    void batch(fxs, 6, async (m) => {
+      try {
+        const root = await loadFxModel(m.path, m.id === 'fx_capture_capsule');
+        this.scene.vfx.registerModel(m.id, root);
+        if (m.id === 'fx_capture_capsule') this.scene.upgradeBalls();
+      } catch (e) { console.warn(`FXを 読めなかった: ${m.path}`, e); }
+    });
   }
 
   private ensure(id: string): Promise<void> {
@@ -127,7 +154,7 @@ export class Game {
     p = (async () => {
       try {
         const mdl = await loadModel(m.path);
-        ModelView.registerModel(m.id, mdl.root, mdl.height, mdl.hover);
+        ModelView.registerModel(m.id, mdl.root, mdl.height, mdl.hover, mdl.clips);
         if (m.kind === 'monster') this.scene.dropViews(m.id);
         else this.scene.refreshHumans();
       } catch (e) {
@@ -210,7 +237,23 @@ export class Game {
     if (!this.ephemeral && this.started) storeSave(this.save);
   }
 
-  badges(): number { return this.save.flags.badge_wakaba ? 1 : 0; }
+  badges(): number { return BADGE_DEFS.filter((b) => !!this.save.flags[b.flag]).length; }
+
+  badgeList(): { flag: string; name: string; icon: string; got: boolean }[] {
+    return BADGE_DEFS.map((b) => ({ ...b, got: !!this.save.flags[b.flag] }));
+  }
+
+  objective(): string {
+    const f = this.save.flags;
+    if (this.zone.def.id === 'town' && !f.visited_field) return '東の門から「ワカクサの はら」へ 冒険に出よう';
+    if (!f.badge_wakaba) return '里の南・試練の館で ホムラに挑み「わかばの あかし」を目指そう';
+    if (!f.badge_hyousetsu) return '西の雪山「ギンセツの とうげ」で 氷雪の試練主 フブキに挑もう';
+    if (!f.badge_kokuen) return '南の火山「エンザンと ゆのさと」で 黒煙の統帥 クロガネを止めよう';
+    const legends = ['unryu', 'amakakeru', 'kagamimori'].filter((id) => (this.save.dex[id] ?? 0) >= 2).length;
+    if (legends < 3) return `「テンキュウの せいどう」で 3体の伝説モンスターに挑もう（捕獲 ${legends}/3）`;
+    const got = Object.values(this.save.dex).filter((v) => v >= 2).length;
+    return `全 61 種ずかんコンプリートを目指そう（捕獲 ${got}/${Object.keys(SPECIES).length}）`;
+  }
 
   /** 使う カプセルを 計算に 伝える（持っていない 種類なら、持っている 物に かえる） */
   syncBalls(): void {
@@ -233,6 +276,7 @@ export class Game {
   /** ゾーンと 計算を 作りなおす（at が なければ、その ゾーンの 始まりの 場所） */
   private buildWorld(id: string, at: { x: number; z: number } | null): void {
     const zone = this.zoneOf(id), s = this.save, zid = zone.def.id;
+    s.flags[`visited_${zid}`] = 1;
     const field: FieldConfig = {
       ...zone.field,
       start: at ? { x: at.x, z: at.z } : zone.field.start,
@@ -246,6 +290,9 @@ export class Game {
     this.prev = new Float32Array((this.world.actors.length + 8) * 2);
     this.targetId = -1;
     this.talkTo = null;
+    this.nearTreasure = null;
+    this.nearSpring = null;
+    this.nearWarp = false;
     this.capture();
     this.scene.setZone(zone, this.world);
   }
@@ -274,6 +321,25 @@ export class Game {
     void this.transition(`${e.label}`, async () => {
       this.sync();
       this.buildWorld(e.to, { x: e.tx, z: e.tz });
+      await this.loadZoneModels(true);
+      this.persist();
+      this.announceZone();
+      this.pickBgm(true);
+    });
+  }
+
+  /** ワールドマップまたは ワープストーンから ゾーンへ ひとっ飛び */
+  fastTravel(zoneId: string): void {
+    const def = ZONES[zoneId];
+    if (!def || this.busy > 0) return;
+    const z = this.zoneOf(zoneId);
+    const dst = z.warpStone ?? z.field.camp ?? z.field.start!;
+    const land = { x: dst.x, z: dst.z + 3.8 };
+    z.ground.pushOut(land, 1.2);
+    this.sfx.swap();
+    void this.transition(`${def.name}へ ワープ`, async () => {
+      this.sync();
+      this.buildWorld(zoneId, land);
       await this.loadZoneModels(true);
       this.persist();
       this.announceZone();
@@ -337,12 +403,14 @@ export class Game {
   private talk(p: Person): void {
     const s = this.save, w = this.world, dlg = this.dlg, zid = this.zone.def.id;
     const pic = this.face(p);
+    if (this.talkIdx >= 0) this.scene.triggerNpcClip(this.talkIdx, 'talk', 1.4);
     void this.script(async () => {
       switch (p.role) {
         case 'heal': {
           await dlg.say(p.name, p.lines ?? ['おつかれさま。モンスターを 休ませて いきますか？'], pic);
           w.healParty();
           this.sfx.rest();
+          if (w.trainer) this.scene.vfx.onHeal(w.trainer.x, this.zone.heightAt(w.trainer.x, w.trainer.z), w.trainer.z);
           await dlg.say(p.name, ['……はい、みんな すっかり 元気に なりましたよ。'], pic);
           this.persist();
           break;
@@ -357,19 +425,28 @@ export class Game {
           break;
         case 'prof': {
           const seen = Object.keys(s.dex).length, got = Object.values(s.dex).filter((v) => v >= 2).length;
-          await dlg.say(p.name, [`ずかんは、見つけた ${seen} 種類、捕まえた ${got} 種類だね。`], pic);
+          const total = Object.keys(SPECIES).length;
+          await dlg.say(p.name, [`ずかんは、見つけた ${seen} 種類、捕まえた ${got} / ${total} 種類だね。`], pic);
           if (got >= 5 && !s.flags.prof_gift) {
             s.flags.prof_gift = 1;
             s.items.good_capsule = (s.items.good_capsule ?? 0) + 3;
             this.sfx.buy();
             await dlg.say(p.name, ['5 種類も 捕まえたのか。ごほうびに「グッドカプセル」を 3 つ あげよう。'], pic);
             this.syncBalls();
+          } else if (got >= 20 && !s.flags.prof_gift2) {
+            s.flags.prof_gift2 = 1;
+            s.items.ultra_capsule = (s.items.ultra_capsule ?? 0) + 5;
+            this.sfx.buy();
+            await dlg.say(p.name, ['20 種類とは おどろいた！ ごほうびに「ウルトラカプセル」を 5 つ あげよう！'], pic);
+            this.syncBalls();
+          } else if (this.badges() >= 3) {
+            await dlg.say(p.name, ['3 つの あかしを すべて 集めたか！ 「テンキュウの せいどう」で 3 体の 伝説モンスターと 決戦コロシアムに 挑むと よいぞ！'], pic);
           } else if (this.badges() > 0) {
-            await dlg.say(p.name, ['「わかばの あかし」を 手に 入れたね。この 先の 土地は、いま 調べて いる ところだ。もう 少し 待って おくれ。'], pic);
+            await dlg.say(p.name, [`あかしを ${this.badges()} つ 集めたな！ つぎの 目標は「${this.objective()}」じゃ。`], pic);
           } else {
             await dlg.say(p.name, [
               got < 5 ? `5 種類 捕まえたら、いい 物を あげよう（あと ${5 - got} 種類）。` : 'その 調子だ。',
-              'くぼ地の ヌシは 手ごわい。体勢を くずした ときだけ、カプセルに 入るぞ。',
+              'ヌシは 手ごわい。体勢を くずした ときだけ、カプセルに 入るぞ。',
             ], pic);
           }
           this.persist();
@@ -403,15 +480,18 @@ export class Game {
     s.flags[`npc_${zid}_${def.key ?? npc}`] = 1;
     s.money += def.prize;
     this.sfx.win();
+    this.scene.triggerPlayerClip('cheer', 1.1);
     this.hud.say(`${def.name}に 勝った！　賞金 ${def.prize}円`, 2.6);
     if (def.role === 'leader' && person) {
-      const first = !s.flags.badge_wakaba;
-      s.flags.badge_wakaba = 1;
+      const badgeFlag = def.badge;
+      const badgeName = def.badgeName;
+      const first = badgeFlag ? !s.flags[badgeFlag] : false;
+      if (badgeFlag) s.flags[badgeFlag] = 1;
       void this.script(async () => {
         await this.dlg.say(def.name, def.after ?? ['みごとだ。'], this.face(person));
-        if (first) {
+        if (first && badgeName) {
           this.sfx.caught();
-          await this.dlg.say('', ['「わかばの あかし」を 手に 入れた！\n店に 新しい 品が 並ぶ ように なった。']);
+          await this.dlg.say('', [`「${badgeName}」を 手に 入れた！\n店に 新しい 品が 並ぶ ように なった。`]);
         }
         this.persist();
       });
@@ -534,19 +614,93 @@ export class Game {
     }
   }
 
-  /** 話しかけられる 相手を 探す */
+  /** 話しかけられる 相手・宝箱・いやしの泉・ワープストーンを 探す */
   private findTalk(): void {
     const w = this.world, tr = w.trainer;
-    this.talkTo = null;
-    if (!tr || w.mode !== 'explore') { this.scene.hintAt = null; this.ctx.talk = null; return; }
-    let best = TALK_RANGE * TALK_RANGE;
-    for (const p of this.zone.people) {
-      const d = (p.x - tr.x) * (p.x - tr.x) + (p.z - tr.z) * (p.z - tr.z);
-      if (d < best) { best = d; this.talkTo = p; }
+    this.talkTo = null; this.talkIdx = -1;
+    this.nearTreasure = null; this.nearSpring = null; this.nearWarp = false;
+    if (!tr || w.mode !== 'explore') {
+      this.scene.hintAt = null; this.ctx.talk = null; this.ctx.talkAction = undefined; return;
     }
-    const p = this.talkTo;
-    this.ctx.talk = p ? p.name : null;
-    this.scene.hintAt = p ? { x: p.x, y: p.y + 2.05, z: p.z } : null;
+    let best = TALK_RANGE * TALK_RANGE;
+    let found: Person | null = null;
+    for (let idx = 0; idx < this.zone.people.length; idx++) {
+      const p = this.zone.people[idx];
+      const d = (p.x - tr.x) * (p.x - tr.x) + (p.z - tr.z) * (p.z - tr.z);
+      if (d < best) { best = d; found = p; this.talkIdx = idx; }
+    }
+    this.talkTo = found;
+    if (found) {
+      this.ctx.talk = found.name;
+      this.ctx.talkAction = 'はなす';
+      this.scene.hintAt = { x: found.x, y: found.y + 2.05, z: found.z };
+      return;
+    }
+    for (const t of this.zone.treasures) {
+      if (this.save.flags[`chest_${t.key}`]) continue;
+      const d = (t.x - tr.x) * (t.x - tr.x) + (t.z - tr.z) * (t.z - tr.z);
+      if (d < TALK_RANGE * TALK_RANGE) {
+        this.nearTreasure = t;
+        this.ctx.talk = 'たからばこ';
+        this.ctx.talkAction = 'あける';
+        this.scene.hintAt = { x: t.x, y: t.y + 1.35, z: t.z };
+        return;
+      }
+    }
+    for (const sp of this.zone.springs) {
+      const d = (sp.x - tr.x) * (sp.x - tr.x) + (sp.z - tr.z) * (sp.z - tr.z);
+      if (d < (TALK_RANGE + 0.8) * (TALK_RANGE + 0.8)) {
+        this.nearSpring = sp;
+        this.ctx.talk = 'いやしの 泉';
+        this.ctx.talkAction = '回復';
+        this.scene.hintAt = { x: sp.x, y: sp.y + 1.6, z: sp.z };
+        return;
+      }
+    }
+    const ws = this.zone.warpStone;
+    if (ws && (ws.x - tr.x) * (ws.x - tr.x) + (ws.z - tr.z) * (ws.z - tr.z) < (TALK_RANGE + 0.6) * (TALK_RANGE + 0.6)) {
+      this.nearWarp = true;
+      this.ctx.talk = 'ワープストーン';
+      this.ctx.talkAction = 'ちず';
+      this.scene.hintAt = { x: ws.x, y: ws.y + 2.2, z: ws.z };
+      return;
+    }
+    this.ctx.talk = null;
+    this.ctx.talkAction = undefined;
+    this.scene.hintAt = null;
+  }
+
+  private interact(): void {
+    if (this.talkTo) { this.talk(this.talkTo); return; }
+    if (this.nearTreasure) {
+      const t = this.nearTreasure;
+      const s = this.save;
+      s.flags[`chest_${t.key}`] = 1;
+      if (t.item && t.count) s.items[t.item] = (s.items[t.item] ?? 0) + t.count;
+      if (t.money) s.money += t.money;
+      this.syncBalls();
+      this.sfx.caught();
+      this.scene.triggerPlayerClip('cheer', 0.9);
+      this.scene.vfx.onCaught(t.x, t.y, t.z);
+      void this.script(async () => {
+        await this.dlg.say('', [`たからばこを 開けた！\n「${t.label}」を 手に入れた！`]);
+        this.persist();
+      });
+      return;
+    }
+    if (this.nearSpring) {
+      const sp = this.nearSpring;
+      this.world.healParty();
+      this.sfx.rest();
+      this.scene.vfx.onHeal(sp.x, sp.y, sp.z);
+      this.hud.say('いやしの 泉で みんな 全回復した！', 2.0, true);
+      this.persist();
+      return;
+    }
+    if (this.nearWarp) {
+      this.sfx.select();
+      openMainMenu(this, 'map');
+    }
   }
 
   private loop(ts: number): void {
@@ -578,7 +732,7 @@ export class Game {
     const running = this.started && !this.paused && this.busy === 0 && !this.hud.menuOpen;
     if (running) {
       this.findTalk();
-      if (talkKey && this.talkTo && this.world.mode === 'explore') this.talk(this.talkTo);
+      if (talkKey && this.world.mode === 'explore' && (this.talkTo || this.nearTreasure || this.nearSpring || this.nearWarp)) this.interact();
     }
     if (running && this.busy === 0) {
       this.updateTarget(cycle);
@@ -602,6 +756,9 @@ export class Game {
     const alpha = live ? this.acc / STEP : 1;
     // 止まって いる あいだも、空と 草は 動かす（会話の うしろが 固まって 見えない ように）
     this.scene.render(this.world, this.prev, alpha, this.hud.menuOpen ? 0 : dt, this.targetId);
+    this.ctx.zone = this.zone;
+    this.ctx.objective = this.objective();
+    this.ctx.flags = this.save.flags;
     this.hud.update(this.world, this.scene, this.targetId, dt, () => {
       const s = this.scene.stats();
       return `${this.fps.toFixed(0)} fps  ${s.ms.toFixed(1)} ms  最大 ${this.worst.toFixed(0)} ms\n描画 ${s.calls} 回  ${(s.tris / 1000).toFixed(0)}k 三角形\n解像度 ×${s.scale.toFixed(2)}  計算 ${this.simMs.toFixed(2)} ms  落とした ${this.dropped}`;

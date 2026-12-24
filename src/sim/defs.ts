@@ -389,6 +389,119 @@ export const MOVES: Record<string, ActionMove> = {
     startup: 30, active: 5, recovery: 26, cooldown: 540,
     shape: { kind: 'ring', radius: 5.0 }, poise: 24,
   }),
+  // ── こおり ──
+  kouri_tsubute: M({
+    id: 'kouri_tsubute', name: 'こおりのつぶて', type: 'ice', category: 'physical', power: 45,
+    startup: 12, active: 1, recovery: 16, cancelFrom: 7, cooldown: 200,
+    shape: { kind: 'shot', speed: 26, radius: 0.35, range: 17, count: 2, spreadDeg: 8 }, poise: 8,
+  }),
+  tsurara_otoshi: M({
+    id: 'tsurara_otoshi', name: 'つららおとし', type: 'ice', category: 'physical', power: 75,
+    startup: 26, active: 4, recovery: 24, cooldown: 380,
+    shape: { kind: 'spot', radius: 2.5, range: 14 }, poise: 22,
+  }),
+  kogoeru_kaze: M({
+    id: 'kogoeru_kaze', name: 'こごえるかぜ', type: 'ice', category: 'special', power: 55,
+    startup: 18, active: 4, recovery: 20, cancelFrom: 10, cooldown: 280,
+    shape: { kind: 'ring', radius: 4.0 }, poise: 14,
+    effects: [{ kind: 'boost', who: 'foe', stat: 'spe', stages: -1 }],
+  }),
+  reitou_kousen: M({
+    id: 'reitou_kousen', name: 'れいとうこうせん', type: 'ice', category: 'special', power: 85,
+    startup: 34, active: 8, recovery: 28, cooldown: 540,
+    shape: { kind: 'beam', length: 14, width: 1.6 }, poise: 26,
+  }),
+  fubuki_arashi: M({
+    id: 'fubuki_arashi', name: 'ふぶきあらし', type: 'ice', category: 'special', power: 95,
+    startup: 38, active: 5, recovery: 30, cooldown: 660,
+    shape: { kind: 'ring', radius: 5.6 }, poise: 30, armor: true,
+  }),
+  // ── どく ──
+  doku_hari: M({
+    id: 'doku_hari', name: 'どくばり', type: 'poison', category: 'physical', power: 40,
+    startup: 12, active: 1, recovery: 16, cancelFrom: 7, cooldown: 190,
+    shape: { kind: 'shot', speed: 24, radius: 0.3, range: 17, count: 3, spreadDeg: 11 }, poise: 6,
+    effects: [{ kind: 'status', status: 'psn', build: 25 }],
+  }),
+  doku_kiri: M({
+    id: 'doku_kiri', name: 'どくぎり', type: 'poison', category: 'special', power: 55,
+    startup: 22, active: 4, recovery: 20, cancelFrom: 12, cooldown: 320,
+    shape: { kind: 'ring', radius: 4.2 }, poise: 14,
+    effects: [{ kind: 'status', status: 'psn', build: 40 }],
+  }),
+  hedoro_dama: M({
+    id: 'hedoro_dama', name: 'ヘドロだま', type: 'poison', category: 'special', power: 80,
+    startup: 28, active: 4, recovery: 24, cooldown: 440,
+    shape: { kind: 'spot', radius: 2.8, range: 15 }, poise: 22,
+    effects: [{ kind: 'status', status: 'psn', build: 45 }],
+  }),
+  // ── ゴースト ──
+  onibi_mai: M({
+    id: 'onibi_mai', name: 'おにびまい', type: 'ghost', category: 'special', power: 45,
+    startup: 16, active: 1, recovery: 18, cancelFrom: 8, cooldown: 220,
+    shape: { kind: 'shot', speed: 19, radius: 0.42, range: 17, count: 2, spreadDeg: 14 }, poise: 8,
+    effects: [{ kind: 'status', status: 'brn', build: 22 }],
+  }),
+  kage_dama: M({
+    id: 'kage_dama', name: 'かげだま', type: 'ghost', category: 'special', power: 75,
+    startup: 26, active: 1, recovery: 22, cooldown: 380,
+    shape: { kind: 'shot', speed: 23, radius: 0.62, range: 19 }, poise: 20,
+    effects: [{ kind: 'boost', who: 'foe', stat: 'spd', stages: -1 }],
+  }),
+  reikon_giri: M({
+    id: 'reikon_giri', name: 'れいこんぎり', type: 'ghost', category: 'physical', power: 75,
+    startup: 16, active: 5, recovery: 22, cancelFrom: 12, cooldown: 340,
+    shape: { kind: 'arc', range: 3.3, halfDeg: 75 }, stepIn: 2.0, poise: 22,
+  }),
+  yomi_no_kane: M({
+    id: 'yomi_no_kane', name: 'よみのかね', type: 'ghost', category: 'special', power: 85,
+    startup: 34, active: 5, recovery: 28, cooldown: 540,
+    shape: { kind: 'ring', radius: 5.2 }, poise: 26, armor: true,
+  }),
+  // ── ドラゴン ──
+  ryuu_no_tsume: M({
+    id: 'ryuu_no_tsume', name: 'りゅうのつめ', type: 'dragon', category: 'physical', power: 65,
+    startup: 14, active: 5, recovery: 20, cancelFrom: 10, cooldown: 280,
+    shape: { kind: 'arc', range: 3.4, halfDeg: 70 }, stepIn: 1.8, poise: 18,
+  }),
+  ryuu_no_ibuki: M({
+    id: 'ryuu_no_ibuki', name: 'りゅうのいぶき', type: 'dragon', category: 'special', power: 70,
+    startup: 28, active: 7, recovery: 24, cooldown: 420,
+    shape: { kind: 'beam', length: 12.5, width: 1.6 }, poise: 20,
+    effects: [{ kind: 'status', status: 'par', build: 25 }],
+  }),
+  ryuu_tosshin: M({
+    id: 'ryuu_tosshin', name: 'りゅうとっしん', type: 'dragon', category: 'physical', power: 90,
+    startup: 28, active: 12, recovery: 32, cooldown: 540,
+    shape: { kind: 'dash', dist: 11, width: 1.8 }, poise: 30, armor: true,
+  }),
+  hoshi_ryuusei: M({
+    id: 'hoshi_ryuusei', name: 'ほしりゅうせい', type: 'dragon', category: 'special', power: 98,
+    startup: 40, active: 5, recovery: 32, cooldown: 680,
+    shape: { kind: 'spot', radius: 3.6, range: 17 }, poise: 34, armor: true,
+  }),
+  // ── はがね・いわ・あく・フェアリー強化 ──
+  kagami_kousen: M({
+    id: 'kagami_kousen', name: 'かがみこうせん', type: 'steel', category: 'special', power: 80,
+    startup: 30, active: 7, recovery: 26, cooldown: 480,
+    shape: { kind: 'beam', length: 13.5, width: 1.5 }, poise: 24,
+    effects: [{ kind: 'boost', who: 'foe', stat: 'spd', stages: -1 }],
+  }),
+  ganseki_hou: M({
+    id: 'ganseki_hou', name: 'がんせきほう', type: 'rock', category: 'physical', power: 90,
+    startup: 36, active: 1, recovery: 30, cooldown: 540,
+    shape: { kind: 'shot', speed: 24, radius: 0.78, range: 19 }, poise: 30, armor: true,
+  }),
+  kuro_hadou: M({
+    id: 'kuro_hadou', name: 'くろいはどう', type: 'dark', category: 'special', power: 75,
+    startup: 24, active: 5, recovery: 22, cooldown: 420,
+    shape: { kind: 'ring', radius: 4.5 }, poise: 22,
+  }),
+  hikari_no_wa: M({
+    id: 'hikari_no_wa', name: 'ひかりのわ', type: 'fairy', category: 'special', power: 70,
+    startup: 24, active: 4, recovery: 22, cancelFrom: 12, cooldown: 380,
+    shape: { kind: 'spot', radius: 2.8, range: 15 }, poise: 20,
+  }),
 };
 
 /** 通常攻撃（近接の 3 連。タイプは 種族の 1 つめ。DESIGN §4.5） */
@@ -428,7 +541,7 @@ const L: Record<string, Learn> = {
   ponha: [[1, 'happa_tobashi'], [7, 'tsuru_nagi'], [13, 'komorebi'], [18, 'nekko_tsuki'], [26, 'gabutto_hitokami'], [36, 'yami_uchi'], [42, 'donguri_hou']],
   hokuchi: [[1, 'hinoko_bashiri'], [7, 'moeru_kakeashi'], [13, 'isami_mai'], [18, 'hidaruma_tackle'], [24, 'honoo_no_wa'], [36, 'hagane_issen'], [42, 'kaen_kobushi']],
   pachahashi: [[1, 'awa_dama'], [7, 'mizukiri_yaiba'], [13, 'shibuki_dash'], [18, 'oonami_zabun'], [26, 'suiryuu_hou'], [36, 'rakurai'], [42, 'uzumaki_hadou']],
-  kororin: [[1, 'zutsuki_dash'], [8, 'subashiko_attack'], [16, 'isami_mai'], [24, 'moushin']],
+  kororin: [[1, 'zutsuki_dash'], [8, 'subashiko_attack'], [14, 'gabutto_hitokami'], [18, 'mamori_kamae'], [24, 'moushin'], [32, 'doshin_doshin']],
   tsumujidori: [[1, 'tsumujikaze'], [6, 'zutsuki_dash'], [12, 'kaze_kiri'], [20, 'subashiko_attack'], [28, 'isami_mai'], [32, 'kogarashi_yaiba']],
   watabo: [[1, 'happa_tobashi'], [8, 'hohoemi_kaze'], [14, 'komorebi'], [18, 'nekko_tsuki'], [30, 'hana_fubuki'], [38, 'donguri_hou']],
   numapyon: [[1, 'mizu_haji'], [8, 'doronko_tackle'], [14, 'awa_dama'], [20, 'shunkan_jab'], [24, 'oshidashi'], [32, 'oonami_zabun']],
@@ -438,8 +551,30 @@ const L: Record<string, Learn> = {
   urinbo: [[1, 'zutsuki_dash'], [8, 'doronko_tackle'], [15, 'kiba_age'], [22, 'jinari_dama'], [28, 'moushin'], [34, 'daichi_unari']],
   dontsuku: [[1, 'pachipachi_inazuma'], [8, 'zutsuki_dash'], [14, 'ikazuchi_ya'], [20, 'rakurai'], [26, 'biribiri_punch'], [30, 'oshidashi'], [36, 'doshin_doshin']],
   pokapii: [[1, 'hibana_tsubute'], [8, 'zutsuki_dash'], [14, 'hi_no_tama'], [22, 'honoo_no_wa'], [28, 'nukunuku'], [34, 'kaen_kobushi']],
-  jariko: [[1, 'ishikoro_nage'], [8, 'zutsuki_dash'], [15, 'iwa_otoshi'], [22, 'mamori_kamae'], [28, 'doshin_doshin']],
+  jariko: [[1, 'ishikoro_nage'], [8, 'doku_hari'], [15, 'iwa_otoshi'], [22, 'mamori_kamae'], [28, 'doshin_doshin'], [34, 'hedoro_dama'], [40, 'ganseki_hou']],
   runemask: [[1, 'nen_dama'], [1, 'iwa_otoshi'], [20, 'yuragi_nenpa'], [28, 'rune_hikari'], [34, 'mamori_kamae']],
+  // ── P3 / P4 新系統 ──
+  samidare: [[1, 'awa_dama'], [8, 'happa_tobashi'], [15, 'mizukiri_yaiba'], [22, 'komorebi'], [28, 'uzumaki_hadou'], [36, 'suiryuu_hou']],
+  fubukimashira: [[1, 'kouri_tsubute'], [8, 'shunkan_jab'], [15, 'chonchon_geri'], [22, 'tsurara_otoshi'], [30, 'oshidashi'], [38, 'fubuki_arashi']],
+  furappe: [[1, 'hohoemi_kaze'], [8, 'kogoeru_kaze'], [16, 'hikari_no_wa'], [24, 'reitou_kousen'], [32, 'hana_fubuki'], [40, 'fubuki_arashi']],
+  tsuraragi: [[1, 'kouri_tsubute'], [8, 'kurogane_tsume'], [16, 'tsurara_otoshi'], [24, 'isami_mai'], [32, 'hagane_issen'], [40, 'reitou_kousen']],
+  ginsetsu: [[1, 'kogoeru_kaze'], [10, 'yuragi_nenpa'], [20, 'reitou_kousen'], [30, 'rune_hikari'], [38, 'fubuki_arashi']],
+  dokugasa: [[1, 'doku_hari'], [8, 'happa_tobashi'], [16, 'doku_kiri'], [22, 'komorebi'], [28, 'nekko_tsuki'], [34, 'hedoro_dama']],
+  birikura: [[1, 'pachipachi_inazuma'], [7, 'doku_hari'], [14, 'doku_kiri'], [20, 'ikazuchi_ya'], [26, 'hedoro_dama'], [34, 'rakurai']],
+  yunohana: [[1, 'hibana_tsubute'], [8, 'doku_kiri'], [16, 'hi_no_tama'], [24, 'nukunuku'], [30, 'hedoro_dama'], [36, 'honoo_no_wa']],
+  bonbori: [[1, 'hinoko_bashiri'], [7, 'onibi_mai'], [14, 'hi_no_tama'], [20, 'kage_dama'], [28, 'honoo_no_wa'], [36, 'yomi_no_kane']],
+  tsukigane: [[1, 'kurogane_tsume'], [10, 'onibi_mai'], [18, 'mamori_kamae'], [24, 'kagami_kousen'], [32, 'yomi_no_kane'], [40, 'hagane_issen']],
+  karamusha: [[1, 'shunkan_jab'], [8, 'reikon_giri'], [16, 'chonchon_geri'], [24, 'isami_mai'], [32, 'yami_uchi'], [40, 'oshidashi']],
+  tekage: [[1, 'gabutto_hitokami'], [8, 'onibi_mai'], [15, 'kage_dama'], [22, 'kuro_hadou'], [30, 'yami_uchi'], [38, 'yomi_no_kane']],
+  kintsugi: [[1, 'nen_dama'], [8, 'doronko_tackle'], [16, 'yuragi_nenpa'], [24, 'jinari_dama'], [32, 'rune_hikari'], [40, 'daichi_unari']],
+  kumotatsu: [[1, 'ryuu_no_tsume'], [10, 'hohoemi_kaze'], [18, 'ryuu_no_ibuki'], [26, 'hikari_no_wa'], [34, 'ryuu_tosshin'], [42, 'hoshi_ryuusei']],
+  enzan: [[1, 'kaen_kobushi'], [10, 'jinari_dama'], [20, 'hidaruma_tackle'], [30, 'daichi_unari'], [40, 'honoo_no_wa']],
+  kagamimori: [[1, 'kurogane_tsume'], [10, 'hikari_no_wa'], [20, 'mamori_kamae'], [28, 'kagami_kousen'], [36, 'hagane_issen'], [44, 'hana_fubuki']],
+  amakakeru: [[1, 'kaze_kiri'], [12, 'ryuu_no_ibuki'], [22, 'kogarashi_yaiba'], [34, 'ryuu_tosshin'], [44, 'hoshi_ryuusei']],
+  ryuugane: [[1, 'kurogane_tsume'], [10, 'ryuu_no_tsume'], [20, 'kagami_kousen'], [30, 'hagane_issen'], [40, 'ryuu_tosshin']],
+  hoshiryu: [[1, 'nen_dama'], [10, 'ryuu_no_ibuki'], [20, 'rune_hikari'], [32, 'hoshi_ryuusei'], [42, 'hikari_no_wa']],
+  kagegatana: [[1, 'kurogane_tsume'], [10, 'gabutto_hitokami'], [18, 'reikon_giri'], [26, 'yami_uchi'], [34, 'hagane_issen']],
+  shiroganezuru: [[1, 'kouri_tsubute'], [10, 'kaze_kiri'], [18, 'kogoeru_kaze'], [26, 'kogarashi_yaiba'], [34, 'reitou_kousen'], [42, 'fubuki_arashi']],
 };
 
 type Row = [id: string, name: string, types: TypeId[], base: SpeciesDef['base'], size: SizeClass, shape: BodyShape,
@@ -457,8 +592,10 @@ const ROWS: Row[] = [
   ['pachahashi', 'パチャハシ', ['water'], [50, 48, 52, 58, 56, 45], 'S', 'bird', 'ranged', 'pachahashi', 45, 62, 'medium_slow', ['namihashi', 16]],
   ['namihashi', 'ナミハシ', ['water'], [65, 62, 68, 78, 72, 60], 'M', 'bird', 'ranged', 'pachahashi', 45, 142, 'medium_slow', ['narukamo', 36]],
   ['narukamo', 'ナルカモ', ['water', 'electric'], [88, 65, 84, 118, 95, 80], 'L', 'bird', 'ranged', 'pachahashi', 45, 265, 'medium_slow'],
-  // 野に いる もの
-  ['kororin', 'コロリン', ['normal'], [50, 48, 42, 35, 42, 68], 'S', 'blob', 'melee', 'kororin', 255, 52, 'medium_fast'],
+  // 野に いる もの（そうげん・みなと）
+  ['kororin', 'コロリン', ['normal'], [50, 48, 42, 35, 42, 68], 'S', 'blob', 'melee', 'kororin', 255, 52, 'medium_fast', ['nebukuro', 18]],
+  ['nebukuro', 'ネブクロ', ['normal'], [140, 74, 68, 36, 92, 40], 'L', 'biped', 'melee', 'kororin', 45, 220, 'medium_fast'],
+  ['chunpi', 'チュンピ', ['normal', 'flying'], [40, 45, 40, 35, 35, 60], 'S', 'bird', 'melee', 'tsumujidori', 255, 50, 'medium_slow', ['tsumujidori', 14]],
   ['tsumujidori', 'ツムジドリ', ['normal', 'flying'], [62, 70, 58, 50, 52, 98], 'M', 'bird', 'melee', 'tsumujidori', 120, 122, 'medium_slow', ['kazamidori', 32]],
   ['kazamidori', 'カザミドリ', ['normal', 'flying'], [68, 108, 64, 52, 76, 127], 'M', 'bird', 'melee', 'tsumujidori', 45, 230, 'medium_slow'],
   ['watabo', 'ワタボウシ', ['grass'], [55, 40, 50, 60, 60, 25], 'S', 'biped', 'ranged', 'watabo', 235, 56, 'medium_fast', ['watagumo', 18]],
@@ -466,6 +603,7 @@ const ROWS: Row[] = [
   ['watahime', 'ワタヒメ', ['grass', 'fairy'], [92, 48, 84, 106, 122, 58], 'M', 'biped', 'ranged', 'watabo', 45, 225, 'medium_fast'],
   ['numapyon', 'ヌマピョン', ['water'], [55, 55, 50, 45, 40, 45], 'S', 'quadruped', 'ranged', 'numapyon', 200, 56, 'medium_slow', ['sumougaeru', 24]],
   ['sumougaeru', 'スモウガエル', ['water', 'fighting'], [108, 118, 92, 42, 75, 60], 'M', 'biped', 'melee', 'numapyon', 45, 220, 'medium_slow'],
+  ['samidare', 'サミダレ', ['water', 'grass'], [78, 72, 74, 108, 96, 86], 'M', 'biped', 'ranged', 'samidare', 75, 195, 'medium_fast'],
   ['chikari', 'チカリ', ['bug', 'electric'], [45, 40, 45, 60, 50, 50], 'S', 'floater', 'ranged', 'chikari', 190, 56, 'erratic', ['hikarimai', 22]],
   ['hikarimai', 'ヒカリマイ', ['bug', 'electric'], [60, 45, 55, 122, 91, 132], 'M', 'biped', 'ranged', 'chikari', 45, 220, 'erratic'],
   ['kamakko', 'カマッコ', ['bug'], [55, 70, 45, 30, 40, 60], 'M', 'biped', 'melee', 'kamakko', 180, 58, 'medium_fast', ['kamakenpou', 28]],
@@ -478,8 +616,37 @@ const ROWS: Row[] = [
   ['naridaiko', 'ナリダイコ', ['electric', 'fighting'], [100, 130, 90, 90, 75, 30], 'L', 'biped', 'melee', 'dontsuku', 45, 220, 'medium_fast'],
   ['pokapii', 'ポカピー', ['fire'], [65, 50, 55, 45, 50, 35], 'S', 'quadruped', 'melee', 'pokapii', 190, 58, 'medium_fast', ['yuagari', 34]],
   ['yuagari', 'ユアガリ', ['fire', 'normal'], [145, 75, 82, 85, 93, 25], 'L', 'quadruped', 'melee', 'pokapii', 45, 225, 'medium_fast'],
-  ['jariko', 'ジャリコ', ['rock'], [50, 60, 70, 25, 35, 40], 'S', 'blob', 'melee', 'jariko', 200, 55, 'medium_slow'],
+  ['jariko', 'ジャリコ', ['rock'], [50, 60, 70, 25, 35, 40], 'S', 'blob', 'melee', 'jariko', 200, 55, 'medium_slow', ['kiraseki', 22]],
+  ['kiraseki', 'キラセキ', ['rock'], [65, 85, 100, 50, 60, 50], 'M', 'biped', 'melee', 'jariko', 120, 135, 'medium_slow', ['iouseki', 36]],
+  ['iouseki', 'イオウセキ', ['rock', 'poison'], [92, 114, 124, 78, 86, 46], 'L', 'biped', 'melee', 'jariko', 45, 240, 'medium_slow'],
   ['runemask', 'ルーンマスク', ['rock', 'psychic'], [72, 90, 128, 100, 100, 20], 'M', 'floater', 'ranged', 'runemask', 45, 185, 'slow'],
+  // ── ゆきやま・ちくりん・どく・ゴースト・あく ──
+  ['fubukimashira', 'フブキマシラ', ['ice', 'fighting'], [92, 132, 82, 42, 70, 92], 'L', 'biped', 'melee', 'fubukimashira', 45, 225, 'medium_slow'],
+  ['furappe', 'フラッペ', ['ice', 'fairy'], [76, 48, 72, 124, 105, 80], 'M', 'floater', 'ranged', 'furappe', 45, 225, 'fast'],
+  ['tsuraragi', 'ツララギ', ['ice', 'steel'], [68, 126, 108, 42, 66, 95], 'M', 'biped', 'melee', 'tsuraragi', 60, 180, 'medium_slow'],
+  ['shiroganezuru', 'シロガネヅル', ['ice', 'flying'], [82, 72, 76, 118, 96, 112], 'L', 'bird', 'ranged', 'shiroganezuru', 45, 240, 'medium_slow'],
+  ['dokugasa', 'ドクガサ', ['grass', 'poison'], [118, 76, 98, 86, 102, 25], 'M', 'biped', 'ranged', 'dokugasa', 45, 220, 'medium_fast'],
+  ['birikura', 'ビリクラ', ['electric', 'poison'], [45, 35, 40, 65, 55, 50], 'S', 'floater', 'ranged', 'birikura', 190, 56, 'medium_fast', ['dengasa', 24]],
+  ['dengasa', 'デンガサ', ['electric', 'poison'], [76, 48, 74, 122, 107, 78], 'M', 'floater', 'ranged', 'birikura', 45, 220, 'medium_fast'],
+  ['yunohana', 'ユノハナ', ['fire', 'poison'], [88, 50, 88, 114, 95, 70], 'M', 'biped', 'ranged', 'yunohana', 75, 180, 'medium_fast'],
+  ['bonbori', 'ボンボリ', ['ghost', 'fire'], [45, 30, 45, 70, 55, 45], 'S', 'floater', 'ranged', 'bonbori', 190, 56, 'medium_slow', ['yomiakari', 26]],
+  ['yomiakari', 'ヨミアカリ', ['ghost', 'fire'], [66, 45, 70, 134, 95, 100], 'M', 'floater', 'ranged', 'bonbori', 45, 225, 'medium_slow'],
+  ['tsukigane', 'ツキガネ', ['steel', 'ghost'], [98, 88, 145, 58, 101, 20], 'M', 'floater', 'melee', 'tsukigane', 45, 185, 'slow'],
+  ['karamusha', 'カラムシャ', ['ghost', 'fighting'], [60, 100, 90, 50, 65, 55], 'M', 'biped', 'melee', 'karamusha', 45, 144, 'slow', ['oboromusha', 34]],
+  ['oboromusha', 'オボロムシャ', ['ghost', 'fighting'], [88, 132, 98, 72, 98, 112], 'L', 'biped', 'melee', 'karamusha', 45, 270, 'slow'],
+  ['tekage', 'テカゲ', ['dark'], [45, 55, 40, 55, 45, 60], 'S', 'quadruped', 'melee', 'tekage', 190, 58, 'medium_fast', ['kageegitsune', 24]],
+  ['kageegitsune', 'カゲエギツネ', ['dark', 'ghost'], [62, 55, 58, 124, 81, 120], 'M', 'quadruped', 'ranged', 'tekage', 45, 225, 'medium_fast'],
+  ['kagegatana', 'カゲガタナ', ['dark', 'steel'], [74, 128, 86, 62, 74, 116], 'M', 'biped', 'melee', 'kagegatana', 45, 240, 'medium_slow'],
+  ['kintsugi', 'キンツギ', ['ground', 'psychic'], [95, 72, 125, 98, 90, 25], 'M', 'blob', 'ranged', 'kintsugi', 45, 185, 'slow'],
+  // ── ドラゴン・ヌシ・でんせつ級 ──
+  ['kumotatsu', 'クモタツ', ['dragon'], [65, 90, 70, 75, 65, 55], 'M', 'quadruped', 'melee', 'kumotatsu', 45, 144, 'slow', ['unryu', 42]],
+  ['unryu', 'ウンリュウ', ['dragon', 'fairy'], [98, 124, 90, 108, 92, 88], 'XL', 'serpent', 'ranged', 'kumotatsu', 45, 270, 'slow'],
+  ['ryuugane', 'リュウガネ', ['dragon', 'steel'], [96, 126, 118, 86, 84, 70], 'L', 'bird', 'melee', 'ryuugane', 30, 270, 'slow'],
+  ['hoshiryu', 'ホシリュウ', ['dragon', 'psychic'], [90, 82, 84, 134, 106, 94], 'L', 'bird', 'ranged', 'hoshiryu', 30, 270, 'slow'],
+  ['ginsetsu', 'ギンセツ', ['ice', 'psychic'], [82, 58, 78, 136, 124, 102], 'XL', 'quadruped', 'ranged', 'ginsetsu', 15, 300, 'slow'],
+  ['enzan', 'エンザン', ['fire', 'ground'], [105, 134, 112, 95, 72, 62], 'XL', 'quadruped', 'melee', 'enzan', 15, 300, 'slow'],
+  ['kagamimori', 'カガミモリ', ['steel', 'fairy'], [96, 116, 132, 62, 104, 65], 'XL', 'biped', 'melee', 'kagamimori', 15, 300, 'slow'],
+  ['amakakeru', 'アマカケル', ['dragon', 'flying'], [105, 140, 100, 130, 100, 105], 'XL', 'bird', 'ranged', 'amakakeru', 12, 340, 'slow'],
 ];
 
 export const SPECIES: Record<string, SpeciesDef> = {};
