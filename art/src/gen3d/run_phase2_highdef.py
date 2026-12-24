@@ -59,6 +59,34 @@ SPECIES_SPEC = {
     "borudogu":     dict(height=1.45, tris=8000, arch="biped_heavy",     rig_style="biped_tail",   rebake="front_back",         hover=0.0, uniques=["earth_stomp", "chest_drum"]),
     "tsundora":     dict(height=2.25, tris=8400, arch="quadruped_heavy", rig_style="quadruped",    rebake="body_side_head_fb",  hover=0.0, uniques=["earth_stomp"]),
     "yabusame":     dict(height=1.85, tris=8200, arch="biped_agile",     rig_style="biped_tail",   rebake="front_back",         hover=0.0, uniques=["blade_combo"]),
+    # ── Batch 2 Wave 3A: 飛行・水上ライド上位 (6) ──
+    "niegama":      dict(height=1.80, tris=8200, arch="quadruped_heavy", rig_style="quadruped",    rebake="front_back",         hover=0.0, uniques=["earth_stomp", "splash_shake"]),
+    "yatatori":     dict(height=1.85, tris=8200, arch="bird",            rig_style="bird",         rebake="front_back",         hover=0.0, uniques=["takeoff", "fly_loop", "land", "dive_attack"]),
+    "irodori":      dict(height=1.70, tris=8200, arch="bird",            rig_style="bird",         rebake="front_back",         hover=0.0, uniques=["takeoff", "fly_loop", "land", "joy_twirl"]),
+    "arashiwashi":  dict(height=1.95, tris=8400, arch="bird",            rig_style="bird",         rebake="front_back",         hover=0.0, uniques=["takeoff", "fly_loop", "land", "dive_attack"]),
+    "minasoko":     dict(height=1.55, tris=8200, arch="quadruped_heavy", rig_style="quadruped",    rebake="body_side_head_fb",  hover=0.0, uniques=["swim_dash", "splash_shake"]),
+    "shiokaze":     dict(height=2.15, tris=8500, arch="winged_dragon",   rig_style="winged_dragon",rebake="front_back",         hover=0.0, uniques=["takeoff", "fly_loop", "land", "dive_attack"]),
+    # ── Batch 2 Wave 3B: 飛行・水上ライド中堅 (6) ──
+    "sunahayate":   dict(height=1.85, tris=8200, arch="bird",            rig_style="bird",         rebake="front_back",         hover=0.0, uniques=["takeoff", "fly_loop", "land", "dive_attack"]),
+    "nagiuta":      dict(height=1.65, tris=8000, arch="bird",            rig_style="manta_wing",   rebake="front_back",         hover=0.0, uniques=["spirit_glide", "pulse_rise", "joy_twirl"]),
+    "tekkougyo":    dict(height=1.85, tris=8400, arch="spirit_floater",  rig_style="whale",        rebake="quadruped_side_eye", hover=0.0, uniques=["swim_dash", "splash_shake"]),
+    "birisuzume":   dict(height=1.35, tris=7800, arch="bird",            rig_style="bird",         rebake="front_back",         hover=0.0, uniques=["takeoff", "fly_loop", "land", "dive_attack"]),
+    "hauchiwa":     dict(height=1.95, tris=8400, arch="bird",            rig_style="bird",         rebake="front_back",         hover=0.0, uniques=["takeoff", "fly_loop", "land", "blade_combo"]),
+    "kazebukuro":   dict(height=1.70, tris=8200, arch="spirit_floater",  rig_style="floater_arms", rebake="front_back",         hover=0.0, uniques=["spirit_glide", "pulse_rise", "joy_twirl"]),
+    # ── Batch 2 Wave 4A: 飛行・水上ライド多様骨格 (6) ──
+    "koumorigasa":  dict(height=1.65, tris=8200, arch="bird",            rig_style="manta_wing",   rebake="front_back",         hover=0.0, uniques=["takeoff", "fly_loop", "land", "spirit_glide"]),
+    "mizusashi":    dict(height=1.55, tris=8000, arch="bird",            rig_style="bird",         rebake="front_back",         hover=0.0, uniques=["takeoff", "fly_loop", "land", "dive_attack"]),
+    "raiun":        dict(height=1.70, tris=8200, arch="bird",            rig_style="manta_wing",   rebake="front_back",         hover=0.0, uniques=["takeoff", "fly_loop", "land", "pulse_rise"]),
+    "tamategame":   dict(height=1.65, tris=8200, arch="quadruped_heavy", rig_style="quadruped",    rebake="body_side_head_fb",  hover=0.0, uniques=["swim_dash", "splash_shake"]),
+    "tenkuuki":     dict(height=1.75, tris=8200, arch="bird",            rig_style="manta_wing",   rebake="front_back",         hover=0.0, uniques=["takeoff", "fly_loop", "land", "dive_attack"]),
+    "tsuruhashigi": dict(height=1.90, tris=8200, arch="bird",            rig_style="bird",         rebake="front_back",         hover=0.0, uniques=["takeoff", "fly_loop", "land", "dive_attack"]),
+    # ── Batch 2 Wave 4B: 飛行・水上ライド完遂＋マホロバ (6) ──
+    "fuuriri":      dict(height=1.60, tris=8000, arch="spirit_floater",  rig_style="floater_tail", rebake="front_back",         hover=0.0, uniques=["spirit_glide", "pulse_rise", "joy_twirl"]),
+    "hanzaki":      dict(height=1.50, tris=8000, arch="quadruped_heavy", rig_style="quadruped",    rebake="body_side_head_fb",  hover=0.0, uniques=["swim_dash", "splash_shake"]),
+    "namitobi":     dict(height=1.65, tris=8200, arch="bird",            rig_style="manta_wing",   rebake="body_side_head_fb",  hover=0.0, uniques=["takeoff", "fly_loop", "land", "swim_dash"]),
+    "orifune":      dict(height=1.70, tris=8200, arch="spirit_floater",  rig_style="whale",        rebake="quadruped_side_eye", hover=0.0, uniques=["swim_dash", "spirit_glide"]),
+    "senbazuru":    dict(height=1.95, tris=8400, arch="bird",            rig_style="bird",         rebake="front_back",         hover=0.0, uniques=["takeoff", "fly_loop", "land", "joy_twirl"]),
+    "mahoroba":     dict(height=1.85, tris=8400, arch="spirit_floater",  rig_style="floater_tuft", rebake="front_back",         hover=0.0, uniques=["spirit_glide", "pulse_rise"]),
 }
 
 
