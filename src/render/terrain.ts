@@ -74,9 +74,9 @@ export function buildTerrain(zone: Zone): TerrainView {
   const biome = zone.def.biome ?? 'meadow';
   const texName = zone.def.kind === 'town' ? 'ground_cobble'
     : biome === 'snow' ? 'ground_snow'
-    : biome === 'harbor' ? 'ground_sand'
+    : biome === 'harbor' || biome === 'canyon' ? 'ground_sand'
     : biome === 'volcano' ? 'ground_volcano'
-    : biome === 'sanctum' ? 'ground_crystal'
+    : biome === 'sanctum' || biome === 'ruins' ? 'ground_crystal'
     : 'ground_grass';
   const groundTex = new THREE.TextureLoader().load(`${import.meta.env.BASE_URL}textures/terrain/${texName}.png`);
   groundTex.wrapS = groundTex.wrapT = THREE.RepeatWrapping;
@@ -113,6 +113,12 @@ export function buildTerrain(zone: Zone): TerrainView {
     ? { a: 0x5c504e, b: 0x4c4244, dark: 0x7a4432, dirt: 0x946a54, rock: 0x3a3438, sand: 0x6e544a, snow: 0xb05834 }
     : biome === 'sanctum'
     ? { a: 0x5ea88a, b: 0x7cc4a6, dark: 0x4a7e78, dirt: 0xd2cde4, rock: 0x74709c, sand: 0xa2d6d8, snow: 0xe8ecff }
+    : biome === 'canyon'
+    ? { a: 0xc87a4e, b: 0xb46842, dark: 0x86563a, dirt: 0xdca06a, rock: 0x7d4c38, sand: 0xe4b878, snow: 0xeed0a0 }
+    : biome === 'mist'
+    ? { a: 0x4c6e6a, b: 0x5a7e78, dark: 0x365056, dirt: 0x828c92, rock: 0x4a5264, sand: 0x74888e, snow: 0xb4c8d4 }
+    : biome === 'ruins'
+    ? { a: 0x48567c, b: 0x5c6e98, dark: 0x343c5e, dirt: 0x98a8cc, rock: 0x3e4466, sand: 0x688ab8, snow: 0xcce8ff }
     : { a: 0x6fb04a, b: 0x8cc45a, dark: 0x4f8f3e, dirt: 0xc9a66b, rock: 0x8d8a84, sand: 0xdccb92, snow: 0xe8ecee };
   const grassA = new THREE.Color(pal.a), grassB = new THREE.Color(pal.b), grassDark = new THREE.Color(pal.dark);
   const dirt = new THREE.Color(pal.dirt), rock = new THREE.Color(pal.rock), sand = new THREE.Color(pal.sand), snow = new THREE.Color(pal.snow);

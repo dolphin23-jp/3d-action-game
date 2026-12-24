@@ -1,0 +1,13 @@
+{
+  "loopStart": 29.698322,
+  "loopEnd": 63.975646,
+  "sampleRate": 44100,
+  "loopStartSample": 1309696,
+  "loopEndSample": 2821326,
+  "matchScore": 0.9899,
+  "waveCorr": 0.8645,
+  "source": "mh_mystery.mp3",
+  "tailMs": 500.0,
+  "model": "elevenlabs_music_v2_5",
+  "loudnessTarget": -16.0
+}

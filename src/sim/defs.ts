@@ -4,11 +4,37 @@
  * 技は アクション用の 情報（発生・持続・硬直・当たりの形・クールダウン・体勢の削り）を 持つ（DESIGN §4.6）。
  */
 import type { TypeId } from './types';
+import { PHASE2_SPECIES } from './species_phase2';
 
 export type StatKey = 'hp' | 'atk' | 'def' | 'spa' | 'spd' | 'spe';
 export type BoostKey = 'atk' | 'def' | 'spa' | 'spd' | 'spe';
 export type Stats = Record<StatKey, number>;
 export type StatusId = 'brn' | 'psn' | 'par';
+
+export type NatureId =
+  | 'sunao' | 'ijippari' | 'hikaeme' | 'youki' | 'okubyou'
+  | 'wanpaku' | 'odayaka' | 'yuukan' | 'reisei' | 'zubu';
+
+export interface NatureDef {
+  id: NatureId;
+  name: string;
+  up?: BoostKey;
+  down?: BoostKey;
+}
+
+export const NATURES: Record<NatureId, NatureDef> = {
+  sunao:    { id: 'sunao',    name: 'すなお' },
+  ijippari: { id: 'ijippari', name: 'いじっぱり', up: 'atk', down: 'spa' },
+  hikaeme:  { id: 'hikaeme',  name: 'ひかえめ',   up: 'spa', down: 'atk' },
+  youki:    { id: 'youki',    name: 'ようき',     up: 'spe', down: 'spa' },
+  okubyou:  { id: 'okubyou',  name: 'おくびょう', up: 'spe', down: 'atk' },
+  wanpaku:  { id: 'wanpaku',  name: 'わんぱく',   up: 'def', down: 'spa' },
+  odayaka:  { id: 'odayaka',  name: 'おだやか',   up: 'spd', down: 'atk' },
+  yuukan:   { id: 'yuukan',   name: 'ゆうかん',   up: 'atk', down: 'spe' },
+  reisei:   { id: 'reisei',   name: 'れいせい',   up: 'spa', down: 'spe' },
+  zubu:     { id: 'zubu',     name: 'ずぶとい',   up: 'def', down: 'atk' },
+};
+export const NATURE_IDS: NatureId[] = Object.keys(NATURES) as NatureId[];
 
 export type SizeClass = 'S' | 'M' | 'L' | 'XL';
 /** 体型の 類型（仮モデルの 形と 動きに 使う。ART_PIPELINE §5.4） */
@@ -719,6 +745,9 @@ for (const [id, name, types, base, size, shape, attackStyle, line, catchRate, ex
     ride: RIDES[id],
   };
 }
+for (const sp of PHASE2_SPECIES) {
+  if (!SPECIES[sp.id]) SPECIES[sp.id] = sp;
+}
 
 /** その レベルで 使える 技（覚えた 順の、新しい 4 つ） */
 export function movesAtLevel(s: SpeciesDef, level: number): string[] {
@@ -737,10 +766,10 @@ export const SIZE_RADIUS: Record<SizeClass, number> = { S: 0.42, M: 0.55, L: 0.8
 export const SIZE_HEIGHT: Record<SizeClass, number> = { S: 0.8, M: 1.25, L: 1.9, XL: 2.6 };
 export const SIZE_POISE: Record<SizeClass, number> = { S: 36, M: 60, L: 90, XL: 150 };
 
-/** 能力値（個体値は 31 あつかい、努力値 0、性格の 補正なし。前作の 式） */
-export function calcStats(s: SpeciesDef, level: number): Stats {
+/** 能力値（個体値は 31 あつかい、努力値 0。性格があれば +10%/-10% 補正） */
+export function calcStats(s: SpeciesDef, level: number, nature?: NatureId): Stats {
   const core = (base: number) => Math.floor(((2 * base + 31) * level) / 100);
-  return {
+  const st: Stats = {
     hp: core(s.base[0]) + level + 10,
     atk: core(s.base[1]) + 5,
     def: core(s.base[2]) + 5,
@@ -748,6 +777,12 @@ export function calcStats(s: SpeciesDef, level: number): Stats {
     spd: core(s.base[4]) + 5,
     spe: core(s.base[5]) + 5,
   };
+  const n = nature ? NATURES[nature] : undefined;
+  if (n?.up && n.down && n.up !== n.down) {
+    st[n.up] = Math.floor((st[n.up] * 11) / 10);
+    st[n.down] = Math.max(1, Math.floor((st[n.down] * 9) / 10));
+  }
+  return st;
 }
 
 // ── 成長（前作の src/data/growth.ts と 同じ 式。端末で 結果が 変わる 関数は 使わない） ──

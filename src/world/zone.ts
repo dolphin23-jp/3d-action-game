@@ -37,7 +37,7 @@ export interface PersonDef {
   /** 色あい（同じ モデルを 別人に 見せる） */
   tint?: number;
 }
-export type BiomeId = 'meadow' | 'harbor' | 'snow' | 'volcano' | 'sanctum';
+export type BiomeId = 'meadow' | 'harbor' | 'snow' | 'volcano' | 'sanctum' | 'canyon' | 'mist' | 'ruins';
 export interface TreasureDef {
   key: string;
   x: number;

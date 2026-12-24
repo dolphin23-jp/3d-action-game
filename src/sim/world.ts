@@ -4,11 +4,11 @@
  * 同じ シードと 同じ 入力の 列なら、結果は かならず 同じに なる。
  */
 import {
-  MAX_LEVEL, MOVES, SPECIES, SIZE_POISE, SIZE_RADIUS, basicMelee, basicRanged, calcStats, catchValue, expForLevel, expGain,
+  MAX_LEVEL, MOVES, NATURE_IDS, SPECIES, SIZE_POISE, SIZE_RADIUS, basicMelee, basicRanged, calcStats, catchValue, expForLevel, expGain,
   knownMoves, movesAtLevel, shakeChance, swapMoveOf,
-  type ActionMove, type BoostKey, type RideProfile, type SpeciesDef, type StatusId,
+  type ActionMove, type BoostKey, type NatureId, type RideProfile, type SpeciesDef, type StatusId,
 } from './defs';
-import { clamp, cosDeg, dist, len, mixHash, rngCreate, rngInt, rngNext, sinDeg, type Rng } from './math';
+import { clamp, cosDeg, dist, hash2, len, mixHash, rngCreate, rngInt, rngNext, sinDeg, type Rng } from './math';
 import {
   BTN, MOVE_BTNS, ZERO_INPUT,
   type Actor, type AttackInst, type Ball, type FieldConfig, type Ground, type InputFrame, type Npc, type PartyMember,
@@ -81,8 +81,10 @@ export class World {
 
   private seq = 0;
   private shotSeq = 0;
+  readonly seed: number;
 
   constructor(cfg: WorldConfig) {
+    this.seed = cfg.seed;
     this.rng = rngCreate(cfg.seed);
     this.ground = cfg.ground;
     this.weather = cfg.weather;
@@ -144,14 +146,19 @@ export class World {
   private addActor(side: Side, m: PartyMember): Actor {
     const sp = SPECIES[m.species];
     if (!sp) throw new Error(`種族が ない: ${m.species}`);
-    const stats = calcStats(sp, m.level);
+    const id = this.actors.length;
+    const shiny = m.shiny ?? (side.mode === 'herd' && (hash2(id + 7, this.seed, 991) & 127) === 0);
+    const nature: NatureId | undefined = m.nature ?? (side.mode === 'herd' ? NATURE_IDS[hash2(id + 31, this.seed, 557) % NATURE_IDS.length] : undefined);
+    const heldItem = m.heldItem;
+    const stats = calcStats(sp, m.level, nature);
     const boss = !!m.boss;
     const wild = side.mode === 'herd' && !boss;
     const maxHp = Math.floor(stats.hp * TUNE.hpK * (boss ? TUNE.bossHpK : wild ? TUNE.wildHpK : 1));
     const norm = clamp((sp.base[5] - 20) / 110, 0, 1);
     const maxPoise = Math.floor((SIZE_POISE[sp.size] + (sp.base[2] + sp.base[4]) / 6) * (boss ? 1.6 : 1));
     const cat = sp.base[1] >= sp.base[3] ? 'physical' : 'special';
-    const id = this.actors.length;
+    const swiftSpd = heldItem === 'swift_feather' ? 1.12 : 1;
+    const swiftCd = heldItem === 'swift_feather' ? 1.15 : 1;
     const a: Actor = {
       id, side: side.id, slot: side.party.length, species: sp, level: m.level,
       exp: Math.max(m.exp ?? 0, expForLevel(sp.growth, m.level)), stats, types: sp.types,
@@ -163,9 +170,9 @@ export class World {
       basic: sp.attackStyle === 'melee' ? basicMelee(sp.types[0], cat) : basicRanged(sp.types[0], cat),
       swapMove: swapMoveOf(sp),
       radius: SIZE_RADIUS[sp.size],
-      speed: TUNE.baseSpeed * (TUNE.speedMin + (TUNE.speedMax - TUNE.speedMin) * norm),
-      cdRate: TUNE.cdRateMin + (TUNE.cdRateMax - TUNE.cdRateMin) * norm,
-      boss,
+      speed: TUNE.baseSpeed * (TUNE.speedMin + (TUNE.speedMax - TUNE.speedMin) * norm) * swiftSpd,
+      cdRate: (TUNE.cdRateMin + (TUNE.cdRateMax - TUNE.cdRateMin) * norm) * swiftCd,
+      boss, shiny, nature, heldItem,
       maxHp, hp: maxHp, maxPoise, poise: maxPoise, poiseDelay: 0, breakResist: 0,
       x: 0, z: 0, fx: 0, fz: 1, moving: 0,
       onField: false, fainted: false, state: 'bench', t: 0, attack: null, combo: 0,
@@ -448,6 +455,11 @@ export class World {
       if (--a.statusT <= 0) { a.status = null; a.statusResist = TUNE.statusResistFrames; }
     }
     for (const k of ['brn', 'psn', 'par'] as StatusId[]) if (a.buildup[k] > 0) a.buildup[k] = Math.max(0, a.buildup[k] - 4 / HZ);
+    if (a.heldItem === 'leftovers' && this.mode === 'battle' && !a.fainted && a.hp < a.maxHp && this.frame % 180 === 0) {
+      const amt = Math.max(1, Math.floor(a.maxHp * 0.04));
+      a.hp = Math.min(a.maxHp, a.hp + amt);
+      this.events.push({ t: 'heal', id: a.id, amount: amt });
+    }
 
     // 押した ボタンを 先行うけつけに 入れる
     const want = a.pressed & ACTION_MASK;
@@ -738,6 +750,9 @@ export class World {
     if (crit) mul *= TUNE.critMul;
     if (att.types.includes(m.type)) mul *= TUNE.stab;
     mul *= eff * weatherMul(this.weather, m.type);
+    if (phys && att.heldItem === 'power_band') mul *= 1.15;
+    if (!phys && att.heldItem === 'wise_glasses') mul *= 1.15;
+    if (def.heldItem === 'focus_charm') mul *= 0.90;
     if (phys && att.status === 'brn') mul *= 0.5;
     dmg = Math.max(1, Math.floor(dmg * mul));
     def.hp = Math.max(0, def.hp - dmg);
@@ -765,6 +780,7 @@ export class World {
     if (def.state !== 'break') {
       let cut = m.poise * eff;
       if (def.breakResist > 0) cut *= TUNE.breakResistMul;
+      if (def.heldItem === 'focus_charm') cut *= 0.75;
       def.poise -= cut;
       def.poiseDelay = TUNE.poiseRegenDelay;
       if (def.poise <= 0) {
@@ -847,11 +863,13 @@ export class World {
 
   /** レベルや 種族が 変わった あと、能力を 計算しなおす（HP は 増えた ぶんだけ 増える） */
   private refit(a: Actor, sp: SpeciesDef): void {
-    const stats = calcStats(sp, a.level);
+    const stats = calcStats(sp, a.level, a.nature);
     const wild = this.sides[a.side].mode === 'herd' && !a.boss;
     const maxHp = Math.floor(stats.hp * TUNE.hpK * (a.boss ? TUNE.bossHpK : wild ? TUNE.wildHpK : 1));
     const norm = clamp((sp.base[5] - 20) / 110, 0, 1);
     const cat = sp.base[1] >= sp.base[3] ? 'physical' : 'special';
+    const swiftSpd = a.heldItem === 'swift_feather' ? 1.12 : 1;
+    const swiftCd = a.heldItem === 'swift_feather' ? 1.15 : 1;
     if (!a.fainted) a.hp = Math.min(maxHp, a.hp + Math.max(0, maxHp - a.maxHp));
     a.species = sp; a.stats = stats; a.types = sp.types; a.maxHp = maxHp;
     a.maxPoise = Math.floor((SIZE_POISE[sp.size] + (sp.base[2] + sp.base[4]) / 6) * (a.boss ? 1.6 : 1));
@@ -859,8 +877,8 @@ export class World {
     a.basic = sp.attackStyle === 'melee' ? basicMelee(sp.types[0], cat) : basicRanged(sp.types[0], cat);
     a.swapMove = swapMoveOf(sp);
     a.radius = SIZE_RADIUS[sp.size];
-    a.speed = TUNE.baseSpeed * (TUNE.speedMin + (TUNE.speedMax - TUNE.speedMin) * norm);
-    a.cdRate = TUNE.cdRateMin + (TUNE.cdRateMax - TUNE.cdRateMin) * norm;
+    a.speed = TUNE.baseSpeed * (TUNE.speedMin + (TUNE.speedMax - TUNE.speedMin) * norm) * swiftSpd;
+    a.cdRate = (TUNE.cdRateMin + (TUNE.cdRateMax - TUNE.cdRateMin) * norm) * swiftCd;
   }
 
   private checkEvolve(): void {
@@ -900,7 +918,7 @@ export class World {
         b.phase = 'shake'; b.t = 0; b.shakes = 0; b.x = t.x; b.z = t.z;
         t.onField = false; t.attack = null; t.combo = 0; t.moving = 0;
         if (!t.engaged) this.engageGroup(t);
-        this.events.push({ t: 'ballIn', ball: b.id, target: t.id });
+        this.events.push({ t: 'ballIn', ball: b.id, target: t.id, behind });
         continue;
       }
       if (b.t < TUNE.ballShakeFrames) continue;
@@ -959,7 +977,11 @@ export class World {
     t.fainted = true; t.state = 'faint'; t.t = 40; t.hp = 0; t.onField = false; t.engaged = false;
     t.respawnT = TUNE.respawnFrames; t.status = null;
     this.awardExp(t);
-    const mon: PartyMember = { species: t.species.id, level: t.level, moves: t.moves.map((m) => m.id), hpFrac };
+    const mon: PartyMember = {
+      species: t.species.id, level: t.level, moves: t.moves.map((m) => m.id), hpFrac,
+      ...(t.shiny ? { shiny: true } : {}),
+      ...(t.nature ? { nature: t.nature } : {}),
+    };
     const boxed = ps.party.length >= TUNE.partyMax;
     let id = -1;
     if (boxed) this.boxed.push(mon);
@@ -969,7 +991,7 @@ export class World {
       id = a.id;
       if (ps.tag.length < 3) ps.tag.push(ps.party.length - 1);
     }
-    this.events.push({ t: 'caught', id, species: t.species.id, level: t.level, boxed });
+    this.events.push({ t: 'caught', id, species: t.species.id, level: t.level, boxed, shiny: t.shiny });
   }
 
   // ── 手持ちの 出し入れ（画面の 側から 呼ぶ。探索中だけ） ──
@@ -978,8 +1000,24 @@ export class World {
   exportParty(): PartyMember[] {
     return this.sides[0].party.map((id) => {
       const a = this.actors[id];
-      return { species: a.species.id, level: a.level, exp: a.exp, moves: a.moves.map((m) => m.id), hpFrac: a.fainted ? 0 : a.hp / a.maxHp };
+      return {
+        species: a.species.id, level: a.level, exp: a.exp, moves: a.moves.map((m) => m.id),
+        hpFrac: a.fainted ? 0 : a.hp / a.maxHp,
+        ...(a.shiny ? { shiny: true } : {}),
+        ...(a.nature ? { nature: a.nature } : {}),
+        ...(a.heldItem ? { heldItem: a.heldItem } : {}),
+      };
     });
+  }
+
+  /** 手持ちに もちものを 持たせる／外す（以前 持っていた 道具 id を 返す） */
+  setHeldItem(index: number, itemId: string | undefined): string | undefined {
+    const a = this.actors[this.sides[0].party[index]];
+    if (!a) return undefined;
+    const prev = a.heldItem;
+    a.heldItem = itemId;
+    this.refit(a, a.species);
+    return prev;
   }
 
   /** 手持ちの 並びを 変える（order は、いまの 並びの 位置の 列） */

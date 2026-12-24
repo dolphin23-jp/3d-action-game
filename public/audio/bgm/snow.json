@@ -1,0 +1,12 @@
+{
+  "loopStart": 13.490794,
+  "loopEnd": 52.411927,
+  "sampleRate": 44100,
+  "loopStartSample": 594944,
+  "loopEndSample": 2311366,
+  "matchScore": 0.9682,
+  "waveCorr": 0.8158,
+  "source": "snow.mp3",
+  "model": "lyria-3.5",
+  "loudnessTarget": -16.0
+}

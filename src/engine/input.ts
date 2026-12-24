@@ -35,6 +35,10 @@ export class Input {
   ridePressed = false;
   /** ライドモンスター切替（V） */
   rideCyclePressed = false;
+  /** クイック回復（H） */
+  quickHealPressed = false;
+  /** カプセル切替（X） */
+  ballCyclePressed = false;
   /** さいごに 触った 手段（ボタンの 表示を 変える） */
   usingTouch = false;
 
@@ -108,6 +112,8 @@ export class Input {
       if (e.code === 'Enter' || e.code === 'KeyT') this.talkPressed = true;
       if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.key === 'Shift') this.ridePressed = true;
       if (e.code === 'KeyV') this.rideCyclePressed = true;
+      if (e.code === 'KeyH') this.quickHealPressed = true;
+      if (e.code === 'KeyX') this.ballCyclePressed = true;
       if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
     });
     window.addEventListener('keyup', (e) => this.keys.delete(e.code));

@@ -1,0 +1,12 @@
+{
+  "loopStart": 5.36381,
+  "loopEnd": 65.364853,
+  "sampleRate": 44100,
+  "loopStartSample": 236544,
+  "loopEndSample": 2882590,
+  "matchScore": 0.9943,
+  "waveCorr": 0.8579,
+  "source": "rival_battle.mp3",
+  "model": "elevenlabs_music_v2_5",
+  "loudnessTarget": -15.0
+}

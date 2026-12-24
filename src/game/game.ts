@@ -17,7 +17,7 @@ import { Dialog } from '../ui/dialog';
 import { Hud, portraitUrl, type HudCtx } from '../ui/hud';
 import { buildZone, type ExitDef, type Person, type Spring, type Switch, type Treasure, type Zone } from '../world/zone';
 import { STARTER_LEVEL, TEST_PARTY, ZONES } from '../world/zones';
-import { BALLS, ITEMS } from './items';
+import { BALLS, HEALS, ITEMS } from './items';
 import { openBox, openEnding, openMainMenu, openShop, openStarter } from './menus';
 import { clearSave, loadSave, newSave, storeSave, type SaveData } from './save';
 
@@ -136,6 +136,8 @@ export class Game {
     this.hud.onMapButton = () => { if (this.busy === 0 && this.started) openMainMenu(this, 'map'); };
     this.hud.onRideButton = () => { if (this.busy === 0 && this.started) this.handleRideToggle(); };
     this.hud.onRideCycleButton = () => { if (this.busy === 0 && this.started) this.handleRideCycle(); };
+    this.hud.onQuickHealButton = () => { if (this.busy === 0 && this.started) this.handleQuickHeal(); };
+    this.hud.onBallCycleButton = () => { if (this.busy === 0 && this.started) this.handleBallCycle(); };
     this.loadOptions();
     this.buildWorld(this.save.zone, this.save.x >= 0 ? { x: this.save.x, z: this.save.z } : null);
     this.scene.env.tod = this.save.tod;
@@ -278,10 +280,10 @@ export class Game {
     const legends = ['unryu', 'amakakeru', 'kagamimori'].filter((id) => (this.save.dex[id] ?? 0) >= 2).length;
     if (legends < 3) return `「テンキュウの せいどう」で 3体の伝説モンスターに挑もう（捕獲 ${legends}/3）`;
     const got = Object.values(this.save.dex).filter((v) => v >= 2).length;
-    return `全 61 種ずかんコンプリートを目指そう（捕獲 ${got}/${Object.keys(SPECIES).length}）`;
+    return `全 ${Object.keys(SPECIES).length} 種ずかんコンプリートを目指そう（捕獲 ${got}/${Object.keys(SPECIES).length}）`;
   }
 
-  /** 使う カプセルを 計算に 伝える（持っていない 種類なら、持っている 物に かえる） */
+  /** 使う カプセルと 回復薬の 数を 計算・画面へ 伝える */
   syncBalls(): void {
     const s = this.save;
     if (!(s.items[s.ball] > 0)) s.ball = BALLS.find((b) => s.items[b] > 0) ?? 'capsule';
@@ -289,6 +291,7 @@ export class Game {
     this.world.ballBonus = ITEMS[s.ball].ball ?? 1;
     this.ctx.balls = this.world.ballCount;
     this.ctx.ballName = ITEMS[s.ball].name;
+    this.ctx.heals = HEALS.reduce((sum, id) => sum + (s.items[id] ?? 0), 0);
   }
 
   // ── ゾーン ──
@@ -373,6 +376,37 @@ export class Game {
     this.sfx.rideMount(true);
     void this.ensure(next.id);
     this.hud.say(`${next.name}に 乗り換えた！（${next.ride!.feel}）`, 2.0, true);
+  }
+
+  private handleQuickHeal(): void {
+    const s = this.save, w = this.world;
+    const act = w.playerActive();
+    if (!act || act.fainted || act.hp >= act.maxHp) { this.sfx.deny(); return; }
+    const idx = w.playerSide().party.indexOf(act.id);
+    if (idx < 0) return;
+    // HP 残量に応じて最適な回復薬を自動選択
+    const missing = 1 - act.hp / act.maxHp;
+    const order = missing > 0.65 ? ['elixir', 'good_potion', 'potion'] : ['potion', 'good_potion', 'elixir'];
+    const id = order.find((k) => (s.items[k] ?? 0) > 0);
+    if (!id) { this.sfx.deny(); this.hud.say('回復薬が ない！', 1.2, true); return; }
+    const it = ITEMS[id];
+    if (!w.useHeal(idx, it.heal ?? 0.4, false)) { this.sfx.deny(); return; }
+    s.items[id]--;
+    this.sfx.rest();
+    this.syncBalls();
+    this.persist();
+    this.hud.say(`${it.name}で ${act.species.name}を 回復した！`, 1.4, true);
+  }
+
+  private handleBallCycle(): void {
+    const s = this.save;
+    const owned = BALLS.filter((b) => (s.items[b] ?? 0) > 0);
+    if (owned.length === 0) { this.sfx.deny(); this.hud.say('カプセルを 持っていない', 1.2, true); return; }
+    const cur = owned.indexOf(s.ball);
+    s.ball = owned[(cur + 1) % owned.length];
+    this.syncBalls();
+    this.sfx.select();
+    this.hud.say(`${ITEMS[s.ball].name}（×${s.items[s.ball]}）に 切り替えた`, 1.4, true);
   }
 
   private async startColosseumRound(roundIdx: number): Promise<void> {
@@ -636,8 +670,15 @@ export class Game {
   private pickBgm(force = false): void {
     const w = this.world;
     let id = this.zone.def.bgm ?? '';
-    if (w.npcBattle >= 0) id = this.zone.def.npcs[w.npcBattle]?.role === 'leader' ? 'leader_battle' : 'trainer_battle';
-    else if (w.mode === 'battle' && w.engagedCount() > 0) id = w.actors.some((a) => a.boss && w.isEngaged(a) && w.alive(a)) ? 'legend_battle' : 'wild_battle';
+    if (w.npcBattle >= 0) {
+      const def = this.zone.def.npcs[w.npcBattle];
+      const key = def?.key ?? '';
+      if (key.includes('kurogane')) id = 'villain_battle';
+      else if (key.startsWith('rival_')) id = 'rival_battle';
+      else id = def?.role === 'leader' ? 'leader_battle' : 'trainer_battle';
+    } else if (w.mode === 'battle' && w.engagedCount() > 0) {
+      id = w.actors.some((a) => a.boss && w.isEngaged(a) && w.alive(a)) ? 'legend_battle' : 'wild_battle';
+    }
     if (force || id) this.bgm.play(id);
   }
 
@@ -766,7 +807,18 @@ export class Game {
             break;
           case 'rest': this.sfx.rest(); this.persist(); break;
           case 'levelup': this.sfx.levelUp(); break;
-          case 'evolve': this.sfx.evolve(); this.see(e.to, 2); void this.ensure(e.to); break;
+          case 'evolve': {
+            this.sfx.evolve();
+            this.see(e.to, 2);
+            void this.ensure(e.to);
+            const evA = w.actors[e.id];
+            if (evA) {
+              const ey = this.zone.heightAt(evA.x, evA.z);
+              this.scene.vfx.onRideJump(evA.x, ey, evA.z, 'fly');
+              this.scene.addShake(0.28);
+            }
+            break;
+          }
           case 'ballThrow': this.sfx.ballThrow(); this.ctx.balls = w.ballCount; break;
           case 'ballIn': this.sfx.ballIn(); break;
           case 'ballShake': this.sfx.ballShake(); break;
@@ -775,6 +827,7 @@ export class Game {
           case 'caught': {
             this.sfx.caught();
             this.see(e.species, 2);
+            if (e.shiny) this.save.flags[`shiny_${e.species}`] = 1;
             if (w.actors[e.id]?.boss) this.save.flags[`caught_${this.zone.def.id}_${e.species}`] = 1;
             void this.ensure(e.species);
             this.persist();
@@ -942,6 +995,10 @@ export class Game {
     inp.ridePressed = false;
     const rideCycleKey = inp.rideCyclePressed;
     inp.rideCyclePressed = false;
+    const healKey = inp.quickHealPressed;
+    inp.quickHealPressed = false;
+    const ballCycleKey = inp.ballCyclePressed;
+    inp.ballCyclePressed = false;
     if (inp.pausePressed) {
       inp.pausePressed = false;
       if (this.hud.menuOpen) this.hud.toggleMenu(false);
@@ -957,6 +1014,8 @@ export class Game {
     if (running) {
       if (rideKey && this.world.mode === 'explore') this.handleRideToggle();
       if (rideCycleKey && this.world.mode === 'explore') this.handleRideCycle();
+      if (healKey) this.handleQuickHeal();
+      if (ballCycleKey) this.handleBallCycle();
       this.findTalk();
       if (talkKey && this.world.mode === 'explore' && (this.talkTo || this.nearSwitch || this.nearTreasure || this.nearSpring || this.nearWarp)) this.interact();
     }
