@@ -1,5 +1,42 @@
 {
-  "version": 2,
+  "version": 3,
+  "rig_spec": {
+    "spine_chain": [
+      "body",
+      "spine",
+      "chest",
+      "neck",
+      "head"
+    ],
+    "arm_chain": [
+      "shoulder_L/R",
+      "arm_L/R",
+      "forearm_L/R",
+      "hand_L/R"
+    ],
+    "leg_chain": [
+      "leg_*",
+      "shin_*",
+      "foot_*"
+    ],
+    "wing_chain": [
+      "wing_L/R",
+      "wing_mid_L/R",
+      "wing_tip_L/R",
+      "wing_feather_L/R"
+    ],
+    "tail_chain": [
+      "tail_01",
+      "tail_02",
+      "tail_03",
+      "tail_04"
+    ],
+    "tentacle_chain": [
+      "tuft_1..4",
+      "tuft_1..4_mid",
+      "tuft_1..4_tip"
+    ]
+  },
   "core_clips": [
     "idle",
     "move",
@@ -31,6 +68,26 @@
   "species": {
     "chr_healer": {
       "archetype": "human",
+      "bones": 17,
+      "joint_names": [
+        "body",
+        "head",
+        "arm_L",
+        "arm_R",
+        "leg_L",
+        "leg_R",
+        "spine",
+        "chest",
+        "neck",
+        "shoulder_L",
+        "shoulder_R",
+        "forearm_L",
+        "hand_L",
+        "forearm_R",
+        "hand_R",
+        "shin_L",
+        "shin_R"
+      ],
       "unique_clips": [
         "throw_ball",
         "command",
@@ -54,10 +111,30 @@
         "cheer",
         "talk"
       ],
-      "kb": 1182
+      "kb": 1229
     },
     "chr_keeper": {
       "archetype": "human",
+      "bones": 17,
+      "joint_names": [
+        "body",
+        "head",
+        "arm_L",
+        "arm_R",
+        "leg_L",
+        "leg_R",
+        "spine",
+        "chest",
+        "neck",
+        "shoulder_L",
+        "shoulder_R",
+        "forearm_L",
+        "hand_L",
+        "forearm_R",
+        "hand_R",
+        "shin_L",
+        "shin_R"
+      ],
       "unique_clips": [
         "throw_ball",
         "command",
@@ -81,10 +158,32 @@
         "cheer",
         "talk"
       ],
-      "kb": 1219
+      "kb": 1266
     },
     "chr_player": {
       "archetype": "human",
+      "bones": 19,
+      "joint_names": [
+        "body",
+        "head",
+        "arm_L",
+        "arm_R",
+        "leg_L",
+        "leg_R",
+        "spine",
+        "chest",
+        "neck",
+        "shoulder_L",
+        "shoulder_R",
+        "forearm_L",
+        "hand_L",
+        "forearm_R",
+        "hand_R",
+        "shin_L",
+        "foot_L",
+        "shin_R",
+        "foot_R"
+      ],
       "unique_clips": [
         "throw_ball",
         "command",
@@ -108,10 +207,32 @@
         "cheer",
         "talk"
       ],
-      "kb": 1148
+      "kb": 1210
     },
     "chr_professor": {
       "archetype": "human",
+      "bones": 19,
+      "joint_names": [
+        "body",
+        "head",
+        "arm_L",
+        "arm_R",
+        "leg_L",
+        "leg_R",
+        "spine",
+        "chest",
+        "neck",
+        "shoulder_L",
+        "shoulder_R",
+        "forearm_L",
+        "hand_L",
+        "forearm_R",
+        "hand_R",
+        "shin_L",
+        "foot_L",
+        "shin_R",
+        "foot_R"
+      ],
       "unique_clips": [
         "throw_ball",
         "command",
@@ -135,10 +256,32 @@
         "cheer",
         "talk"
       ],
-      "kb": 1119
+      "kb": 1181
     },
     "chr_rival": {
       "archetype": "human",
+      "bones": 19,
+      "joint_names": [
+        "body",
+        "head",
+        "arm_L",
+        "arm_R",
+        "leg_L",
+        "leg_R",
+        "spine",
+        "chest",
+        "neck",
+        "shoulder_L",
+        "shoulder_R",
+        "forearm_L",
+        "hand_L",
+        "forearm_R",
+        "hand_R",
+        "shin_L",
+        "foot_L",
+        "shin_R",
+        "foot_R"
+      ],
       "unique_clips": [
         "throw_ball",
         "command",
@@ -162,10 +305,32 @@
         "cheer",
         "talk"
       ],
-      "kb": 1178
+      "kb": 1239
     },
     "chr_sailor": {
       "archetype": "human",
+      "bones": 19,
+      "joint_names": [
+        "body",
+        "head",
+        "arm_L",
+        "arm_R",
+        "leg_L",
+        "leg_R",
+        "spine",
+        "chest",
+        "neck",
+        "shoulder_L",
+        "shoulder_R",
+        "forearm_L",
+        "hand_L",
+        "forearm_R",
+        "hand_R",
+        "shin_L",
+        "foot_L",
+        "shin_R",
+        "foot_R"
+      ],
       "unique_clips": [
         "throw_ball",
         "command",
@@ -189,10 +354,32 @@
         "cheer",
         "talk"
       ],
-      "kb": 1161
+      "kb": 1222
     },
     "chr_shopkeeper": {
       "archetype": "human",
+      "bones": 19,
+      "joint_names": [
+        "body",
+        "head",
+        "arm_L",
+        "arm_R",
+        "leg_L",
+        "leg_R",
+        "spine",
+        "chest",
+        "neck",
+        "shoulder_L",
+        "shoulder_R",
+        "forearm_L",
+        "hand_L",
+        "forearm_R",
+        "hand_R",
+        "shin_L",
+        "foot_L",
+        "shin_R",
+        "foot_R"
+      ],
       "unique_clips": [
         "throw_ball",
         "command",
@@ -216,10 +403,32 @@
         "cheer",
         "talk"
       ],
-      "kb": 1096
+      "kb": 1157
     },
     "chr_trainer_boy": {
       "archetype": "human",
+      "bones": 19,
+      "joint_names": [
+        "body",
+        "head",
+        "arm_L",
+        "arm_R",
+        "leg_L",
+        "leg_R",
+        "spine",
+        "chest",
+        "neck",
+        "shoulder_L",
+        "shoulder_R",
+        "forearm_L",
+        "hand_L",
+        "forearm_R",
+        "hand_R",
+        "shin_L",
+        "foot_L",
+        "shin_R",
+        "foot_R"
+      ],
       "unique_clips": [
         "throw_ball",
         "command",
@@ -243,10 +452,32 @@
         "cheer",
         "talk"
       ],
-      "kb": 1007
+      "kb": 1069
     },
     "chr_trial_leader": {
       "archetype": "human",
+      "bones": 19,
+      "joint_names": [
+        "body",
+        "head",
+        "arm_L",
+        "arm_R",
+        "leg_L",
+        "leg_R",
+        "spine",
+        "chest",
+        "neck",
+        "shoulder_L",
+        "shoulder_R",
+        "forearm_L",
+        "hand_L",
+        "forearm_R",
+        "hand_R",
+        "shin_L",
+        "foot_L",
+        "shin_R",
+        "foot_R"
+      ],
       "unique_clips": [
         "throw_ball",
         "command",
@@ -270,10 +501,39 @@
         "cheer",
         "talk"
       ],
-      "kb": 1099
+      "kb": 1160
     },
     "amakakeru": {
       "archetype": "winged_dragon",
+      "bones": 26,
+      "joint_names": [
+        "body",
+        "head",
+        "wing_L",
+        "wing_R",
+        "wing_lower_L",
+        "wing_lower_R",
+        "leg_L",
+        "leg_R",
+        "tail_01",
+        "tail_02",
+        "spine",
+        "chest",
+        "neck",
+        "shin_L",
+        "foot_L",
+        "shin_R",
+        "foot_R",
+        "wing_mid_L",
+        "wing_tip_L",
+        "wing_feather_L",
+        "wing_mid_R",
+        "wing_tip_R",
+        "wing_feather_R",
+        "wing_lower_tip_L",
+        "wing_lower_tip_R",
+        "tail_03"
+      ],
       "unique_clips": [
         "takeoff",
         "fly_loop",
@@ -303,10 +563,33 @@
         "land",
         "dive_attack"
       ],
-      "kb": 1298
+      "kb": 1420
     },
     "bakedanu": {
       "archetype": "biped_cute",
+      "bones": 20,
+      "joint_names": [
+        "body",
+        "head",
+        "arm_L",
+        "arm_R",
+        "leg_L",
+        "leg_R",
+        "tail_01",
+        "tail_02",
+        "spine",
+        "chest",
+        "neck",
+        "shoulder_L",
+        "shoulder_R",
+        "forearm_L",
+        "hand_L",
+        "forearm_R",
+        "hand_R",
+        "shin_L",
+        "shin_R",
+        "tail_03"
+      ],
       "unique_clips": [
         "belly_drum"
       ],
@@ -329,266 +612,474 @@
         "skill_spot",
         "skill_buff",
         "belly_drum"
-      ],
-      "kb": 1267
-    },
-    "chikari": {
-      "archetype": "insect_fairy",
-      "unique_clips": [
-        "takeoff",
-        "fly_loop",
-        "land",
-        "dive_attack"
-      ],
-      "clips": [
-        "idle",
-        "move",
-        "attack_a",
-        "attack_b",
-        "special",
-        "hit",
-        "faint",
-        "hit_heavy",
-        "break_loop",
-        "dodge",
-        "enter",
-        "skill_dash",
-        "skill_shot",
-        "skill_beam",
-        "skill_ring",
-        "skill_spot",
-        "skill_buff",
-        "takeoff",
-        "fly_loop",
-        "land",
-        "dive_attack"
-      ],
-      "kb": 1077
-    },
-    "dengasa": {
-      "archetype": "spirit_floater",
-      "unique_clips": [
-        "pulse_rise"
-      ],
-      "clips": [
-        "idle",
-        "move",
-        "attack_a",
-        "attack_b",
-        "special",
-        "hit",
-        "faint",
-        "hit_heavy",
-        "break_loop",
-        "dodge",
-        "enter",
-        "skill_dash",
-        "skill_shot",
-        "skill_beam",
-        "skill_ring",
-        "skill_spot",
-        "skill_buff",
-        "pulse_rise"
-      ],
-      "kb": 1108
-    },
-    "dokugasa": {
-      "archetype": "biped_cute",
-      "unique_clips": [
-        "spore_spin"
-      ],
-      "clips": [
-        "idle",
-        "move",
-        "attack_a",
-        "attack_b",
-        "special",
-        "hit",
-        "faint",
-        "hit_heavy",
-        "break_loop",
-        "dodge",
-        "enter",
-        "skill_dash",
-        "skill_shot",
-        "skill_beam",
-        "skill_ring",
-        "skill_spot",
-        "skill_buff",
-        "spore_spin"
-      ],
-      "kb": 1105
-    },
-    "dontsuku": {
-      "archetype": "hopper_blob",
-      "unique_clips": [
-        "drum_beat"
-      ],
-      "clips": [
-        "idle",
-        "move",
-        "attack_a",
-        "attack_b",
-        "special",
-        "hit",
-        "faint",
-        "hit_heavy",
-        "break_loop",
-        "dodge",
-        "enter",
-        "skill_dash",
-        "skill_shot",
-        "skill_beam",
-        "skill_ring",
-        "skill_spot",
-        "skill_buff",
-        "drum_beat"
-      ],
-      "kb": 1277
-    },
-    "enzan": {
-      "archetype": "quadruped_heavy",
-      "unique_clips": [
-        "earth_stomp"
-      ],
-      "clips": [
-        "idle",
-        "move",
-        "attack_a",
-        "attack_b",
-        "special",
-        "hit",
-        "faint",
-        "hit_heavy",
-        "break_loop",
-        "dodge",
-        "enter",
-        "skill_dash",
-        "skill_shot",
-        "skill_beam",
-        "skill_ring",
-        "skill_spot",
-        "skill_buff",
-        "earth_stomp"
-      ],
-      "kb": 1299
-    },
-    "fubukimashira": {
-      "archetype": "biped_heavy",
-      "unique_clips": [
-        "chest_drum"
-      ],
-      "clips": [
-        "idle",
-        "move",
-        "attack_a",
-        "attack_b",
-        "special",
-        "hit",
-        "faint",
-        "hit_heavy",
-        "break_loop",
-        "dodge",
-        "enter",
-        "skill_dash",
-        "skill_shot",
-        "skill_beam",
-        "skill_ring",
-        "skill_spot",
-        "skill_buff",
-        "chest_drum"
-      ],
-      "kb": 1194
-    },
-    "furappe": {
-      "archetype": "biped_cute",
-      "unique_clips": [
-        "takeoff",
-        "fly_loop",
-        "land",
-        "dive_attack"
-      ],
-      "clips": [
-        "idle",
-        "move",
-        "attack_a",
-        "attack_b",
-        "special",
-        "hit",
-        "faint",
-        "hit_heavy",
-        "break_loop",
-        "dodge",
-        "enter",
-        "skill_dash",
-        "skill_shot",
-        "skill_beam",
-        "skill_ring",
-        "skill_spot",
-        "skill_buff",
-        "takeoff",
-        "fly_loop",
-        "land",
-        "dive_attack"
-      ],
-      "kb": 1223
-    },
-    "ginsetsu": {
-      "archetype": "quadruped_agile",
-      "unique_clips": [
-        "antler_rear"
-      ],
-      "clips": [
-        "idle",
-        "move",
-        "attack_a",
-        "attack_b",
-        "special",
-        "hit",
-        "faint",
-        "hit_heavy",
-        "break_loop",
-        "dodge",
-        "enter",
-        "skill_dash",
-        "skill_shot",
-        "skill_beam",
-        "skill_ring",
-        "skill_spot",
-        "skill_buff",
-        "antler_rear"
-      ],
-      "kb": 1192
-    },
-    "hibanagiri": {
-      "archetype": "biped_agile",
-      "unique_clips": [
-        "blade_combo"
-      ],
-      "clips": [
-        "idle",
-        "move",
-        "attack_a",
-        "attack_b",
-        "special",
-        "hit",
-        "faint",
-        "hit_heavy",
-        "break_loop",
-        "dodge",
-        "enter",
-        "skill_dash",
-        "skill_shot",
-        "skill_beam",
-        "skill_ring",
-        "skill_spot",
-        "skill_buff",
-        "blade_combo"
       ],
       "kb": 1331
     },
+    "chikari": {
+      "archetype": "insect_fairy",
+      "bones": 8,
+      "joint_names": [
+        "body",
+        "head",
+        "wing_L",
+        "wing_R",
+        "tail_01",
+        "spine",
+        "chest",
+        "tail_02"
+      ],
+      "unique_clips": [
+        "takeoff",
+        "fly_loop",
+        "land",
+        "dive_attack"
+      ],
+      "clips": [
+        "idle",
+        "move",
+        "attack_a",
+        "attack_b",
+        "special",
+        "hit",
+        "faint",
+        "hit_heavy",
+        "break_loop",
+        "dodge",
+        "enter",
+        "skill_dash",
+        "skill_shot",
+        "skill_beam",
+        "skill_ring",
+        "skill_spot",
+        "skill_buff",
+        "takeoff",
+        "fly_loop",
+        "land",
+        "dive_attack"
+      ],
+      "kb": 1088
+    },
+    "dengasa": {
+      "archetype": "spirit_floater",
+      "bones": 14,
+      "joint_names": [
+        "body",
+        "bell",
+        "tuft_1",
+        "tuft_2",
+        "tuft_3",
+        "tuft_4",
+        "tuft_1_mid",
+        "tuft_1_tip",
+        "tuft_2_mid",
+        "tuft_2_tip",
+        "tuft_3_mid",
+        "tuft_3_tip",
+        "tuft_4_mid",
+        "tuft_4_tip"
+      ],
+      "unique_clips": [
+        "pulse_rise"
+      ],
+      "clips": [
+        "idle",
+        "move",
+        "attack_a",
+        "attack_b",
+        "special",
+        "hit",
+        "faint",
+        "hit_heavy",
+        "break_loop",
+        "dodge",
+        "enter",
+        "skill_dash",
+        "skill_shot",
+        "skill_beam",
+        "skill_ring",
+        "skill_spot",
+        "skill_buff",
+        "pulse_rise"
+      ],
+      "kb": 1183
+    },
+    "dokugasa": {
+      "archetype": "biped_cute",
+      "bones": 16,
+      "joint_names": [
+        "body",
+        "head",
+        "cap",
+        "arm_L",
+        "arm_R",
+        "leg_L",
+        "leg_R",
+        "spine",
+        "chest",
+        "neck",
+        "shoulder_L",
+        "shoulder_R",
+        "forearm_L",
+        "hand_L",
+        "forearm_R",
+        "hand_R"
+      ],
+      "unique_clips": [
+        "spore_spin"
+      ],
+      "clips": [
+        "idle",
+        "move",
+        "attack_a",
+        "attack_b",
+        "special",
+        "hit",
+        "faint",
+        "hit_heavy",
+        "break_loop",
+        "dodge",
+        "enter",
+        "skill_dash",
+        "skill_shot",
+        "skill_beam",
+        "skill_ring",
+        "skill_spot",
+        "skill_buff",
+        "spore_spin"
+      ],
+      "kb": 1159
+    },
+    "dontsuku": {
+      "archetype": "hopper_blob",
+      "bones": 13,
+      "joint_names": [
+        "body",
+        "arm_L",
+        "arm_R",
+        "leg_L",
+        "leg_R",
+        "forearm_L",
+        "hand_L",
+        "forearm_R",
+        "hand_R",
+        "shin_L",
+        "foot_L",
+        "shin_R",
+        "foot_R"
+      ],
+      "unique_clips": [
+        "drum_beat"
+      ],
+      "clips": [
+        "idle",
+        "move",
+        "attack_a",
+        "attack_b",
+        "special",
+        "hit",
+        "faint",
+        "hit_heavy",
+        "break_loop",
+        "dodge",
+        "enter",
+        "skill_dash",
+        "skill_shot",
+        "skill_beam",
+        "skill_ring",
+        "skill_spot",
+        "skill_buff",
+        "drum_beat"
+      ],
+      "kb": 1330
+    },
+    "enzan": {
+      "archetype": "quadruped_heavy",
+      "bones": 21,
+      "joint_names": [
+        "body",
+        "head",
+        "volcano",
+        "flame_back",
+        "tail_01",
+        "flame_tail",
+        "leg_FL",
+        "leg_FR",
+        "leg_BL",
+        "leg_BR",
+        "spine",
+        "chest",
+        "neck",
+        "shin_FL",
+        "foot_FL",
+        "shin_FR",
+        "foot_FR",
+        "shin_BL",
+        "foot_BL",
+        "shin_BR",
+        "foot_BR"
+      ],
+      "unique_clips": [
+        "earth_stomp"
+      ],
+      "clips": [
+        "idle",
+        "move",
+        "attack_a",
+        "attack_b",
+        "special",
+        "hit",
+        "faint",
+        "hit_heavy",
+        "break_loop",
+        "dodge",
+        "enter",
+        "skill_dash",
+        "skill_shot",
+        "skill_beam",
+        "skill_ring",
+        "skill_spot",
+        "skill_buff",
+        "earth_stomp"
+      ],
+      "kb": 1340
+    },
+    "fubukimashira": {
+      "archetype": "biped_heavy",
+      "bones": 19,
+      "joint_names": [
+        "body",
+        "head",
+        "arm_L",
+        "forearm_L",
+        "arm_R",
+        "forearm_R",
+        "leg_L",
+        "leg_R",
+        "spine",
+        "chest",
+        "neck",
+        "shoulder_L",
+        "shoulder_R",
+        "hand_L",
+        "hand_R",
+        "shin_L",
+        "foot_L",
+        "shin_R",
+        "foot_R"
+      ],
+      "unique_clips": [
+        "chest_drum"
+      ],
+      "clips": [
+        "idle",
+        "move",
+        "attack_a",
+        "attack_b",
+        "special",
+        "hit",
+        "faint",
+        "hit_heavy",
+        "break_loop",
+        "dodge",
+        "enter",
+        "skill_dash",
+        "skill_shot",
+        "skill_beam",
+        "skill_ring",
+        "skill_spot",
+        "skill_buff",
+        "chest_drum"
+      ],
+      "kb": 1264
+    },
+    "furappe": {
+      "archetype": "biped_cute",
+      "bones": 25,
+      "joint_names": [
+        "body",
+        "head",
+        "wing_L",
+        "wing_R",
+        "arm_L",
+        "arm_R",
+        "leg_L",
+        "leg_R",
+        "spine",
+        "chest",
+        "neck",
+        "shoulder_L",
+        "shoulder_R",
+        "forearm_L",
+        "hand_L",
+        "forearm_R",
+        "hand_R",
+        "shin_L",
+        "shin_R",
+        "wing_mid_L",
+        "wing_tip_L",
+        "wing_feather_L",
+        "wing_mid_R",
+        "wing_tip_R",
+        "wing_feather_R"
+      ],
+      "unique_clips": [
+        "takeoff",
+        "fly_loop",
+        "land",
+        "dive_attack"
+      ],
+      "clips": [
+        "idle",
+        "move",
+        "attack_a",
+        "attack_b",
+        "special",
+        "hit",
+        "faint",
+        "hit_heavy",
+        "break_loop",
+        "dodge",
+        "enter",
+        "skill_dash",
+        "skill_shot",
+        "skill_beam",
+        "skill_ring",
+        "skill_spot",
+        "skill_buff",
+        "takeoff",
+        "fly_loop",
+        "land",
+        "dive_attack"
+      ],
+      "kb": 1352
+    },
+    "ginsetsu": {
+      "archetype": "quadruped_agile",
+      "bones": 20,
+      "joint_names": [
+        "body",
+        "neck",
+        "head",
+        "antler_L",
+        "antler_R",
+        "leg_FL",
+        "leg_FR",
+        "leg_BL",
+        "leg_BR",
+        "tail_01",
+        "spine",
+        "chest",
+        "shin_FL",
+        "foot_FL",
+        "shin_FR",
+        "foot_FR",
+        "shin_BL",
+        "foot_BL",
+        "shin_BR",
+        "foot_BR"
+      ],
+      "unique_clips": [
+        "antler_rear"
+      ],
+      "clips": [
+        "idle",
+        "move",
+        "attack_a",
+        "attack_b",
+        "special",
+        "hit",
+        "faint",
+        "hit_heavy",
+        "break_loop",
+        "dodge",
+        "enter",
+        "skill_dash",
+        "skill_shot",
+        "skill_beam",
+        "skill_ring",
+        "skill_spot",
+        "skill_buff",
+        "antler_rear"
+      ],
+      "kb": 1230
+    },
+    "hibanagiri": {
+      "archetype": "biped_agile",
+      "bones": 22,
+      "joint_names": [
+        "body",
+        "head",
+        "arm_L",
+        "arm_R",
+        "leg_L",
+        "leg_R",
+        "tail_01",
+        "tail_02",
+        "tail_03",
+        "spine",
+        "chest",
+        "neck",
+        "shoulder_L",
+        "shoulder_R",
+        "forearm_L",
+        "hand_L",
+        "forearm_R",
+        "hand_R",
+        "shin_L",
+        "foot_L",
+        "shin_R",
+        "foot_R"
+      ],
+      "unique_clips": [
+        "blade_combo"
+      ],
+      "clips": [
+        "idle",
+        "move",
+        "attack_a",
+        "attack_b",
+        "special",
+        "hit",
+        "faint",
+        "hit_heavy",
+        "break_loop",
+        "dodge",
+        "enter",
+        "skill_dash",
+        "skill_shot",
+        "skill_beam",
+        "skill_ring",
+        "skill_spot",
+        "skill_buff",
+        "blade_combo"
+      ],
+      "kb": 1402
+    },
     "hiitachi": {
       "archetype": "quadruped_agile",
+      "bones": 20,
+      "joint_names": [
+        "body",
+        "head",
+        "leg_FL",
+        "leg_FR",
+        "leg_BL",
+        "leg_BR",
+        "tail_01",
+        "tail_02",
+        "tail_03",
+        "spine",
+        "chest",
+        "neck",
+        "shin_FL",
+        "foot_FL",
+        "shin_FR",
+        "foot_FR",
+        "shin_BL",
+        "foot_BL",
+        "shin_BR",
+        "foot_BR"
+      ],
       "unique_clips": [
         "pounce"
       ],
@@ -612,10 +1103,38 @@
         "skill_buff",
         "pounce"
       ],
-      "kb": 1094
+      "kb": 1136
     },
     "hikarimai": {
       "archetype": "insect_fairy",
+      "bones": 25,
+      "joint_names": [
+        "body",
+        "head",
+        "arm_L",
+        "arm_R",
+        "wing_L",
+        "wing_R",
+        "wing_lower_L",
+        "wing_lower_R",
+        "tail_01",
+        "leg_L",
+        "leg_R",
+        "spine",
+        "chest",
+        "neck",
+        "shoulder_L",
+        "shoulder_R",
+        "forearm_L",
+        "hand_L",
+        "forearm_R",
+        "hand_R",
+        "shin_L",
+        "foot_L",
+        "shin_R",
+        "foot_R",
+        "tail_02"
+      ],
       "unique_clips": [
         "takeoff",
         "fly_loop",
@@ -645,10 +1164,33 @@
         "land",
         "dive_attack"
       ],
-      "kb": 1085
+      "kb": 1164
     },
     "hokuchi": {
       "archetype": "biped_agile",
+      "bones": 20,
+      "joint_names": [
+        "body",
+        "head",
+        "arm_L",
+        "arm_R",
+        "leg_L",
+        "leg_R",
+        "tail_01",
+        "tail_02",
+        "spine",
+        "chest",
+        "neck",
+        "shoulder_L",
+        "shoulder_R",
+        "forearm_L",
+        "hand_L",
+        "forearm_R",
+        "hand_R",
+        "shin_L",
+        "shin_R",
+        "tail_03"
+      ],
       "unique_clips": [
         "joy_twirl"
       ],
@@ -672,10 +1214,20 @@
         "skill_buff",
         "joy_twirl"
       ],
-      "kb": 1124
+      "kb": 1186
     },
     "jariko": {
       "archetype": "hopper_blob",
+      "bones": 7,
+      "joint_names": [
+        "body",
+        "arm_L",
+        "arm_R",
+        "forearm_L",
+        "hand_L",
+        "forearm_R",
+        "hand_R"
+      ],
       "unique_clips": [
         "roll_tackle"
       ],
@@ -699,10 +1251,34 @@
         "skill_buff",
         "roll_tackle"
       ],
-      "kb": 998
+      "kb": 1027
     },
     "kagamimori": {
       "archetype": "biped_heavy",
+      "bones": 21,
+      "joint_names": [
+        "body",
+        "mirror_fx",
+        "head",
+        "crown_fx",
+        "arm_L",
+        "forearm_L",
+        "arm_R",
+        "forearm_R",
+        "leg_L",
+        "leg_R",
+        "spine",
+        "chest",
+        "neck",
+        "shoulder_L",
+        "shoulder_R",
+        "hand_L",
+        "hand_R",
+        "shin_L",
+        "foot_L",
+        "shin_R",
+        "foot_R"
+      ],
       "unique_clips": [
         "mirror_guard"
       ],
@@ -726,10 +1302,33 @@
         "skill_buff",
         "mirror_guard"
       ],
-      "kb": 1454
+      "kb": 1524
     },
     "kageegitsune": {
       "archetype": "quadruped_agile",
+      "bones": 20,
+      "joint_names": [
+        "body",
+        "head",
+        "leg_FL",
+        "leg_FR",
+        "leg_BL",
+        "leg_BR",
+        "tail_01",
+        "tail_02",
+        "tail_03",
+        "spine",
+        "chest",
+        "neck",
+        "shin_FL",
+        "foot_FL",
+        "shin_FR",
+        "foot_FR",
+        "shin_BL",
+        "foot_BL",
+        "shin_BR",
+        "foot_BR"
+      ],
       "unique_clips": [
         "pounce"
       ],
@@ -753,10 +1352,35 @@
         "skill_buff",
         "pounce"
       ],
-      "kb": 1005
+      "kb": 1047
     },
     "kamakenpou": {
       "archetype": "biped_agile",
+      "bones": 22,
+      "joint_names": [
+        "body",
+        "head",
+        "arm_L",
+        "arm_L_tip",
+        "arm_R",
+        "arm_R_tip",
+        "tail_01",
+        "leg_L",
+        "leg_L_low",
+        "leg_R",
+        "leg_R_low",
+        "spine",
+        "chest",
+        "neck",
+        "shoulder_L",
+        "shoulder_R",
+        "hand_L",
+        "hand_R",
+        "foot_L",
+        "foot_R",
+        "tail_02",
+        "tail_03"
+      ],
       "unique_clips": [
         "blade_combo"
       ],
@@ -780,10 +1404,33 @@
         "skill_buff",
         "blade_combo"
       ],
-      "kb": 1104
+      "kb": 1175
     },
     "kamakko": {
       "archetype": "biped_agile",
+      "bones": 20,
+      "joint_names": [
+        "body",
+        "head",
+        "tuft",
+        "arm_L",
+        "arm_R",
+        "leg_L",
+        "leg_R",
+        "spine",
+        "chest",
+        "neck",
+        "shoulder_L",
+        "shoulder_R",
+        "forearm_L",
+        "hand_L",
+        "forearm_R",
+        "hand_R",
+        "shin_L",
+        "foot_L",
+        "shin_R",
+        "foot_R"
+      ],
       "unique_clips": [
         "blade_combo"
       ],
@@ -807,10 +1454,31 @@
         "skill_buff",
         "blade_combo"
       ],
-      "kb": 1185
+      "kb": 1256
     },
     "kanoko": {
       "archetype": "quadruped_agile",
+      "bones": 18,
+      "joint_names": [
+        "body",
+        "head",
+        "leg_FL",
+        "leg_FR",
+        "leg_BL",
+        "leg_BR",
+        "tail_01",
+        "spine",
+        "chest",
+        "neck",
+        "shin_FL",
+        "foot_FL",
+        "shin_FR",
+        "foot_FR",
+        "shin_BL",
+        "foot_BL",
+        "shin_BR",
+        "foot_BR"
+      ],
       "unique_clips": [
         "antler_rear"
       ],
@@ -834,10 +1502,35 @@
         "skill_buff",
         "antler_rear"
       ],
-      "kb": 1075
+      "kb": 1117
     },
     "kazamidori": {
       "archetype": "bird",
+      "bones": 22,
+      "joint_names": [
+        "body",
+        "head",
+        "wing_L",
+        "wing_R",
+        "tail_01",
+        "tail_02",
+        "leg_L",
+        "leg_R",
+        "spine",
+        "chest",
+        "neck",
+        "shin_L",
+        "foot_L",
+        "shin_R",
+        "foot_R",
+        "wing_mid_L",
+        "wing_tip_L",
+        "wing_feather_L",
+        "wing_mid_R",
+        "wing_tip_R",
+        "wing_feather_R",
+        "tail_03"
+      ],
       "unique_clips": [
         "takeoff",
         "fly_loop",
@@ -867,10 +1560,21 @@
         "land",
         "dive_attack"
       ],
-      "kb": 1294
+      "kb": 1396
     },
     "kintsugi": {
       "archetype": "hopper_blob",
+      "bones": 8,
+      "joint_names": [
+        "body",
+        "rim",
+        "arm_L",
+        "arm_R",
+        "forearm_L",
+        "hand_L",
+        "forearm_R",
+        "hand_R"
+      ],
       "unique_clips": [
         "roll_tackle"
       ],
@@ -894,10 +1598,29 @@
         "skill_buff",
         "roll_tackle"
       ],
-      "kb": 1010
+      "kb": 1039
     },
     "kororin": {
       "archetype": "biped_cute",
+      "bones": 16,
+      "joint_names": [
+        "body",
+        "tuft_L",
+        "tuft_R",
+        "arm_L",
+        "arm_R",
+        "leg_L",
+        "leg_R",
+        "tail_01",
+        "shin_L",
+        "foot_L",
+        "shin_R",
+        "foot_R",
+        "tail_02",
+        "tail_03",
+        "tuft_tip_L",
+        "tuft_tip_R"
+      ],
       "unique_clips": [
         "joy_twirl"
       ],
@@ -921,10 +1644,34 @@
         "skill_buff",
         "joy_twirl"
       ],
-      "kb": 1150
+      "kb": 1175
     },
     "moushishi": {
       "archetype": "quadruped_heavy",
+      "bones": 21,
+      "joint_names": [
+        "body",
+        "head",
+        "jaw",
+        "leg_FL",
+        "leg_FR",
+        "leg_BL",
+        "leg_BR",
+        "tail_01",
+        "spine",
+        "chest",
+        "neck",
+        "shin_FL",
+        "foot_FL",
+        "shin_FR",
+        "foot_FR",
+        "shin_BL",
+        "foot_BL",
+        "shin_BR",
+        "foot_BR",
+        "tail_02",
+        "tail_03"
+      ],
       "unique_clips": [
         "earth_stomp"
       ],
@@ -948,10 +1695,35 @@
         "skill_buff",
         "earth_stomp"
       ],
-      "kb": 1215
+      "kb": 1265
     },
     "namihashi": {
       "archetype": "biped_cute",
+      "bones": 22,
+      "joint_names": [
+        "body",
+        "head",
+        "arm_L",
+        "arm_R",
+        "leg_L",
+        "leg_R",
+        "tail_01",
+        "spine",
+        "chest",
+        "neck",
+        "shoulder_L",
+        "shoulder_R",
+        "forearm_L",
+        "hand_L",
+        "forearm_R",
+        "hand_R",
+        "shin_L",
+        "foot_L",
+        "shin_R",
+        "foot_R",
+        "tail_02",
+        "tail_03"
+      ],
       "unique_clips": [
         "swim_dash",
         "splash_shake"
@@ -977,10 +1749,35 @@
         "swim_dash",
         "splash_shake"
       ],
-      "kb": 1095
+      "kb": 1176
     },
     "naridaiko": {
       "archetype": "biped_heavy",
+      "bones": 22,
+      "joint_names": [
+        "body",
+        "head",
+        "arm_L",
+        "arm_R",
+        "leg_L",
+        "leg_R",
+        "tail_01",
+        "spine",
+        "chest",
+        "neck",
+        "shoulder_L",
+        "shoulder_R",
+        "forearm_L",
+        "hand_L",
+        "forearm_R",
+        "hand_R",
+        "shin_L",
+        "foot_L",
+        "shin_R",
+        "foot_R",
+        "tail_02",
+        "tail_03"
+      ],
       "unique_clips": [
         "drum_beat"
       ],
@@ -1004,10 +1801,35 @@
         "skill_buff",
         "drum_beat"
       ],
-      "kb": 1317
+      "kb": 1396
     },
     "narukamo": {
       "archetype": "biped_agile",
+      "bones": 22,
+      "joint_names": [
+        "body",
+        "head",
+        "arm_L",
+        "arm_R",
+        "leg_L",
+        "leg_R",
+        "tail_01",
+        "spine",
+        "chest",
+        "neck",
+        "shoulder_L",
+        "shoulder_R",
+        "forearm_L",
+        "hand_L",
+        "forearm_R",
+        "hand_R",
+        "shin_L",
+        "foot_L",
+        "shin_R",
+        "foot_R",
+        "tail_02",
+        "tail_03"
+      ],
       "unique_clips": [
         "swim_dash",
         "splash_shake"
@@ -1033,10 +1855,31 @@
         "swim_dash",
         "splash_shake"
       ],
-      "kb": 1158
+      "kb": 1239
     },
     "nishikimori": {
       "archetype": "quadruped_agile",
+      "bones": 18,
+      "joint_names": [
+        "body",
+        "head",
+        "leg_FL",
+        "leg_FR",
+        "leg_BL",
+        "leg_BR",
+        "tail_01",
+        "spine",
+        "chest",
+        "neck",
+        "shin_FL",
+        "foot_FL",
+        "shin_FR",
+        "foot_FR",
+        "shin_BL",
+        "foot_BL",
+        "shin_BR",
+        "foot_BR"
+      ],
       "unique_clips": [
         "antler_rear"
       ],
@@ -1060,10 +1903,25 @@
         "skill_buff",
         "antler_rear"
       ],
-      "kb": 1249
+      "kb": 1292
     },
     "numapyon": {
       "archetype": "hopper_blob",
+      "bones": 12,
+      "joint_names": [
+        "body",
+        "tuft",
+        "leg_FL",
+        "leg_FR",
+        "leg_BL",
+        "leg_BR",
+        "shin_FL",
+        "shin_FR",
+        "shin_BL",
+        "foot_BL",
+        "shin_BR",
+        "foot_BR"
+      ],
       "unique_clips": [
         "super_hop"
       ],
@@ -1087,10 +1945,33 @@
         "skill_buff",
         "super_hop"
       ],
-      "kb": 1032
+      "kb": 1044
     },
     "oboromusha": {
       "archetype": "biped_agile",
+      "bones": 20,
+      "joint_names": [
+        "body",
+        "head",
+        "arm_L",
+        "arm_R",
+        "leg_L",
+        "leg_R",
+        "cape_fx",
+        "spine",
+        "chest",
+        "neck",
+        "shoulder_L",
+        "shoulder_R",
+        "forearm_L",
+        "hand_L",
+        "forearm_R",
+        "hand_R",
+        "shin_L",
+        "foot_L",
+        "shin_R",
+        "foot_R"
+      ],
       "unique_clips": [
         "blade_combo"
       ],
@@ -1114,10 +1995,31 @@
         "skill_buff",
         "blade_combo"
       ],
-      "kb": 1245
+      "kb": 1315
     },
     "oobake": {
       "archetype": "biped_heavy",
+      "bones": 18,
+      "joint_names": [
+        "body",
+        "head",
+        "arm_L",
+        "arm_R",
+        "leg_L",
+        "leg_R",
+        "tail_01",
+        "spine",
+        "chest",
+        "neck",
+        "shoulder_L",
+        "shoulder_R",
+        "forearm_L",
+        "hand_L",
+        "forearm_R",
+        "hand_R",
+        "tail_02",
+        "tail_03"
+      ],
       "unique_clips": [
         "belly_drum"
       ],
@@ -1141,10 +2043,33 @@
         "skill_buff",
         "belly_drum"
       ],
-      "kb": 1273
+      "kb": 1323
     },
     "pachahashi": {
       "archetype": "biped_cute",
+      "bones": 20,
+      "joint_names": [
+        "body",
+        "head",
+        "arm_L",
+        "arm_R",
+        "leg_L",
+        "leg_R",
+        "tail_01",
+        "spine",
+        "chest",
+        "neck",
+        "shoulder_L",
+        "shoulder_R",
+        "forearm_L",
+        "forearm_R",
+        "shin_L",
+        "foot_L",
+        "shin_R",
+        "foot_R",
+        "tail_02",
+        "tail_03"
+      ],
       "unique_clips": [
         "swim_dash",
         "splash_shake"
@@ -1170,10 +2095,31 @@
         "swim_dash",
         "splash_shake"
       ],
-      "kb": 1011
+      "kb": 1090
     },
     "pokapii": {
       "archetype": "quadruped_heavy",
+      "bones": 18,
+      "joint_names": [
+        "body",
+        "head",
+        "tuft",
+        "leg_FL",
+        "leg_FR",
+        "leg_BL",
+        "leg_BR",
+        "spine",
+        "chest",
+        "neck",
+        "shin_FL",
+        "foot_FL",
+        "shin_FR",
+        "foot_FR",
+        "shin_BL",
+        "foot_BL",
+        "shin_BR",
+        "foot_BR"
+      ],
       "unique_clips": [
         "onsen_relax"
       ],
@@ -1197,10 +2143,31 @@
         "skill_buff",
         "onsen_relax"
       ],
-      "kb": 1146
+      "kb": 1188
     },
     "ponha": {
       "archetype": "biped_cute",
+      "bones": 18,
+      "joint_names": [
+        "body",
+        "head",
+        "arm_L",
+        "arm_R",
+        "leg_L",
+        "leg_R",
+        "tail_01",
+        "spine",
+        "chest",
+        "neck",
+        "shoulder_L",
+        "shoulder_R",
+        "forearm_L",
+        "hand_L",
+        "forearm_R",
+        "hand_R",
+        "tail_02",
+        "tail_03"
+      ],
       "unique_clips": [
         "belly_drum"
       ],
@@ -1224,10 +2191,16 @@
         "skill_buff",
         "belly_drum"
       ],
-      "kb": 1087
+      "kb": 1152
     },
     "runemask": {
       "archetype": "spirit_floater",
+      "bones": 3,
+      "joint_names": [
+        "body",
+        "arm_L",
+        "arm_R"
+      ],
       "unique_clips": [
         "orbit_cast"
       ],
@@ -1255,6 +2228,26 @@
     },
     "sumougaeru": {
       "archetype": "biped_heavy",
+      "bones": 17,
+      "joint_names": [
+        "body",
+        "head",
+        "arm_L",
+        "arm_R",
+        "leg_L",
+        "leg_R",
+        "spine",
+        "chest",
+        "neck",
+        "shoulder_L",
+        "shoulder_R",
+        "forearm_L",
+        "hand_L",
+        "forearm_R",
+        "hand_R",
+        "shin_L",
+        "shin_R"
+      ],
       "unique_clips": [
         "shiko_stomp"
       ],
@@ -1278,10 +2271,19 @@
         "skill_buff",
         "shiko_stomp"
       ],
-      "kb": 1209
+      "kb": 1263
     },
     "tsukigane": {
       "archetype": "spirit_floater",
+      "bones": 6,
+      "joint_names": [
+        "body",
+        "crown",
+        "arm_R",
+        "tail_01",
+        "forearm_R",
+        "tail_02"
+      ],
       "unique_clips": [
         "bell_toll"
       ],
@@ -1305,10 +2307,34 @@
         "skill_buff",
         "bell_toll"
       ],
-      "kb": 1223
+      "kb": 1230
     },
     "tsumujidori": {
       "archetype": "bird",
+      "bones": 21,
+      "joint_names": [
+        "body",
+        "head",
+        "wing_L",
+        "wing_R",
+        "leg_L",
+        "leg_R",
+        "tail_01",
+        "spine",
+        "chest",
+        "neck",
+        "shin_L",
+        "foot_L",
+        "shin_R",
+        "foot_R",
+        "wing_mid_L",
+        "wing_tip_L",
+        "wing_feather_L",
+        "wing_mid_R",
+        "wing_tip_R",
+        "wing_feather_R",
+        "tail_02"
+      ],
       "unique_clips": [
         "takeoff",
         "fly_loop",
@@ -1338,10 +2364,33 @@
         "land",
         "dive_attack"
       ],
-      "kb": 1286
+      "kb": 1379
     },
     "tsuraragi": {
       "archetype": "biped_agile",
+      "bones": 20,
+      "joint_names": [
+        "body",
+        "head",
+        "crest",
+        "arm_L",
+        "lance_L",
+        "arm_R",
+        "lance_R",
+        "leg_L",
+        "leg_R",
+        "spine",
+        "chest",
+        "neck",
+        "shoulder_L",
+        "shoulder_R",
+        "lance_tip_L",
+        "lance_tip_R",
+        "shin_L",
+        "foot_L",
+        "shin_R",
+        "foot_R"
+      ],
       "unique_clips": [
         "blade_combo"
       ],
@@ -1365,10 +2414,35 @@
         "skill_buff",
         "blade_combo"
       ],
-      "kb": 1260
+      "kb": 1332
     },
     "unryu": {
       "archetype": "serpent_dragon",
+      "bones": 22,
+      "joint_names": [
+        "body",
+        "neck",
+        "head",
+        "mane_fx",
+        "tail_01",
+        "tail_02",
+        "leg_FL",
+        "leg_FR",
+        "leg_BL",
+        "leg_BR",
+        "spine",
+        "chest",
+        "shin_FL",
+        "foot_FL",
+        "shin_FR",
+        "foot_FR",
+        "shin_BL",
+        "foot_BL",
+        "shin_BR",
+        "foot_BR",
+        "tail_03",
+        "tail_04"
+      ],
       "unique_clips": [
         "takeoff",
         "fly_loop",
@@ -1398,10 +2472,32 @@
         "land",
         "dive_attack"
       ],
-      "kb": 1159
+      "kb": 1224
     },
     "urinbo": {
       "archetype": "quadruped_heavy",
+      "bones": 19,
+      "joint_names": [
+        "body",
+        "head",
+        "leg_FL",
+        "leg_FR",
+        "leg_BL",
+        "leg_BR",
+        "tail_01",
+        "spine",
+        "chest",
+        "neck",
+        "shin_FL",
+        "foot_FL",
+        "shin_FR",
+        "foot_FR",
+        "shin_BL",
+        "foot_BL",
+        "shin_BR",
+        "foot_BR",
+        "tail_02"
+      ],
       "unique_clips": [
         "earth_stomp"
       ],
@@ -1425,10 +2521,25 @@
         "skill_buff",
         "earth_stomp"
       ],
-      "kb": 1139
+      "kb": 1189
     },
     "watabo": {
       "archetype": "hopper_blob",
+      "bones": 12,
+      "joint_names": [
+        "body",
+        "leg_L",
+        "leg_R",
+        "tuft_L",
+        "tuft_R",
+        "tuft",
+        "shin_L",
+        "foot_L",
+        "shin_R",
+        "foot_R",
+        "tuft_tip_L",
+        "tuft_tip_R"
+      ],
       "unique_clips": [
         "puff_float"
       ],
@@ -1452,10 +2563,25 @@
         "skill_buff",
         "puff_float"
       ],
-      "kb": 963
+      "kb": 1004
     },
     "watagumo": {
       "archetype": "insect_fairy",
+      "bones": 12,
+      "joint_names": [
+        "body",
+        "leg_L",
+        "leg_R",
+        "wing_L",
+        "wing_R",
+        "wing_lower_L",
+        "wing_lower_R",
+        "tuft",
+        "shin_L",
+        "foot_L",
+        "shin_R",
+        "foot_R"
+      ],
       "unique_clips": [
         "takeoff",
         "fly_loop",
@@ -1485,10 +2611,27 @@
         "land",
         "dive_attack"
       ],
-      "kb": 1075
+      "kb": 1092
     },
     "watahime": {
       "archetype": "biped_cute",
+      "bones": 14,
+      "joint_names": [
+        "body",
+        "head",
+        "ear_L",
+        "ear_R",
+        "tuft",
+        "leg_L",
+        "leg_R",
+        "spine",
+        "chest",
+        "neck",
+        "shin_L",
+        "foot_L",
+        "shin_R",
+        "foot_R"
+      ],
       "unique_clips": [
         "joy_twirl"
       ],
@@ -1512,10 +2655,19 @@
         "skill_buff",
         "joy_twirl"
       ],
-      "kb": 1255
+      "kb": 1288
     },
     "yomiakari": {
       "archetype": "spirit_floater",
+      "bones": 6,
+      "joint_names": [
+        "body",
+        "head",
+        "hat",
+        "flame_01",
+        "spine",
+        "chest"
+      ],
       "unique_clips": [
         "spirit_glide"
       ],
@@ -1539,10 +2691,33 @@
         "skill_buff",
         "spirit_glide"
       ],
-      "kb": 996
+      "kb": 1012
     },
     "yuagari": {
       "archetype": "quadruped_heavy",
+      "bones": 20,
+      "joint_names": [
+        "body",
+        "head",
+        "ear_L",
+        "ear_R",
+        "leg_FL",
+        "leg_FR",
+        "leg_BL",
+        "leg_BR",
+        "tail_01",
+        "spine",
+        "chest",
+        "neck",
+        "shin_FL",
+        "foot_FL",
+        "shin_FR",
+        "foot_FR",
+        "shin_BL",
+        "foot_BL",
+        "shin_BR",
+        "foot_BR"
+      ],
       "unique_clips": [
         "onsen_relax"
       ],
@@ -1566,10 +2741,29 @@
         "skill_buff",
         "onsen_relax"
       ],
-      "kb": 1193
+      "kb": 1235
     },
     "yunohana": {
       "archetype": "biped_cute",
+      "bones": 16,
+      "joint_names": [
+        "body",
+        "head",
+        "crystal_crown",
+        "arm_L",
+        "arm_R",
+        "leg_L",
+        "leg_R",
+        "spine",
+        "chest",
+        "neck",
+        "shoulder_L",
+        "shoulder_R",
+        "forearm_L",
+        "forearm_R",
+        "shin_L",
+        "shin_R"
+      ],
       "unique_clips": [
         "joy_twirl"
       ],
@@ -1593,7 +2787,7 @@
         "skill_buff",
         "joy_twirl"
       ],
-      "kb": 1264
+      "kb": 1301
     }
   }
 }
