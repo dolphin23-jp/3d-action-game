@@ -10,7 +10,11 @@ import { iconUrl, portraitUrl } from '../ui/hud';
 import { STARTERS, ZONE_ORDER, ZONES } from '../world/zones';
 import type { Game } from './game';
 import { BALLS, ITEMS, MATERIALS, RECIPES, SHOP } from './items';
+import { bondRank, openCampBonding } from './camp';
 import { QUESTS, claimQuest, claimableCount, isClaimed } from './quests';
+import { RACE_COURSES } from './race';
+import { SLOT_COUNT, exportSaveJson, getActiveSlot, importSaveJson, listSaves, setActiveSlot, storeSave } from './save';
+import { DEX_MILESTONES, STORY_EVENTS, claimDexMilestone, playStoryEvent } from './story';
 
 export type Tab = 'party' | 'bag' | 'craft' | 'map' | 'quests' | 'dex' | 'opts';
 
@@ -79,7 +83,9 @@ function actorCard(parent: HTMLElement, a: Actor, extra = ''): ReturnType<typeof
   const sh = a.shiny ? '<span style="color:#ffd848;font-weight:bold"> ★色違い</span>' : '';
   const nat = a.nature && NATURES[a.nature] ? `　[${NATURES[a.nature].name}]` : '';
   const held = a.heldItem && ITEMS[a.heldItem] ? `　🎒${ITEMS[a.heldItem].name}` : '';
-  return memberCard(parent, a.species.id, a.level, a.fainted ? 0 : a.hp / a.maxHp, `${sh}${nat}${held}${sh || nat || held ? '<br>' : ''}${extra}`);
+  const br = bondRank(a.bond);
+  const bnd = `　<span style="color:#ff84b8">♥Lv${br.lv}</span>`;
+  return memberCard(parent, a.species.id, a.level, a.fainted ? 0 : a.hp / a.maxHp, `${sh}${nat}${held}${bnd}<br>${extra}`);
 }
 
 function moveText(id: string): string {
@@ -143,6 +149,7 @@ function partyTab(g: Game, p: HTMLElement, editing: number): void {
         g.hud.toggleMenu(false);
       }, ridingThis, !explore || a.fainted);
     }
+    button(acts, '♥ふれあう', () => { g.sfx.pet(); openCampBonding(g, i); }, false, !explore);
     button(acts, 'わざ', () => { g.sfx.select(); openMainMenu(g, 'party', editing === i ? -1 : i); }, editing === i);
     button(acts, '先頭へ', () => {
       const order = [i, ...party.map((_, k) => k).filter((k) => k !== i)];
@@ -306,10 +313,42 @@ function mapTab(g: Game, p: HTMLElement): void {
     }
   }
   if (!explore) h('div', 'note', p, '戦いの あいだは ワープ できません。');
+
+  // ── ライドミニゲーム（リングくぐり・タイムアタック 全 3 コース） ──
+  h('div', 'note', p, '🏁 ライドチャレンジ（リングくぐり・タイムアタック）：挑戦すると 適合ライドに 自動騎乗して スタート！');
+  for (const rc of RACE_COURSES) {
+    const unlocked = !!s.flags[`visited_${rc.zone}`] || g.ephemeral || rc.zone === 'field';
+    const best10 = s.flags[`race_best_${rc.id}`];
+    const bestTxt = best10 ? `自己ベスト ${(best10 / 10).toFixed(1)} 秒` : '未挑戦';
+    const card = h('div', `card${unlocked ? '' : ' down'}`, p);
+    const ic = h('img', 'item-ic', card);
+    ic.src = iconUrl(rc.rideKind === 'fly' ? 'tool_glide' : rc.rideKind === 'water' ? 'tool_surf' : 'tool_ride');
+    ic.alt = '';
+    const info = h('div', 'info', card);
+    info.innerHTML = `<b>${rc.name}</b>　<small style="color:#ffe27a">${bestTxt}</small><br>${rc.desc}<br><small>初回報酬：${rc.rewardLabel}</small>`;
+    const acts = h('div', 'acts', card);
+    button(acts, unlocked ? '挑戦する' : '未到達', () => {
+      g.hud.toggleMenu(false);
+      g.launchRace(rc.id);
+    }, unlocked, !explore || !unlocked);
+  }
 }
 
 function questsTab(g: Game, p: HTMLElement): void {
   const s = g.save;
+  // ── ストーリー進行＆イベント回想（全 5 章） ──
+  h('div', 'note', p, '📖 ストーリーの 軌跡（解放済みの 章イベントは いつでも 回想できます）');
+  const stRow = h('div', 'chips', p);
+  for (const ev of STORY_EVENTS) {
+    const seen = !!s.flags[`story_${ev.id}`];
+    const b = button(stRow, `${ev.chapter} ${seen ? ev.title : '？？？'}`, () => {
+      if (!seen) return;
+      g.hud.toggleMenu(false);
+      void g.script(() => playStoryEvent(g, ev));
+    }, seen, !seen);
+    b.style.borderLeftColor = seen ? '#78e8ff' : '#556070';
+  }
+
   const doneN = QUESTS.filter((q) => isClaimed(s, q)).length;
   h('div', 'note', p, `達成・受取済み ${doneN}/${QUESTS.length}。条件を 満たしたら 報酬を 受け取ろう！`);
   for (const q of QUESTS) {
@@ -373,6 +412,24 @@ function dexTab(g: Game, p: HTMLElement, filter: 'all' | 'caught' | 'ride' | 'sh
   const seen = all.filter((sp) => d[sp.id]).length, got = all.filter((sp) => d[sp.id] >= 2).length;
   const shinyN = all.filter((sp) => flags[`shiny_${sp.id}`]).length;
   h('div', 'note', p, `見つけた ${seen} ／ 捕まえた ${got} ／ 色違い ★${shinyN} ／ ぜんぶで ${all.length} 種類（タップで 詳細）`);
+
+  // ── 図鑑コンプリート段階報酬（次の未受取マイルストーンを表示） ──
+  const nextM = DEX_MILESTONES.find((m) => !flags[`m_${m.id}`]);
+  if (nextM) {
+    const ready = got >= nextM.need;
+    const mc = h('div', 'card', p);
+    const mi = h('div', 'info', mc);
+    mi.innerHTML = `<b>🏆 ずかん報酬（${got}/${nextM.need} 種）</b><br><small style="color:#ffe478">${nextM.label}</small>`;
+    const ma = h('div', 'acts', mc);
+    button(ma, ready ? '受け取る！' : `あと ${nextM.need - got} 種`, () => {
+      if (!claimDexMilestone(g.save, nextM)) return;
+      if (nextM.item === 'shiny_charm') g.world.shinyCharm = true;
+      g.sfx.caught(); g.syncBalls(); g.persist();
+      g.hud.say(`🏆 ずかん報酬：${nextM.label}`, 2.6, true);
+      openMainMenu(g, 'dex', -1, undefined, filter);
+    }, ready, !ready);
+  }
+
   const fbar = h('div', 'tabs', p);
   const filters: ['all' | 'caught' | 'ride' | 'shiny', string][] = [
     ['all', `すべて (${all.length})`],
@@ -489,24 +546,68 @@ function optsTab(g: Game, p: HTMLElement): void {
   row('解像度', [['自動', 'auto'], ['高', 'high'], ['中', 'mid'], ['低', 'low']] as [string, typeof o.quality][], () => o.quality, (v) => { o.quality = v; g.scene.applyOptions(); });
   row('影', [['あり', true], ['なし', false]], () => o.shadows, (v) => { o.shadows = v; g.scene.applyOptions(); });
   row('草', [['なし', 0], ['ふつう', 1], ['多い', 2]], () => o.grass, (v) => { o.grass = v; g.scene.applyOptions(); });
+  row('カメラ感度', [['低', 0.6], ['標準', 1], ['高', 1.5]], () => o.camSens, (v) => { o.camSens = v; });
+  row('カメラ上下', [['標準', false], ['反転', true]], () => o.invertY, (v) => { o.invertY = v; });
   row('カメラの 補助', [['あり', true], ['なし', false]], () => o.camAssist, (v) => { o.camAssist = v; });
+  row('ボタンサイズ', [['小さめ', 0.85], ['標準', 1], ['大きめ', 1.18]], () => g.hud.opts.hudScale, (v) => { g.hud.opts.hudScale = v; g.hud.layout(); });
   row('交代の ヒント', [['あり', true], ['なし', false]], () => g.hud.opts.swapHint, (v) => { g.hud.opts.swapHint = v; });
   row('性能の 表示', [['あり', true], ['なし', false]], () => g.hud.opts.perf, (v) => { g.hud.opts.perf = v; });
-  row('効果音', [['あり', true], ['なし', false]], () => g.sfx.enabled, (v) => { g.sfx.enabled = v; });
-  row('曲', [['あり', true], ['なし', false]], () => g.bgm.enabled, (v) => { g.bgm.setEnabled(v); });
+  row('BGM 音量', [['消音', 0], ['小', 0.35], ['中', 0.7], ['大', 1]], () => g.bgmVol, (v) => { g.bgmVol = v; g.bgm.setEnabled(v > 0); g.bgm.setVolume(v); });
+  row('効果音 音量', [['消音', 0], ['小', 0.35], ['中', 0.7], ['大', 1]], () => g.sfxVol, (v) => { g.sfxVol = v; g.sfx.enabled = v > 0; g.sfx.setVolume(v); });
+
+  // ── セーブ管理（3 スロット切替 ＋ JSON 書き出し／復元） ──
+  const curSlot = getActiveSlot();
+  const saves = listSaves();
+  h('div', 'note', p, `💾 セーブ管理（現在：スロット ${curSlot + 1}/${SLOT_COUNT}）— iPad/iPhone 間のデータ移行は JSON 書き出し/読み込みが使えます`);
+  const slotRow = h('div', 'row', p);
+  for (let i = 0; i < SLOT_COUNT; i++) {
+    const sv = saves[i];
+    const lbl = sv ? `枠${i + 1}: ${ZONES[sv.zone]?.name?.slice(0, 5) ?? sv.zone}` : `枠${i + 1}: 空`;
+    button(slotRow, lbl, () => {
+      if (i === curSlot) return;
+      g.persist();
+      setActiveSlot(i);
+      location.reload();
+    }, i === curSlot);
+  }
+  const ioRow = h('div', 'row', p);
+  button(ioRow, 'いま手動セーブ', () => { g.persist(); g.sfx.rest(); g.hud.say(`スロット ${curSlot + 1} に セーブした！`, 1.8, true); }, true);
+  button(ioRow, 'JSON 書き出し', () => {
+    g.persist();
+    const json = exportSaveJson(g.save);
+    if (navigator.clipboard?.writeText) {
+      void navigator.clipboard.writeText(json).then(() => g.hud.say('セーブ JSON を クリップボードへ コピーした！', 2.2, true));
+    }
+    const blob = new Blob([json], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `3d-action-game-slot${curSlot + 1}.json`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  });
+  button(ioRow, 'JSON 読み込み', () => {
+    const raw = window.prompt('書き出したセーブ JSON を 貼り付けてください：');
+    if (!raw) return;
+    const parsed = importSaveJson(raw);
+    if (!parsed) { g.sfx.deny(); g.hud.say('セーブ JSON の 形式が 正しくありません', 2.0, true); return; }
+    storeSave(parsed, curSlot);
+    g.hud.say('セーブデータを 復元しました！ 再読み込みします…', 2.0, true);
+    window.setTimeout(() => location.reload(), 600);
+  });
+
   const r = h('div', 'row', p);
   button(r, 'モデルの 一覧', () => { g.persist(); location.href = 'gallery.html'; });
   let armed = false;
-  const wipe = button(r, 'さいしょから やりなおす', () => {
+  const wipe = button(r, 'この枠を 最初から', () => {
     if (!armed) { armed = true; wipe.textContent = 'セーブを 消す（もう 1 度 押す）'; wipe.style.borderColor = '#f05848'; return; }
     g.wipe();
   });
   h('div', 'note', p, [
     'そうさ（タッチ）：左で 移動、右を なぞると カメラ。右上の ミニマップを タップで ワールドマップ。',
-    'そうさ（キー）：WASD 移動 ／ J こうげき・はなす ／ K かいひ ／ U I O P わざ ／ Q E 交代 ／ F いけ・もどれ ／ R カプセル ／ Tab 狙い ／ Enter はなす ／ Esc メニュー。',
+    'そうさ（キー）：WASD 移動 ／ J こうげき・はなす ／ K かいひ ／ U I O P わざ ／ Q E 交代 ／ F いけ・もどれ ／ R カプセル ／ X 玉替 ／ H クイック回復 ／ G 作戦切替 ／ Z しのび足 ／ Tab 狙い ／ Esc メニュー。',
     'モンスターライド（探索時）：Shift 乗る・降りる ／ V ライド切替 ／ Space ジャンプ・滑空・飛行上昇 ／ C 飛行下降。',
     'ゲームパッド：左スティック 移動、右スティック カメラ、□ こうげき・はなす、× かいひ・ジャンプ、△ ○ R1 R2 わざ、L1 L2 交代、L3 カプセル。',
-    'セーブは 自動（場所を 移った・休んだ・捕まえた・勝った・メニューを 閉じた とき）。',
+    'セーブは 自動（場所移動・キャンプ・捕獲・勝利・メニュー閉）＋ 手動セーブ・3 スロット対応。',
     `シード ${g.seed} ／ 版 ${__BUILD__}`,
   ].join('\n'));
 }

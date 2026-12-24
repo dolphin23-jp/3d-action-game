@@ -17,10 +17,13 @@ import { Dialog } from '../ui/dialog';
 import { Hud, portraitUrl, type HudCtx } from '../ui/hud';
 import { buildZone, type ExitDef, type GatherNode, type Person, type Spring, type Switch, type Treasure, type Zone } from '../world/zone';
 import { STARTER_LEVEL, TEST_PARTY, ZONES } from '../world/zones';
+import { openCampBonding } from './camp';
 import { CHAPTERS, playBossIntroCutscene, playEvolutionCutscene, showChapterBanner } from './cutscene';
 import { BALLS, HEALS, ITEMS } from './items';
 import { openBox, openEnding, openMainMenu, openShop, openStarter } from './menus';
-import { clearSave, loadSave, newSave, storeSave, type SaveData } from './save';
+import { RACE_COURSES, hideRaceHud, startRaceCourse, stepActiveRace, type ActiveRace } from './race';
+import { clearSave, loadSave, newSave, setActiveSlot, storeSave, type SaveData } from './save';
+import { STORY_EVENTS, playStoryEvent } from './story';
 
 const STEP = 1 / 60;
 const OPT_KEY = '3dag.pilot.opts';
@@ -38,11 +41,11 @@ const BADGE_DEFS = [
 ] as const;
 
 const RIDE_TEST_PARTY: PartyMember[] = [
-  { species: 'hiitachi', level: 30 },
-  { species: 'narukamo', level: 34 },
-  { species: 'kazamidori', level: 34 },
-  { species: 'amakakeru', level: 52 },
-  { species: 'moushishi', level: 36 },
+  { species: 'hiitachi', level: 30, bond: 25 },
+  { species: 'narukamo', level: 34, bond: 20 },
+  { species: 'kazamidori', level: 34, bond: 20 },
+  { species: 'amakakeru', level: 52, bond: 45 },
+  { species: 'moushishi', level: 36, bond: 20 },
 ];
 
 const COLOSSEUM_ROUNDS: { name: string; aiLevel: number; party: PartyMember[] }[] = [
@@ -55,7 +58,9 @@ const COLOSSEUM_ROUNDS: { name: string; aiLevel: number; party: PartyMember[] }[
 
 interface Saved {
   quality: 'auto' | 'high' | 'mid' | 'low'; grass: number; shadows: boolean; camAssist: boolean;
+  camSens: number; invertY: boolean; hudScale: number;
   perf: boolean; swapHint: boolean; sound: boolean; music: boolean;
+  bgmVol: number; sfxVol: number;
 }
 
 export class Game {
@@ -73,6 +78,8 @@ export class Game {
   /** 自動の 確認用（セーブを 書かない） */
   ephemeral = false;
   seed: number;
+  bgmVol = 0.7;
+  sfxVol = 1;
 
   private acc = 0;
   private last = 0;
@@ -99,7 +106,11 @@ export class Game {
   private nearGather: GatherNode | null = null;
   private nearSpring: Spring | null = null;
   private nearSwitch: Switch | null = null;
+  private nearCamp = false;
   private nearWarp = false;
+  private activeRace: ActiveRace | null = null;
+  private gateToastCd = 0;
+  private demoT = 0;
   private hitstopT = 0;
   private padFlight: { sx: number; sz: number; tx: number; tz: number; t: number; dur: number } | null = null;
   private padCd = 0;
@@ -135,7 +146,14 @@ export class Game {
     this.dlg.onStep = () => this.sfx.talk();
     this.fade = document.createElement('div'); this.fade.className = 'fade'; ui.appendChild(this.fade);
     this.zoneName = document.createElement('div'); this.zoneName.className = 'zone-name'; ui.appendChild(this.zoneName);
-    this.hud.onMenu = (open) => { if (!open && this.started) this.persist(); };
+    this.hud.onMenu = (open) => {
+      if (!open) {
+        if (this.started) {
+          this.scene.cinematicCam = null;
+          this.persist();
+        }
+      }
+    };
     this.hud.onMenuButton = () => { if (this.busy === 0 && this.started) openMainMenu(this); };
     this.hud.onMapButton = () => { if (this.busy === 0 && this.started) openMainMenu(this, 'map'); };
     this.hud.onRideButton = () => { if (this.busy === 0 && this.started) this.handleRideToggle(); };
@@ -154,6 +172,17 @@ export class Game {
 
   /** セーブが あるか（タイトルで「つづきから」を 出す） */
   static hasSave(): boolean { return loadSave() !== null; }
+
+  /** タイトル画面から セーブスロットを 切り替える */
+  selectSlot(slot: number): void {
+    setActiveSlot(slot);
+    if (this.ephemeral || this.started) return;
+    const stored = loadSave(slot);
+    this.save = stored ?? newSave('ponha', STARTER_LEVEL, 'town', ZONES.town.start.x, ZONES.town.start.z);
+    this.buildWorld(this.save.zone, this.save.x >= 0 ? { x: this.save.x, z: this.save.z } : null);
+    this.scene.env.tod = this.save.tod;
+    void this.loadZoneModels(false);
+  }
 
   // ── モデルの 読みこみ ──
 
@@ -238,18 +267,29 @@ export class Game {
     o.grass = s.grass === 0 || s.grass === 1 || s.grass === 2 ? s.grass : 1;
     o.shadows = s.shadows ?? true;
     o.camAssist = s.camAssist ?? true;
+    o.camSens = typeof s.camSens === 'number' && s.camSens >= 0.4 && s.camSens <= 2 ? s.camSens : 1;
+    o.invertY = s.invertY ?? false;
+    this.hud.opts.hudScale = typeof s.hudScale === 'number' && s.hudScale >= 0.7 && s.hudScale <= 1.4 ? s.hudScale : 1;
     this.hud.opts.perf = s.perf ?? false;
     this.hud.opts.swapHint = s.swapHint ?? true;
-    this.sfx.enabled = s.sound ?? true;
-    this.bgm.enabled = s.music ?? true;
+    this.bgmVol = typeof s.bgmVol === 'number' ? Math.max(0, Math.min(1, s.bgmVol)) : (s.music === false ? 0 : 0.7);
+    this.sfxVol = typeof s.sfxVol === 'number' ? Math.max(0, Math.min(1, s.sfxVol)) : (s.sound === false ? 0 : 1);
+    this.sfx.enabled = this.sfxVol > 0;
+    this.sfx.setVolume(this.sfxVol);
+    this.bgm.enabled = this.bgmVol > 0;
+    this.bgm.setVolume(this.bgmVol);
     this.scene.applyOptions();
+    this.hud.layout();
   }
 
   saveOptions(): void {
     const o = this.scene.opts;
     const s: Saved = {
       quality: o.quality, grass: o.grass, shadows: o.shadows, camAssist: o.camAssist,
-      perf: this.hud.opts.perf, swapHint: this.hud.opts.swapHint, sound: this.sfx.enabled, music: this.bgm.enabled,
+      camSens: o.camSens, invertY: o.invertY, hudScale: this.hud.opts.hudScale,
+      perf: this.hud.opts.perf, swapHint: this.hud.opts.swapHint,
+      sound: this.sfxVol > 0, music: this.bgmVol > 0,
+      bgmVol: this.bgmVol, sfxVol: this.sfxVol,
     };
     try { localStorage.setItem(OPT_KEY, JSON.stringify(s)); } catch { /* 保存できなくても 遊べる */ }
   }
@@ -311,6 +351,7 @@ export class Game {
 
   /** ゾーンと 計算を 作りなおす（at が なければ、その ゾーンの 始まりの 場所） */
   private buildWorld(id: string, at: { x: number; z: number } | null): void {
+    this.cancelRace();
     const zone = this.zoneOf(id), s = this.save, zid = zone.def.id;
     s.flags[`visited_${zid}`] = 1;
     const field: FieldConfig = {
@@ -338,6 +379,7 @@ export class Game {
     this.nearGather = null;
     this.nearSpring = null;
     this.nearSwitch = null;
+    this.nearCamp = false;
     this.nearWarp = false;
     this.padFlight = null;
     this.padCd = 0;
@@ -347,6 +389,7 @@ export class Game {
     this.capture();
     this.scene.setZone(zone, this.world);
     this.scene.syncGathers(s.flags);
+    this.scene.syncGates(s.flags);
   }
 
   /** 指定種族の 3D モデルを 先読みする（メニューの ライド選択などから 呼ぶ） */
@@ -469,6 +512,43 @@ export class Game {
       this.save.flags[`ch_${ch.id}`] = 1;
       showChapterBanner(ch);
     }
+    if (!this.ephemeral) {
+      const ev = STORY_EVENTS.find((e) => e.zone === this.zone.def.id && !this.save.flags[`story_${e.id}`]);
+      if (ev) void this.script(() => playStoryEvent(this, ev));
+    }
+  }
+
+  private cancelRace(): void {
+    if (!this.activeRace) return;
+    this.activeRace = null;
+    this.scene.clearRaceRings();
+    hideRaceHud();
+  }
+
+  /** ライドミニゲーム（3D リングくぐり）を 開始する */
+  launchRace(courseId: string): void {
+    const course = RACE_COURSES.find((c) => c.id === courseId);
+    if (!course || this.busy > 0) return;
+    const beginHere = (): void => {
+      this.cancelRace();
+      this.activeRace = startRaceCourse(this, course);
+    };
+    if (this.zone.def.id === course.zone) {
+      beginHere();
+      return;
+    }
+    const def = ZONES[course.zone];
+    if (!def) return;
+    this.sfx.swap();
+    void this.transition(`${course.name}へ`, async () => {
+      this.sync();
+      this.buildWorld(course.zone, { x: course.startX, z: course.startZ });
+      await this.loadZoneModels(true);
+      this.persist();
+      this.announceZone();
+      this.pickBgm(true);
+      beginHere();
+    });
   }
 
   private travel(e: ExitDef): void {
@@ -532,6 +612,7 @@ export class Game {
   private begin(): void {
     this.started = true;
     this.paused = false;
+    this.scene.cinematicCam = null;
     this.last = 0;
     this.persist();
     this.announceZone();
@@ -872,6 +953,7 @@ export class Game {
             }
             break;
           }
+          case 'bond': this.sfx.pet(); break;
           case 'ballThrow': this.sfx.ballThrow(); this.ctx.balls = w.ballCount; break;
           case 'ballIn': this.sfx.ballIn(); break;
           case 'ballShake': this.sfx.ballShake(); break;
@@ -891,10 +973,30 @@ export class Game {
         }
       }
     }
-    // 出入口 & ジャンプ台 & 上昇気流リング & 採集オート回収
+    // 出入口 & 封印障壁 & ジャンプ台 & 上昇気流リング & 採集オート回収
     if (this.thermalCd > 0) this.thermalCd = Math.max(0, this.thermalCd - STEP);
+    if (this.gateToastCd > 0) this.gateToastCd = Math.max(0, this.gateToastCd - STEP);
     const tr = w.trainer;
     if (tr && w.mode === 'explore' && this.busy === 0) {
+      // 未起動クリスタルスイッチの 紫エネルギー障壁を 物理ブロック
+      if (tr.alt < 3.0) {
+        for (const sw of this.zone.switches) {
+          if (this.save.flags[`sw_${sw.key}`]) continue;
+          const dx = tr.x - sw.gateX, dz = tr.z - sw.gateZ;
+          const d = Math.hypot(dx, dz);
+          const blockR = 2.6;
+          if (d < blockR) {
+            const nx = d > 1e-4 ? dx / d : 0, nz = d > 1e-4 ? dz / d : 1;
+            tr.x = sw.gateX + nx * (blockR + 0.08);
+            tr.z = sw.gateZ + nz * (blockR + 0.08);
+            if (this.gateToastCd <= 0) {
+              this.gateToastCd = 2.0;
+              this.sfx.deny();
+              this.hud.say('🔮 封印の 障壁に 阻まれた！ 近くの クリスタルスイッチを 起動しよう', 2.0, true);
+            }
+          }
+        }
+      }
       if (tr.alt < 2.2) {
         for (const e of this.zone.exits) {
           if ((tr.x - e.x) * (tr.x - e.x) + (tr.z - e.z) * (tr.z - e.z) < e.r * e.r) { this.travel(e); return; }
@@ -953,11 +1055,11 @@ export class Game {
     this.persist();
   }
 
-  /** 話しかけられる 相手・宝箱・採集・クリスタルスイッチ・いやしの泉・ワープストーンを 探す */
+  /** 話しかけられる 相手・宝箱・採集・クリスタルスイッチ・いやしの泉・たき火キャンプ・ワープストーンを 探す */
   private findTalk(): void {
     const w = this.world, tr = w.trainer;
     this.talkTo = null; this.talkIdx = -1;
-    this.nearTreasure = null; this.nearGather = null; this.nearSpring = null; this.nearSwitch = null; this.nearWarp = false;
+    this.nearTreasure = null; this.nearGather = null; this.nearSpring = null; this.nearSwitch = null; this.nearCamp = false; this.nearWarp = false;
     if (!tr || w.mode !== 'explore' || tr.alt > 2.2) {
       this.scene.hintAt = null; this.ctx.talk = null; this.ctx.talkAction = undefined; return;
     }
@@ -1018,6 +1120,14 @@ export class Game {
         return;
       }
     }
+    const camp = this.zone.field.camp;
+    if (camp && (camp.x - tr.x) * (camp.x - tr.x) + (camp.z - tr.z) * (camp.z - tr.z) < (TALK_RANGE + 0.6) * (TALK_RANGE + 0.6)) {
+      this.nearCamp = true;
+      this.ctx.talk = 'たき火キャンプ';
+      this.ctx.talkAction = 'ふれあう';
+      this.scene.hintAt = { x: camp.x, y: this.zone.heightAt(camp.x, camp.z) + 1.6, z: camp.z };
+      return;
+    }
     const ws = this.zone.warpStone;
     if (ws && (ws.x - tr.x) * (ws.x - tr.x) + (ws.z - tr.z) * (ws.z - tr.z) < (TALK_RANGE + 0.6) * (TALK_RANGE + 0.6)) {
       this.nearWarp = true;
@@ -1040,6 +1150,7 @@ export class Game {
       if (sw.rewardItem && sw.rewardCount) s.items[sw.rewardItem] = (s.items[sw.rewardItem] ?? 0) + sw.rewardCount;
       if (sw.rewardMoney) s.money += sw.rewardMoney;
       this.syncBalls();
+      this.scene.syncGates(s.flags);
       this.sfx.switchOpen();
       this.scene.triggerPlayerClip('cheer', 0.9);
       this.scene.vfx.onEvolve(sw.x, sw.y, sw.z);
@@ -1077,6 +1188,11 @@ export class Game {
       this.scene.vfx.onHeal(sp.x, sp.y, sp.z);
       this.hud.say('いやしの 泉で みんな 全回復した！', 2.0, true);
       this.persist();
+      return;
+    }
+    if (this.nearCamp) {
+      this.sfx.select();
+      openCampBonding(this, 0);
       return;
     }
     if (this.nearWarp) {
@@ -1123,6 +1239,20 @@ export class Game {
     inp.lockPressed = false;
 
     if (this.dlg.open) { if (talkKey) this.dlg.advance(); }
+    // タイトル画面では 3D ワールドを ゆっくり周回する ライブデモカメラを 動かす
+    if (!this.started) {
+      this.demoT += dt;
+      const focus = this.world.trainer ?? this.zone.field.start ?? { x: 0, z: 0 };
+      const fy = this.zone.heightAt(focus.x, focus.z);
+      this.scene.cinematicCam = {
+        x: focus.x,
+        y: fy + 1.8,
+        z: focus.z,
+        yaw: this.demoT * 0.14,
+        pitch: 0.30,
+        dist: 13.5,
+      };
+    }
     const running = this.started && !this.paused && this.busy === 0 && !this.hud.menuOpen;
     if (running) {
       if (rideKey && this.world.mode === 'explore') this.handleRideToggle();
@@ -1132,7 +1262,7 @@ export class Game {
       if (crouchKey && this.world.mode === 'explore') this.handleCrouch();
       if (tacticKey && this.world.mode === 'battle') this.handleTacticCycle();
       this.findTalk();
-      if (talkKey && this.world.mode === 'explore' && (this.talkTo || this.nearSwitch || this.nearTreasure || this.nearGather || this.nearSpring || this.nearWarp)) this.interact();
+      if (talkKey && this.world.mode === 'explore' && (this.talkTo || this.nearSwitch || this.nearTreasure || this.nearGather || this.nearSpring || this.nearCamp || this.nearWarp)) this.interact();
     }
     if (running && this.busy === 0) {
       this.updateTarget(cycle);
@@ -1149,6 +1279,11 @@ export class Game {
           if (this.busy > 0 || this.hitstopT > 0) { this.acc = 0; break; }
         }
         this.simMs += (performance.now() - t0 - this.simMs) * 0.1;
+      }
+      if (this.activeRace) {
+        if (stepActiveRace(this, this.activeRace, dt, () => this.cancelRace())) {
+          this.activeRace = null;
+        }
       }
       this.scene.adapt(rawMs, dt);
       this.save.time += dt;

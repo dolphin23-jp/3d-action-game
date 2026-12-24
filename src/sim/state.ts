@@ -103,6 +103,10 @@ export interface Actor {
   heldItem?: string;
   /** きあいのタスキ発動済みフラグ */
   sashUsed?: boolean;
+  /** なかよし度（0〜100：キャンプふれあいや勝利で上昇し、急所・状態異常回復・根性発動の恩恵） */
+  bond: number;
+  /** なかよし根性（HP 1 耐え）発動済みフラグ */
+  bondUsed?: boolean;
 
   maxHp: number;
   hp: number;
@@ -272,6 +276,7 @@ export type SimEvent =
   | { t: 'ring'; x: number; z: number; radius: number; type: TypeId }
   | { t: 'break'; id: number }
   | { t: 'sash'; id: number }
+  | { t: 'bond'; id: number; kind: 'crit' | 'cure' | 'endure' }
   | { t: 'faint'; id: number }
   | { t: 'swap'; side: number; from: number; to: number; just: boolean; misread: boolean }
   | { t: 'status'; id: number; status: StatusId }
@@ -330,6 +335,8 @@ export interface PartyMember {
   nature?: NatureId;
   /** もちもの（アイテム id） */
   heldItem?: string;
+  /** なかよし度（0〜100） */
+  bond?: number;
 }
 
 export interface WildSpawn {

@@ -35,11 +35,11 @@ function aiRange(mv: ActionMove, a: Actor, tr: number): [number, number] {
 
 function waitFrames(w: World, a: Actor, m: AiMem): number {
   const herd = w.sides[a.side].mode === 'herd';
-  if (a.boss) return rngInt(m.rng, 45, 100);
+  if (a.boss) return a.enraged ? rngInt(m.rng, 26, 62) : rngInt(m.rng, 45, 100);
   if (herd) return rngInt(m.rng, 90, 200);
-  if (m.level >= 3) return rngInt(m.rng, 10, 34);
-  if (m.level >= 2) return rngInt(m.rng, 28, 70);
-  return rngInt(m.rng, 55, 120);
+  const base = m.level >= 3 ? rngInt(m.rng, 10, 34) : m.level >= 2 ? rngInt(m.rng, 28, 70) : rngInt(m.rng, 55, 120);
+  if (a.side === 0 && w.tactic === 'defensive') return Math.round(base * 1.25);
+  return base;
 }
 
 export function aiThink(w: World, a: Actor, out: InputFrame): void {
@@ -52,7 +52,8 @@ export function aiThink(w: World, a: Actor, out: InputFrame): void {
   const d = len(dx, dz) || 0.001;
   const ux = dx / d, uz = dz / d;
   const side = w.sides[a.side];
-  const lvl = m.level;
+  const lvl = a.boss && a.enraged ? Math.max(m.level, 3) : m.level;
+  const tactic = a.side === 0 ? w.tactic : 'aggressive';
 
   if (lvl <= 0) {
     // でたらめ
@@ -64,8 +65,8 @@ export function aiThink(w: World, a: Actor, out: InputFrame): void {
   }
 
   // ── 反応（段階 2 から）：見えている 予兆に 対して、交代で 受けるか、避ける ──
-  if (lvl >= 2) {
-    const react = lvl >= 3 ? 10 : 18;
+  if (lvl >= 2 || tactic === 'defensive') {
+    const react = tactic === 'defensive' ? 8 : lvl >= 3 ? 10 : 18;
     let th: Threat | null = null;
     for (const t of w.threatsAgainst(a, 28)) if (t.age >= react && (!th || t.frames < th.frames)) th = t;
     if (th) {
@@ -85,7 +86,8 @@ export function aiThink(w: World, a: Actor, out: InputFrame): void {
         if (th.id !== m.seenThreat) {
           m.seenThreat = th.id;
           // この 攻撃を 避けるか どうかを 1 度だけ 決める
-          m.strafeT = rngNext(m.rng) < (lvl >= 3 ? 0.85 : 0.55) ? -1 : m.strafeT;
+          const dodgeP = tactic === 'defensive' ? 0.92 : lvl >= 3 ? 0.85 : 0.55;
+          m.strafeT = rngNext(m.rng) < dodgeP ? -1 : m.strafeT;
         }
         if (m.strafeT === -1 && th.frames <= 8 && a.dodges > 0) {
           out.buttons |= BTN.DODGE;
@@ -114,14 +116,14 @@ export function aiThink(w: World, a: Actor, out: InputFrame): void {
       // 相手の タイプ一致の 技に 弱く、仲間が 受けられる
       let weak = 1, mateWeak = 1;
       for (const t of tg.types) { weak = Math.max(weak, effectiveness(t, a.types)); mateWeak = Math.max(mateWeak, effectiveness(t, mate.types)); }
-      const lowHp = myHp < 0.3 && mateHp > 0.5;
+      const lowHp = myHp < (tactic === 'defensive' ? 0.45 : 0.3) && mateHp > 0.5;
       const bad = lvl >= 2 && weak >= 2 && mateWeak <= 1 && mateHp > 0.4;
       if ((lowHp || bad) && rngNext(m.rng) < 0.6) { out.buttons |= i === 0 ? BTN.SWAP1 : BTN.SWAP2; return; }
     }
   }
 
   const melee = a.species.attackStyle === 'melee';
-  let want = melee ? 2.2 + a.radius + tg.radius : 9;
+  let want = (melee ? 2.2 + a.radius + tg.radius : 9) * (tactic === 'defensive' ? 1.32 : 1);
 
   if (m.wait > 0) m.wait--;
   if (m.wait <= 0) {
@@ -134,11 +136,13 @@ export function aiThink(w: World, a: Actor, out: InputFrame): void {
       for (let i = 0; i < a.moves.length; i++) {
         const mv = a.moves[i];
         if (a.cd[i] > 0) continue;
+        // 作戦「温存」時はブレイク中以外、長い CD の大技を温存する
+        if (tactic === 'conserve' && tg.state !== 'break' && mv.cooldown > 210 && mv.shape.kind !== 'self') continue;
         let sc = 0;
         if (mv.shape.kind === 'self') {
           for (const ef of mv.effects ?? []) {
-            if (ef.kind === 'heal' && a.hp / a.maxHp < 0.45) sc = 200;
-            if (ef.kind === 'boost' && a.boosts[ef.stat] <= 0 && d > 5) sc = 45;
+            if (ef.kind === 'heal' && a.hp / a.maxHp < (tactic === 'defensive' ? 0.65 : 0.45)) sc = 200;
+            if (ef.kind === 'boost' && a.boosts[ef.stat] <= 0 && d > 5) sc = tactic === 'defensive' ? 80 : 45;
           }
           if (sc > bs) { bs = sc; best = i; }
           continue;
@@ -160,7 +164,7 @@ export function aiThink(w: World, a: Actor, out: InputFrame): void {
       }
       // 技が 出せない ときは 通常攻撃
       const basicReach = melee ? 2.0 + a.radius + tg.radius : 13;
-      if (d <= basicReach && rngNext(m.rng) < (lvl >= 2 ? 0.5 : 0.25)) {
+      if (d <= basicReach && rngNext(m.rng) < (tactic === 'conserve' ? 0.72 : lvl >= 2 ? 0.5 : 0.25)) {
         out.buttons |= BTN.ATTACK;
         m.wait = rngInt(m.rng, 14, 40);
         return;

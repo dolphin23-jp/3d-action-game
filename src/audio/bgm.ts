@@ -68,6 +68,16 @@ export class Bgm {
     });
   }
 
+  setVolume(v: number): void {
+    this.volume = Math.max(0, Math.min(1, v)) * 0.45;
+    if (this.cur && this.ctx && this.enabled) {
+      const t = this.ctx.currentTime;
+      this.cur.gain.gain.cancelScheduledValues(t);
+      this.cur.gain.gain.setValueAtTime(this.cur.gain.gain.value, t);
+      this.cur.gain.gain.linearRampToValueAtTime(this.volume, t + 0.12);
+    }
+  }
+
   setEnabled(on: boolean): void {
     this.enabled = on;
     const w = this.want;

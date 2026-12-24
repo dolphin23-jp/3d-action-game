@@ -66,6 +66,10 @@ export interface ViewOptions {
   grass: number;
   shadows: boolean;
   camAssist: boolean;
+  /** カメラ感度（0.6 / 1.0 / 1.5） */
+  camSens: number;
+  /** カメラ上下反転 */
+  invertY: boolean;
 }
 
 /** これより 遠い モンスターは、軽い 形で 描く（m） */
@@ -80,7 +84,7 @@ export class SceneView {
   dist = 7.5;
   /** 解像度の 倍率（自動で 上下する） */
   scale = 1;
-  opts: ViewOptions = { quality: 'auto', grass: 1, shadows: true, camAssist: true };
+  opts: ViewOptions = { quality: 'auto', grass: 1, shadows: true, camAssist: true, camSens: 1, invertY: false };
   lost = false;
   env: Environment;
   vfx: VfxManager;
@@ -99,6 +103,9 @@ export class SceneView {
   private exitArrows: THREE.Mesh[] = [];
   private thermalGroups: { group: THREE.Group; baseY: number; rings: THREE.Mesh[]; boostAlt: number }[] = [];
   private gatherMeshes: { key: string; mesh: THREE.Mesh; baseY: number }[] = [];
+  private gateMeshes: { key: string; mesh: THREE.Group }[] = [];
+  private raceGroup = new THREE.Group();
+  private raceMeshes: THREE.Mesh[] = [];
   private shinyAcc = 0;
   /** カットシーン用カメラ上書き（進化・ボス登場演出） */
   cinematicCam: { x: number; y: number; z: number; yaw: number; pitch: number; dist: number } | null = null;
@@ -323,6 +330,28 @@ export class SceneView {
       this.scene.add(m);
       return { key: gn.key, mesh: m, baseY: gn.y + 0.75 };
     });
+    // 封印クリスタルゲート（スイッチ起動で実際に消滅・解放される物理エネルギー障壁）
+    for (const gm of this.gateMeshes) this.scene.remove(gm.mesh);
+    this.gateMeshes = zone.switches.map((sw) => {
+      const g = new THREE.Group();
+      g.position.set(sw.gateX, sw.gateY, sw.gateZ);
+      const wall = new THREE.Mesh(
+        new THREE.CylinderGeometry(2.2, 2.2, 3.6, 12, 1, true),
+        new THREE.MeshBasicMaterial({ color: 0xb068ff, transparent: true, opacity: 0.36, side: THREE.DoubleSide, depthWrite: false }),
+      );
+      wall.position.y = 1.8;
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(2.25, 0.14, 8, 24),
+        new THREE.MeshBasicMaterial({ color: 0xe6a8ff, transparent: true, opacity: 0.85 }),
+      );
+      ring.rotation.x = Math.PI / 2;
+      ring.position.y = 2.6;
+      g.add(wall, ring);
+      this.scene.add(g);
+      return { key: sw.key, mesh: g };
+    });
+    if (!this.raceGroup.parent) this.scene.add(this.raceGroup);
+    this.clearRaceRings();
     this.buildPeople();
 
     const tr = world.trainer;
@@ -337,6 +366,58 @@ export class SceneView {
   syncGathers(flags: Record<string, number>): void {
     for (const gm of this.gatherMeshes) {
       gm.mesh.visible = !flags[`gather_${gm.key}`];
+    }
+  }
+
+  /** 起動済みの封印ゲート障壁を消去する */
+  syncGates(flags: Record<string, number>): void {
+    for (const gm of this.gateMeshes) {
+      gm.mesh.visible = !flags[`sw_${gm.key}`];
+    }
+  }
+
+  /** ライドリングレース用の 3D チェックポイントリングを配置・更新 */
+  setRaceRings(rings: { x: number; y: number; z: number; r: number }[], nextIdx: number): void {
+    this.clearRaceRings();
+    rings.forEach((rg, idx) => {
+      if (idx < nextIdx) return;
+      const active = idx === nextIdx;
+      const m = new THREE.Mesh(
+        new THREE.TorusGeometry(rg.r * 0.85, active ? 0.22 : 0.13, 10, 28),
+        new THREE.MeshBasicMaterial({ color: active ? 0xffdf48 : 0x6ce8ff, transparent: true, opacity: active ? 0.95 : 0.42 }),
+      );
+      m.position.set(rg.x, rg.y, rg.z);
+      this.raceGroup.add(m);
+      this.raceMeshes.push(m);
+    });
+  }
+
+  clearRaceRings(): void {
+    for (const m of this.raceMeshes) {
+      this.raceGroup.remove(m);
+      m.geometry.dispose();
+      (m.material as THREE.Material).dispose();
+    }
+    this.raceMeshes = [];
+  }
+
+  /** キャンプふれあい時のハート＆キラメキパーティクル放射 */
+  emitHearts(x: number, y: number, z: number): void {
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      this.particles.spawn({
+        shape: 1,
+        x: x + Math.cos(a) * 0.5,
+        y: y + 0.6 + (i % 3) * 0.25,
+        z: z + Math.sin(a) * 0.5,
+        vx: Math.cos(a) * 0.8,
+        vy: 1.5 + Math.random() * 0.8,
+        vz: Math.sin(a) * 0.8,
+        life: 1.2,
+        size: 0.34,
+        r: 1, g: 0.48 + (i % 2) * 0.32, b: 0.72,
+        spin: 3.5,
+      });
     }
   }
 
@@ -393,8 +474,9 @@ export class SceneView {
 
   rotate(dx: number, dy: number): void {
     if (dx === 0 && dy === 0) return;
-    this.yaw -= dx * 0.0052;
-    this.pitch = Math.min(1.15, Math.max(0.1, this.pitch + dy * 0.004));
+    const s = this.opts.camSens || 1;
+    this.yaw -= dx * 0.0052 * s;
+    this.pitch = Math.min(1.15, Math.max(0.1, this.pitch + dy * 0.004 * s * (this.opts.invertY ? -1 : 1)));
     this.dragIdle = 0;
   }
 
