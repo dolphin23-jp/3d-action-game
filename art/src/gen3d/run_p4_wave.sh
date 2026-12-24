@@ -37,7 +37,7 @@ for ID in "$@"; do
     cd "$WORK"
     . venv/bin/activate
     if [ ! -f "out/${ID}_raw.glb" ]; then
-      python "$REPO/art/src/gen3d/gen_from_cond.py" "$ID" 5 256
+      python "$REPO/art/src/gen3d/gen_from_cond.py" "$ID" 5 192
     else
       echo "[SKIP] out/${ID}_raw.glb already exists"
     fi
