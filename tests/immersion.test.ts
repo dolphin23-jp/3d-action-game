@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -72,6 +73,9 @@ describe('immersion overhaul', () => {
   it('pack 3 3D VFX GLBs exist and are registered in manifest.json', () => {
     const root = process.cwd();
     const manifestPath = join(root, 'public', 'models', 'manifest.json');
+    if (!existsSync(manifestPath)) {
+      execFileSync(process.execPath, [join(root, 'tools', 'art', 'manifest.mjs')], { cwd: root });
+    }
     const manifest = JSON.parse(readFileSync(manifestPath, 'utf-8')) as {
       models?: { id: string; kind: string; path: string }[];
     };
