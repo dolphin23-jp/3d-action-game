@@ -299,4 +299,22 @@ html, body {
 .ending-mon { text-align: center; background: rgba(255, 232, 160, 0.1); border: 1px solid rgba(255, 220, 120, 0.4); border-radius: 12px; padding: 8px 4px; font-size: 12px; }
 .ending-mon img { width: 72px; height: 72px; border-radius: 10px; display: block; margin: 0 auto 4px; }
 
-
+/* ── 没入感オーバーレイ（画面端ビネット＆戦闘中 UI 自動フェード） ── */
+.immersion-fx {
+  position: fixed; inset: 0; pointer-events: none; z-index: 6;
+}
+.immersion-fx > div {
+  position: absolute; inset: 0; opacity: 0; will-change: opacity;
+}
+.immersion-fx .fx-dmg {
+  background: radial-gradient(ellipse at center, transparent 52%, rgba(255, 42, 32, 0.52) 100%);
+}
+.immersion-fx .fx-lowhp {
+  background: radial-gradient(ellipse at center, transparent 56%, rgba(220, 24, 32, 0.42) 100%);
+}
+.immersion-fx .fx-focus {
+  background: radial-gradient(ellipse at center, transparent 54%, rgba(6, 12, 24, 0.56) 100%);
+}
+.obj-bar, .weather-pill, .minimap { transition: opacity 0.35s; }
+#ui.in-battle .obj-bar, #ui.in-battle .weather-pill, #ui.in-battle .minimap { opacity: 0.48; }
+#ui.in-battle .minimap:hover, #ui.in-battle .minimap:active { opacity: 1; }

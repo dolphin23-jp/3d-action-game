@@ -120,7 +120,11 @@ export function openCampBonding(g: Game, idx = 0, reaction = ''): void {
     mkBtn('✋ やさしく なでる（絆 +8）', true, () => {
       g.world.addBond(i, 8);
       g.sfx.pet();
-      if (lead?.onField) g.scene.emitHearts(lead.x, g.zone.heightAt(lead.x, lead.z), lead.z);
+      g.sfx.cry(a.species.size, a.types[0], false);
+      if (lead?.onField) {
+        g.scene.emitHearts(lead.x, g.zone.heightAt(lead.x, lead.z), lead.z);
+        g.scene.triggerMonsterClip(lead.id, 'happy', 1.25);
+      }
       g.persist();
       openCampBonding(g, i, partnerLine(a, 'pet'));
     });
@@ -135,7 +139,10 @@ export function openCampBonding(g: Game, idx = 0, reaction = ''): void {
         g.world.useHeal(i, 0.15, false);
       }
       g.sfx.pet();
-      if (lead?.onField) g.scene.emitHearts(lead.x, g.zone.heightAt(lead.x, lead.z), lead.z);
+      if (lead?.onField) {
+        g.scene.emitHearts(lead.x, g.zone.heightAt(lead.x, lead.z), lead.z);
+        g.scene.triggerMonsterClip(lead.id, 'eat', 1.35);
+      }
       g.persist();
       openCampBonding(g, i, partnerLine(a, 'treat'));
     });

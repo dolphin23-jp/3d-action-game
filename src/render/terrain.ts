@@ -39,6 +39,8 @@ export interface TerrainView {
   dispose(): void;
   /** 納品された 小物（id → 形）で、仮の 木・岩・草を 置きかえる。無い id は 仮の ままに する */
   setProps(geos: PropGeos): void;
+  /** 衝撃波で 草を なびかせる（x, z, 輪の 半径, 強さ 0〜1） */
+  setGrassWave?(x: number, z: number, radius: number, strength: number): void;
 }
 
 /** 納品された 小物の 形。鍵は 発注書の id（prop_tree_round など） */
@@ -468,7 +470,7 @@ export function buildTerrain(zone: Zone): TerrainView {
 
   const GRASS_S = 60;
   const grassU = {
-    uCam: { value: new THREE.Vector2() }, uPush: { value: new THREE.Vector2() }, uTime: { value: 0 },
+    uCam: { value: new THREE.Vector2() }, uPush: { value: new THREE.Vector2() }, uWave: { value: new THREE.Vector4(0, 0, 0, 0) }, uTime: { value: 0 },
     uHeight: { value: heightTex }, uMask: { value: maskTex }, uNoise: { value: noiseTexture() },
     uZone: { value: new THREE.Vector3(size, cell, hn) },
   };
@@ -479,7 +481,7 @@ export function buildTerrain(zone: Zone): TerrainView {
       .replace('#include <common>', [
         '#include <common>',
         'attribute vec2 aBase; attribute vec4 aRand;',
-        'uniform vec2 uCam; uniform vec2 uPush; uniform float uTime; uniform vec3 uZone;',
+        'uniform vec2 uCam; uniform vec2 uPush; uniform vec4 uWave; uniform float uTime; uniform vec3 uZone;',
         'uniform sampler2D uHeight; uniform sampler2D uMask; uniform sampler2D uNoise;',
         'float gHeight(vec2 w){',
         '  vec2 g = clamp(w / uZone.y, vec2(0.0), vec2(uZone.z - 1.001));',
@@ -503,6 +505,9 @@ export function buildTerrain(zone: Zone): TerrainView {
         'float sway = (sin(uTime * 1.9 + gw.x * 0.31 + gw.y * 0.23 + aRand.x * 3.0) * 0.5 + (gust - 0.5) * 2.4) * 0.17 * gy * gy;',
         'vec2 pd = gw - uPush; float pl = length(pd);',
         'vec2 bend = pl > 0.001 ? (pd / pl) * max(0.0, 1.0 - pl / 1.4) * 0.34 * gy : vec2(0.0);',
+        'vec2 wd = gw - uWave.xy; float wl = length(wd);',
+        'float wband = max(0.0, 1.0 - abs(wl - uWave.z) / 2.2) * uWave.w;',
+        'if (wl > 0.001 && wband > 0.001) bend += (wd / wl) * wband * 0.52 * gy;',
         'vec3 transformed = vec3(gw.x + gl.x + sway + bend.x, gHeight(gw) - 0.02 + gl.y * (1.0 - 0.35 * length(bend)), gw.y + gl.z + sway * 0.6 + bend.y);',
         'if (gs < 0.03) transformed = vec3(0.0, -999.0, 0.0);',
       ].join('\n'))
@@ -594,6 +599,9 @@ export function buildTerrain(zone: Zone): TerrainView {
     setGrass(level: number): void { buildGrass(level); },
     setPlaced(geos: PropGeos): void { buildPlaced(geos); },
     setProps(geos: PropGeos): void { buildProps(geos); },
+    setGrassWave(x: number, z: number, radius: number, strength: number): void {
+      grassU.uWave.value.set(x, z, radius, strength);
+    },
     dispose(): void {
       group.traverse((o) => {
         const m = o as THREE.Mesh;

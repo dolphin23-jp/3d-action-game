@@ -9,22 +9,95 @@ export class Sfx {
   volume = 1;
   private ctx: AudioContext | null = null;
   private noise: AudioBuffer | null = null;
+  private ambNoise: AudioBuffer | null = null;
+  private ambSrc: AudioBufferSourceNode | null = null;
+  private ambFilter: BiquadFilterNode | null = null;
+  private ambGain: GainNode | null = null;
+  private ambBiome = 'meadow';
+  private lastStepT = -1;
 
   unlock(): void {
-    if (this.ctx) { void this.ctx.resume(); return; }
-    const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (this.ctx) {
+      void this.ctx.resume();
+      this.syncAmbience();
+      return;
+    }
+    const AC = typeof window !== 'undefined'
+      ? (window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext)
+      : undefined;
     if (!AC) return;
     this.ctx = new AC();
-    const n = this.ctx.sampleRate * 0.4;
+    const n = Math.floor(this.ctx.sampleRate * 0.4);
     this.noise = this.ctx.createBuffer(1, n, this.ctx.sampleRate);
     const d = this.noise.getChannelData(0);
     for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+
+    // 環境音ループ用バッファ（2 秒の滑らかなノイズ）
+    const an = Math.floor(this.ctx.sampleRate * 2.0);
+    this.ambNoise = this.ctx.createBuffer(1, an, this.ctx.sampleRate);
+    const ad = this.ambNoise.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < an; i++) {
+      last = (last + (Math.random() * 2 - 1) * 0.14) * 0.94;
+      ad[i] = Math.max(-1, Math.min(1, last * 2.4));
+    }
+    this.setAmbience(this.ambBiome);
   }
 
   /** 曲と 同じ 出口を 使う */
   context(): AudioContext | null { return this.ctx; }
 
-  setVolume(v: number): void { this.volume = Math.max(0, Math.min(1, v)); }
+  setVolume(v: number): void {
+    this.volume = Math.max(0, Math.min(1, v));
+    this.syncAmbience();
+  }
+
+  setEnabled(on: boolean): void {
+    this.enabled = on;
+    this.syncAmbience();
+  }
+
+  /** バイオーム別の微かな環境音ベッド（風・波・火山鳴動など） */
+  setAmbience(biome: string): void {
+    this.ambBiome = biome || 'meadow';
+    const c = this.ctx;
+    if (!c || !this.ambNoise) return;
+    if (!this.ambSrc || !this.ambFilter || !this.ambGain) {
+      const src = c.createBufferSource();
+      src.buffer = this.ambNoise;
+      src.loop = true;
+      const filt = c.createBiquadFilter();
+      const gain = c.createGain();
+      gain.gain.setValueAtTime(0, c.currentTime);
+      src.connect(filt).connect(gain).connect(c.destination);
+      src.start(c.currentTime);
+      this.ambSrc = src;
+      this.ambFilter = filt;
+      this.ambGain = gain;
+    }
+    const f = this.ambFilter;
+    const t = c.currentTime;
+    if (this.ambBiome === 'volcano') {
+      f.type = 'lowpass'; f.frequency.setTargetAtTime(130, t, 0.25); f.Q.setTargetAtTime(1.1, t, 0.25);
+    } else if (this.ambBiome === 'harbor' || this.ambBiome === 'sea_cave') {
+      f.type = 'lowpass'; f.frequency.setTargetAtTime(380, t, 0.25); f.Q.setTargetAtTime(0.7, t, 0.25);
+    } else if (this.ambBiome === 'snow' || this.ambBiome === 'canyon') {
+      f.type = 'bandpass'; f.frequency.setTargetAtTime(860, t, 0.25); f.Q.setTargetAtTime(1.0, t, 0.25);
+    } else if (this.ambBiome === 'sanctum' || this.ambBiome === 'ruins' || this.ambBiome === 'mist') {
+      f.type = 'bandpass'; f.frequency.setTargetAtTime(680, t, 0.25); f.Q.setTargetAtTime(1.2, t, 0.25);
+    } else {
+      f.type = 'bandpass'; f.frequency.setTargetAtTime(520, t, 0.25); f.Q.setTargetAtTime(0.8, t, 0.25);
+    }
+    this.syncAmbience();
+  }
+
+  private syncAmbience(): void {
+    const c = this.ctx, g = this.ambGain;
+    if (!c || !g) return;
+    const want = this.enabled && this.volume > 0.001 ? 0.026 * this.volume : 0;
+    g.gain.cancelScheduledValues(c.currentTime);
+    g.gain.setTargetAtTime(want, c.currentTime, 0.2);
+  }
 
   private tone(type: OscillatorType, f0: number, f1: number, dur: number, vol: number, delay = 0): void {
     const c = this.ctx;
@@ -53,6 +126,46 @@ export class Sfx {
     g.gain.exponentialRampToValueAtTime(0.001, t + dur);
     s.connect(f).connect(g).connect(c.destination);
     s.start(t); s.stop(t + dur + 0.02);
+  }
+
+  /** 重量感のある接地足音（>= 0.16s のクールダウン付き） */
+  step(heavy: number): void {
+    const c = this.ctx;
+    if (!c || !this.enabled || c.state !== 'running') return;
+    const now = c.currentTime;
+    if (this.lastStepT >= 0 && now - this.lastStepT < 0.16) return;
+    this.lastStepT = now;
+    const h = Math.max(0.2, Math.min(1, heavy));
+    this.tone('sine', 88 - h * 18, 34, 0.11 + h * 0.05, 0.12 * h);
+    this.burst(0.08 + h * 0.04, 0.08 * h, 180);
+  }
+
+  /** 溜め・大技の属性チャージ音 */
+  charge(type?: TypeId): void {
+    const base = type === 'ice' || type === 'electric' || type === 'fairy' ? 420
+      : type === 'ground' || type === 'rock' || type === 'dark' ? 160
+      : type === 'dragon' || type === 'fire' ? 220 : 280;
+    this.tone('sine', base, base * 2.1, 0.24, 0.09);
+    this.burst(0.2, 0.07, base * 3.2);
+  }
+
+  /** 体格と属性に応じた鳴き声・咆哮 */
+  cry(size: 'S' | 'M' | 'L' | 'XL', type?: TypeId, boss = false): void {
+    const shift = type === 'ghost' || type === 'dark' ? 0.86 : type === 'fairy' || type === 'electric' ? 1.15 : 1;
+    if (boss || size === 'XL') {
+      this.tone('sawtooth', 135 * shift, 58 * shift, 0.42, boss ? 0.2 : 0.16);
+      this.tone('triangle', 202 * shift, 86 * shift, 0.36, 0.11, 0.04);
+      if (boss) this.burst(0.32, 0.22, 240, 0.02);
+    } else if (size === 'L') {
+      this.tone('sawtooth', 210 * shift, 130 * shift, 0.28, 0.13);
+      this.tone('triangle', 310 * shift, 180 * shift, 0.22, 0.08, 0.03);
+    } else if (size === 'S') {
+      this.tone('triangle', 620 * shift, 920 * shift, 0.14, 0.1);
+      this.tone('sine', 840 * shift, 1080 * shift, 0.12, 0.07, 0.06);
+    } else {
+      this.tone('triangle', 360 * shift, 540 * shift, 0.18, 0.11);
+      this.tone('sine', 480 * shift, 410 * shift, 0.14, 0.07, 0.07);
+    }
   }
 
   /** キャンプふれあい（なでる・おやつ）の温かな音 */
@@ -89,6 +202,7 @@ export class Sfx {
       : type === 'electric' ? 2600
       : type === 'ground' || type === 'rock' ? 320
       : eff > 1 ? 900 : eff < 1 ? 380 : 620;
+    this.tone('sine', eff > 1 || crit ? 125 : 95, 36, 0.14, eff > 1 || crit ? 0.24 : 0.15);
     this.burst(0.12, eff > 1 ? 0.42 : 0.28, freq);
     this.tone('square', eff > 1 ? 330 : 190, 70, 0.11, 0.16);
     if (type === 'ice' || type === 'fairy') this.tone('triangle', 1600, 2200, 0.09, 0.09, 0.01);
