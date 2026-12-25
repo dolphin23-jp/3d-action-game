@@ -193,9 +193,10 @@
       "status": "delivered",
       "route": "X",
       "cost": [
-        { "date": "2026-12-22", "service": "antigravity_image_gen", "what": "chr_player 三面図生成", "amount": 1, "unit": "回" }
+        { "date": "2026-12-22", "service": "antigravity_image_gen", "what": "chr_player 三面図生成", "amount": 1, "unit": "回" },
+        { "date": "2026-12-25", "service": "antigravity_image_gen", "what": "高頭身（5.8頭身・1.58m）刷新用の新三面図生成", "amount": 1, "unit": "回" }
       ],
-      "retries": 1
+      "retries": 2
     },
     {
       "id": "chr_trainer_boy",
@@ -203,9 +204,10 @@
       "status": "delivered",
       "route": "X",
       "cost": [
-        { "date": "2026-12-22", "service": "antigravity_image_gen", "what": "chr_trainer_boy 三面図生成", "amount": 1, "unit": "回" }
+        { "date": "2026-12-22", "service": "antigravity_image_gen", "what": "chr_trainer_boy 三面図生成", "amount": 1, "unit": "回" },
+        { "date": "2026-12-25", "service": "antigravity_image_gen", "what": "高頭身（5.3頭身・1.44m）刷新用の新三面図生成", "amount": 1, "unit": "回" }
       ],
-      "retries": 1
+      "retries": 2
     },
     {
       "id": "prop_field_set2",
@@ -220,8 +222,10 @@
       "kind": "portrait",
       "status": "delivered",
       "route": null,
-      "cost": [],
-      "retries": 1
+      "cost": [
+        { "date": "2026-12-25", "service": "antigravity_image_gen", "what": "世界観頭身統一に伴う人間キャラ 7 種（rival/professor/healer/keeper/shopkeeper/sailor/trial_leader）の新三面図生成（顔絵・3D 共用）", "amount": 7, "unit": "回" }
+      ],
+      "retries": 2
     }
   ]
 }

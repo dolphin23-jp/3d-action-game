@@ -23,3 +23,9 @@
 - 薄い葉が欠けやすい種族（`watabo`）は `hybrid_leaves` で厚みのある葉ジオメトリ＋専用葉脈 UV パッチを統合して 100% ウェイト割当し、浮遊パーツが本体から分離している種族（`runemask`）は `keep_min_frac: 0.004` と `hover` で浮遊手と地上原点を両立する。
 - 正面と背面で尾の左右位置が矛盾して後頭部が平らに潰れる細身の種族（`hokuchi`）は、条件エンコードを直交 2 視点（`front + left`）にすると丸く自然な立体形状になり、投影時は 3 視点すべてを使える。
 - Blender 4.0 を Python venv 併用環境から呼ぶときは `env -u VIRTUAL_ENV -u PYTHONPATH PATH="/usr/local/bin:/usr/bin:/bin"` で分離し、比較レンダリング（`render_compare_gen3d.py`）では glTF インポータが作製する不可視の骨表示用 `Icosphere` をバウンディングボックス計算から除外して小型モデルでも正しくフレーミングする。
+- CPU 15GB RAM 環境で Hunyuan3D-2mv を連続バッチ実行する際は、DiT 拡散（`DummyVae` で潜在テンソル `*_latents.pt` のみ保存、約 6.5GB）と FlashVDM メッシュ復号（`gen_split.py --decode`、約 4GB）をプロセス分離するとメモリ超過ゼロで安定高速化できる（`art/src/gen3d/batch_humans_gen.py`）。
+- 5.3〜6.7 頭身の人間キャラを再ベイクする際、従来の `grey_closing` 線除去を顔面へかけると帽子ツバの奥行段差（`near_step`）で瞳やまつ毛が細線と誤判定されて消えるため、正面図の頭部内側領域（`face_protect`）はワープ・線除去の対象外にして無歪み剛体投影＋アニメ顔面球面法線ブレンドを適用する（`art/src/gen3d/finish_humans_nextgen.py`）。
+- 三面図の 3 視点分割（`split_views_pocket_free`）では、`binary_closing` + `binary_fill_holes` を使わず外周 BFS 後に暗色輪郭で囲まれた閉じた背景色ポケット（指とコートの隙間や鞄ストラップ下）を背景として抜き、外周 2px のアンチエイリアス混色を削ってから RGB を外側へ EDT 拡張すると白縁ハローが完全に消える。
+- トゥーン陰影の明暗境界（ターミネータ）と背面押し出し輪郭線のガタつきを抑えるには、UV シームを 3D 座標で一時溶接した隣接グラフ上で足裏・スウォッチ・FX ボーンをロックした体積保持 Taubin 平滑化（`λ=0.36, μ=-0.375`）と角度×面積重み付き溶接法線を適用するのが有効（`art/src/gen3d/polish_all_monsters.py`）。
+- 全 307 モデルのディープリグ＆モーション一括焼き込みは `art/src/gen3d/upgrade_all_deep_rigs_and_motions.py` で冪等に再実行でき、`catalog_233.json` と `SPECIES_SPEC` から全 294 モンスターの真の解剖学アーキタイプ・種族値連動パラメータ・生態／感情クリップ（`sleep_loop`, `eat`, `roar`, `happy`）および人間 13 種の騎乗／隠密クリップ（`ride_sit`, `ride_lean`, `ride_stand`, `crouch_idle`, `crouch_move`）を生成して `MOTION_CATALOG.json`（v4）を更新する。
+
