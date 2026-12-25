@@ -95,7 +95,7 @@ export const ZONE_TOWN: ZoneDef = {
   people: [
     {
       key: 'prof', name: 'ハカセ', model: 'chr_professor', x: 128, z: 97.2, face: 0, role: 'prof',
-      lines: ['おお、来たか。', 'この 里の 外には、9 つの 大地に 294 種の モンスターが 暮らして いる。', 'いっしょに 歩く 相棒を、1 匹 えらんで おくれ。'],
+      lines: ['おお、来たか。', 'この 里の 外には、11 の 大地に 294 種の モンスターが 暮らして いる。', 'いっしょに 歩く 相棒を、1 匹 えらんで おくれ。'],
       after: ['相棒とは うまく やって いるかね。', '野の モンスターは、弱らせて 体勢を くずしてから カプセルを 投げると 捕まえやすいぞ。', '広場の ワープストーンや メニューの「ちず」で、行った 場所へ ひとっ飛び できる。'],
     },
     {
@@ -594,7 +594,7 @@ export const ZONE_VOLCANO: ZoneDef = {
     {
       key: 'boss_kurogane', name: '黒煙の統帥 クロガネ', model: 'chr_antagonist_boss', role: 'leader', x: 96, z: 214, face: 0, aiLevel: 3, auto: false, prize: 4500,
       badge: 'badge_kokuen', badgeName: 'こくえんの あかし',
-      party: [{ species: 'kagegatana', level: 37 }, { species: 'yomiakari', level: 38 }, { species: 'ryuugane', level: 40 }],
+      party: [{ species: 'kagegatana', level: 37, heldItem: 'power_band' }, { species: 'yomiakari', level: 38, heldItem: 'wise_glasses' }, { species: 'ryuugane', level: 40, heldItem: 'leftovers' }],
       lines: ['フン……ここまで 辿り着くとはな。私が 黒煙を 統べる クロガネだ。', '最強の 竜と 影の 刃、その 身で 味わうが いい！'],
       after: ['……完敗だ。その 強さ、本物だな。「こくえんの あかし」を 持っていけ。', '南の 洞窟から テンキュウの せいどうへ 行けば、3 体の でんせつが 待っている。'],
     },
@@ -710,7 +710,7 @@ export const ZONE_SANCTUM: ZoneDef = {
   npcs: [
     {
       key: 'champion_homura', name: '決戦の覇者 ホムラ', model: 'chr_trial_leader', role: 'leader', x: 292, z: 192, face: 270, aiLevel: 3, auto: false, prize: 8000,
-      party: [{ species: 'hibanagiri', level: 46 }, { species: 'narukamo', level: 47 }, { species: 'hoshiryu', level: 48 }],
+      party: [{ species: 'hibanagiri', level: 46, heldItem: 'power_band' }, { species: 'narukamo', level: 47, heldItem: 'wise_glasses' }, { species: 'hoshiryu', level: 48, heldItem: 'focus_sash' }],
       lines: ['まさか 天空の コロシアムまで 辿り着くとはな！', 'おれの 全力と きみの 絆、ここで 決着を つけようぜ！'],
       after: ['お見事だ……！ きみこそ この 世界の 真の マスターだ！'],
     },
@@ -1006,7 +1006,7 @@ export const ZONE_RUINS: ZoneDef = {
   npcs: [
     {
       key: 'kurogane_rematch', name: '星晶の統帥 クロガネ', model: 'chr_antagonist_boss', role: 'leader', x: 256, z: 336, face: 0, aiLevel: 3, auto: false, prize: 10000,
-      party: [{ species: 'tsuchinomiya', level: 54 }, { species: 'wadatsumi', level: 55 }, { species: 'amanoseki', level: 57 }],
+      party: [{ species: 'tsuchinomiya', level: 54, heldItem: 'leftovers' }, { species: 'wadatsumi', level: 55, heldItem: 'wise_glasses' }, { species: 'amanoseki', level: 57, heldItem: 'life_orb' }],
       lines: ['よくぞ 星晶遺跡まで 辿り着いたな！', 'ミハテと 太古の 伝説を 従えた 私の 全力、受け止めて みせろ！'],
       after: ['見事だ……！ すべての 大地と 294 種の 絆を 制する 資格が きみには ある！'],
     },
@@ -1202,7 +1202,7 @@ export const ZONE_SKY_SPIRE: ZoneDef = {
   npcs: [
     {
       key: 'sky_spire_master', name: '天空塔主 アマツ', model: 'chr_trial_leader', role: 'leader', x: 192, z: 146, face: 0, aiLevel: 3, auto: false, prize: 12000,
-      party: [{ species: 'arashiwashi', level: 56 }, { species: 'amakakeru', level: 58 }, { species: 'hoshiryu', level: 62 }],
+      party: [{ species: 'arashiwashi', level: 56, heldItem: 'swift_feather' }, { species: 'amakakeru', level: 58, heldItem: 'focus_sash' }, { species: 'hoshiryu', level: 62, heldItem: 'life_orb' }],
       lines: ['大空を 制する 翼を持つ 者よ……この 天空塔の 頂で、最終試練を 受けよ！'],
       after: ['天晴れだ……！ 大地も 海も 大空も、すべてが きみの 翼の下に 開かれた！'],
     },

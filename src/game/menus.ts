@@ -95,7 +95,8 @@ function moveText(id: string): string {
 
 // ── メイン メニュー ──
 
-export function openMainMenu(g: Game, tab: Tab = 'party', sub = -1, dexId?: string, dexFilter: 'all' | 'caught' | 'ride' | 'shiny' = 'all'): void {
+let dexSearchQuery = '';
+export function openMainMenu(g: Game, tab: Tab = 'party', sub = -1, dexId?: string, dexFilter: 'all' | 'caught' | 'uncaught' | 'ride' | 'shiny' = 'all'): void {
   g.hud.setMenu((p) => {
     head(g, p, 'メニュー');
     const tabs = h('div', 'tabs', p);
@@ -336,17 +337,59 @@ function mapTab(g: Game, p: HTMLElement): void {
 
 function questsTab(g: Game, p: HTMLElement): void {
   const s = g.save;
-  // ── ストーリー進行＆イベント回想（全 5 章） ──
-  h('div', 'note', p, '📖 ストーリーの 軌跡（解放済みの 章イベントは いつでも 回想できます）');
+  const f = s.flags;
+  const got = Object.values(s.dex).filter((v) => v >= 2).length;
+  const totalSp = Object.keys(SPECIES).length;
+  const storiesSeen = STORY_EVENTS.filter((e) => !!f[`story_${e.id}`]).length;
+  const racesDone = RACE_COURSES.filter((rc) => !!f[`race_clear_${rc.id}`] || (f[`race_best_${rc.id}`] ?? 0) > 0).length;
+  const legendsIds = ['unryu', 'amakakeru', 'kagamimori', 'tsuchinomiya', 'kurageno', 'kakehashi', 'wadatsumi', 'amanoseki', 'hoshiyomi', 'hoshiryu'];
+  const legendsGot = legendsIds.filter((id) => (s.dex[id] ?? 0) >= 2).length;
+  const compChecks: [string, boolean][] = [
+    [`あかし ${g.badges()}/3`, g.badges() >= 3],
+    ['殿堂入り', !!f.game_cleared],
+    ['遺跡クロガネ', !!f.npc_ruins_kurogane_rematch],
+    ['天空塔主アマツ', !!f.npc_sky_spire_master],
+    ['コロシアム5連戦', !!f.colosseum_clear],
+    [`レース ${racesDone}/${RACE_COURSES.length}`, racesDone >= RACE_COURSES.length],
+    [`伝説 ${legendsGot}/${legendsIds.length}`, legendsGot >= 7],
+    [`ずかん ${got}/${totalSp}`, got >= totalSp],
+  ];
+  const compPct = Math.round(
+    (
+      Math.min(1, g.badges() / 3) * 15
+      + (f.game_cleared ? 15 : 0)
+      + (f.npc_ruins_kurogane_rematch ? 10 : 0)
+      + (f.npc_sky_spire_master ? 15 : 0)
+      + (f.colosseum_clear ? 15 : 0)
+      + (racesDone / Math.max(1, RACE_COURSES.length)) * 10
+      + Math.min(1, legendsGot / 7) * 10
+      + Math.min(1, got / Math.max(1, totalSp)) * 10
+    ),
+  );
+  const board = h('div', 'comp-board', p);
+  const bh = h('div', 'comp-head', board);
+  bh.innerHTML = `<span>📊 冒険達成度</span><b>${compPct}%</b>`;
+  const bbar = h('div', 'bar', board);
+  const bfill = h('i', '', bbar);
+  bfill.style.width = `${compPct}%`;
+  bfill.style.background = compPct >= 100 ? '#ffd858' : '#58d8ff';
+  const bgrid = h('div', 'comp-grid', board);
+  for (const [label, ok] of compChecks) {
+    h('div', `comp-item${ok ? ' ok' : ''}`, bgrid, `${ok ? '✓ ' : ''}${label}`);
+  }
+
+  // ── ストーリー進行＆イベント回想（全 10 章） ──
+  h('div', 'note', p, `📖 ストーリーの 軌跡（${storiesSeen}/${STORY_EVENTS.length} 章 解放済み — タップで回想再生）`);
   const stRow = h('div', 'chips', p);
   for (const ev of STORY_EVENTS) {
-    const seen = !!s.flags[`story_${ev.id}`];
+    const seen = !!f[`story_${ev.id}`];
     const b = button(stRow, `${ev.chapter} ${seen ? ev.title : '？？？'}`, () => {
       if (!seen) return;
       g.hud.toggleMenu(false);
-      void g.script(() => playStoryEvent(g, ev));
+      void g.script(() => playStoryEvent(g, ev, true));
     }, seen, !seen);
     b.style.borderLeftColor = seen ? '#78e8ff' : '#556070';
+    if (seen) h('small', '', b, ev.summary);
   }
 
   const doneN = QUESTS.filter((q) => isClaimed(s, q)).length;
@@ -407,7 +450,7 @@ function habitatsOf(speciesId: string): string[] {
   return out;
 }
 
-function dexTab(g: Game, p: HTMLElement, filter: 'all' | 'caught' | 'ride' | 'shiny' = 'all'): void {
+function dexTab(g: Game, p: HTMLElement, filter: 'all' | 'caught' | 'uncaught' | 'ride' | 'shiny' = 'all'): void {
   const d = g.save.dex, flags = g.save.flags, all = Object.values(SPECIES);
   const seen = all.filter((sp) => d[sp.id]).length, got = all.filter((sp) => d[sp.id] >= 2).length;
   const shinyN = all.filter((sp) => flags[`shiny_${sp.id}`]).length;
@@ -430,37 +473,60 @@ function dexTab(g: Game, p: HTMLElement, filter: 'all' | 'caught' | 'ride' | 'sh
     }, ready, !ready);
   }
 
+  const srow = h('div', 'search-row', p);
+  const inp = document.createElement('input');
+  inp.type = 'search';
+  inp.placeholder = '名前やタイプで検索（例：ホシリュウ、ほのお）';
+  inp.value = dexSearchQuery;
+  srow.appendChild(inp);
+  if (dexSearchQuery) {
+    button(srow, 'クリア', () => { dexSearchQuery = ''; openMainMenu(g, 'dex', -1, undefined, filter); });
+  }
+
   const fbar = h('div', 'tabs', p);
-  const filters: ['all' | 'caught' | 'ride' | 'shiny', string][] = [
+  const filters: ['all' | 'caught' | 'uncaught' | 'ride' | 'shiny', string][] = [
     ['all', `すべて (${all.length})`],
     ['caught', `捕獲済 (${got})`],
+    ['uncaught', `未捕獲 (${all.length - got})`],
     ['ride', `ライド (${all.filter((s) => s.ride).length})`],
     ['shiny', `★色違い (${shinyN})`],
   ];
   for (const [fk, fl] of filters) {
     button(fbar, fl, () => { g.sfx.select(); openMainMenu(g, 'dex', -1, undefined, fk); }, filter === fk);
   }
-  const list = all.filter((sp) => {
-    if (filter === 'caught') return (d[sp.id] ?? 0) >= 2;
-    if (filter === 'ride') return !!sp.ride;
-    if (filter === 'shiny') return !!flags[`shiny_${sp.id}`];
-    return true;
-  });
   const grid = h('div', 'dex', p);
-  for (const sp of list) {
-    const v = d[sp.id] ?? 0;
-    const isShiny = !!flags[`shiny_${sp.id}`];
-    const c = h('div', v >= 2 ? '' : v === 1 ? 'seen' : 'none', grid);
-    const img = h('img', '', c); img.src = portraitUrl(sp.id); img.alt = ''; img.loading = 'lazy';
-    h('span', '', c, v ? `${isShiny ? '★' : ''}${sp.name}` : '？？？');
-    if (v > 0) {
-      const tr = h('div', 'ty-row', c);
-      for (const ty of sp.types) {
-        const ti = h('img', '', tr); ti.src = iconUrl(`type_${ty}`); ti.alt = TYPE_NAMES[ty]; ti.loading = 'lazy';
+  const renderGrid = (): void => {
+    grid.innerHTML = '';
+    const q = dexSearchQuery.trim().toLowerCase();
+    const list = all.filter((sp) => {
+      if (filter === 'caught' && (d[sp.id] ?? 0) < 2) return false;
+      if (filter === 'uncaught' && (d[sp.id] ?? 0) >= 2) return false;
+      if (filter === 'ride' && !sp.ride) return false;
+      if (filter === 'shiny' && !flags[`shiny_${sp.id}`]) return false;
+      if (q) {
+        const hitName = sp.name.toLowerCase().includes(q) || sp.id.toLowerCase().includes(q);
+        const hitType = sp.types.some((t) => TYPE_NAMES[t].includes(q) || t.includes(q));
+        if (!hitName && !hitType) return false;
       }
+      return true;
+    });
+    for (const sp of list) {
+      const v = d[sp.id] ?? 0;
+      const isShiny = !!flags[`shiny_${sp.id}`];
+      const c = h('div', v >= 2 ? '' : v === 1 ? 'seen' : 'none', grid);
+      const img = h('img', '', c); img.src = portraitUrl(sp.id); img.alt = ''; img.loading = 'lazy';
+      h('span', '', c, v ? `${isShiny ? '★' : ''}${sp.name}` : '？？？');
+      if (v > 0) {
+        const tr = h('div', 'ty-row', c);
+        for (const ty of sp.types) {
+          const ti = h('img', '', tr); ti.src = iconUrl(`type_${ty}`); ti.alt = TYPE_NAMES[ty]; ti.loading = 'lazy';
+        }
+      }
+      c.onclick = () => { g.sfx.select(); openMainMenu(g, 'dex', -1, sp.id); };
     }
-    c.onclick = () => { g.sfx.select(); openMainMenu(g, 'dex', -1, sp.id); };
-  }
+  };
+  inp.addEventListener('input', () => { dexSearchQuery = inp.value; renderGrid(); });
+  renderGrid();
 }
 
 function dexDetail(g: Game, p: HTMLElement, speciesId: string): void {
@@ -646,6 +712,8 @@ export function openShop(g: Game): void {
 
 // ── 預かり所 ──
 
+let boxSortMode: 'order' | 'level' | 'ride' | 'shiny' = 'order';
+
 export function openBox(g: Game): void {
   const s = g.save, w = g.world;
   g.hud.setMenu((p) => {
@@ -663,16 +731,33 @@ export function openBox(g: Game): void {
       }, false, party.filter((b) => b !== a && !b.fainted).length === 0);
     });
     h('div', 'note', p, `預けている モンスター ${s.box.length}`);
-    s.box.forEach((m: PartyMember, i) => {
+    const sbar = h('div', 'tabs', p);
+    const modes: [typeof boxSortMode, string][] = [
+      ['order', '入手順'],
+      ['level', 'Lv高い順'],
+      ['ride', 'ライド可'],
+      ['shiny', '★色違い'],
+    ];
+    for (const [mk, ml] of modes) {
+      button(sbar, ml, () => { g.sfx.select(); boxSortMode = mk; openBox(g); }, boxSortMode === mk);
+    }
+    const entries = s.box.map((m: PartyMember, idx: number) => ({ m, idx })).filter(({ m }) => {
+      if (boxSortMode === 'ride') return !!SPECIES[m.species]?.ride;
+      if (boxSortMode === 'shiny') return !!m.shiny;
+      return true;
+    });
+    if (boxSortMode === 'level') entries.sort((a, b) => b.m.level - a.m.level);
+    for (const { m, idx } of entries) {
       const { acts } = memberCard(p, m.species, m.level, m.hpFrac ?? 1);
       button(acts, 'つれていく', () => {
         if (!w.addToParty(m)) { g.sfx.deny(); return; }
-        s.box.splice(i, 1);
+        s.box.splice(idx, 1);
         g.boxMember(m);
         g.partyChanged(); g.sfx.swap();
         openBox(g);
       }, false, party.length >= TUNE.partyMax);
-    });
+    }
+    if (entries.length === 0) h('div', 'note', p, '条件に合う モンスターは いません。');
     const r = h('div', 'row', p);
     button(r, 'とじる', () => g.hud.toggleMenu(false), true);
   });
@@ -689,7 +774,7 @@ const STARTER_NOTE: Record<string, string> = {
 export function openStarter(g: Game, done: (species: string) => void): void {
   g.hud.setMenu((p) => {
     h('h2', '', p, 'さいしょの 相棒を えらぶ');
-    h('div', 'note', p, 'ハカセ「この 3 匹から、いっしょに 旅する 1 匹を えらんで おくれ。6 つの 大地に 61 種の 仲間が 待っているぞ！」');
+    h('div', 'note', p, 'ハカセ「この 3 匹から、いっしょに 旅する 1 匹を えらんで おくれ。11 の 大地に 294 種の 仲間が 待っているぞ！」');
     const pick = h('div', 'pick', p);
     for (const id of STARTERS) {
       const sp = SPECIES[id];
@@ -702,25 +787,51 @@ export function openStarter(g: Game, done: (species: string) => void): void {
   });
 }
 
-// ── 殿堂入り・クリア記念画面 ──
+// ── 殿堂入り・グランド記録画面 ──
 
 export function openEnding(g: Game): void {
   const s = g.save;
+  const f = s.flags;
   const got = Object.values(s.dex).filter((v) => v >= 2).length;
   const total = Object.keys(SPECIES).length;
   const questsDone = QUESTS.filter((q) => isClaimed(s, q) || q.check(s).done).length;
+  const racesDone = RACE_COURSES.filter((rc) => !!f[`race_clear_${rc.id}`] || (f[`race_best_${rc.id}`] ?? 0) > 0).length;
+  const storiesSeen = STORY_EVENTS.filter((e) => !!f[`story_${e.id}`]).length;
+  const isApex = !!f.npc_sky_spire_master;
   g.hud.setMenu((p) => {
-    h('h2', '', p, '殿堂入り おめでとう！');
-    h('div', 'note', p, `決戦の覇者 ホムラを 打ち破り、天穹の 頂点へ 辿り着いた！\nプレイ時間 ${playTime(s.time)} ／ あかし ${g.badges()}/3 ／ ずかん捕獲 ${got}/${total} ／ クエスト ${questsDone}/${QUESTS.length}`);
+    h('h2', '', p, isApex ? '✦ 天空制覇・グランド殿堂入り！ ✦' : '殿堂入り おめでとう！');
+    h(
+      'div',
+      'note',
+      p,
+      [
+        isApex ? '大地も 海も 大空も 制し、11 の大地の 新たな 伝説と なった！' : '決戦の覇者 ホムラを 打ち破り、天穹の 頂点へ 辿り着いた！',
+        `プレイ時間 ${playTime(s.time)} ／ あかし ${g.badges()}/3 ／ ずかん捕獲 ${got}/${total}`,
+        `ストーリー ${storiesSeen}/${STORY_EVENTS.length} 章 ／ クエスト ${questsDone}/${QUESTS.length} ／ レース ${racesDone}/${RACE_COURSES.length} ／ コロシアム ${f.colosseum_clear ? '制覇！' : '未制覇'}`,
+      ].join('\n'),
+    );
     const grid = h('div', 'ending-grid', p);
     for (const a of g.party()) {
       const box = h('div', 'ending-mon', grid);
       const im = h('img', '', box);
       im.src = portraitUrl(a.species.id);
       im.alt = '';
-      box.innerHTML += `<b>${a.species.name}</b><br>Lv${a.level}`;
+      const held = a.heldItem && ITEMS[a.heldItem] ? `<br><small>${ITEMS[a.heldItem].name}</small>` : '';
+      const star = a.shiny ? '<span style="color:#ffd848">★</span>' : '';
+      box.innerHTML += `<b>${star}${a.species.name}</b><br>Lv${a.level}　<span style="color:#ff9ac2">♡${Math.round(a.bond)}</span>${held}`;
     }
-    h('div', 'note', p, '【クリア後の お楽しみ】\nホムラに もう一度 話しかけると「コロシアム 5 連戦（ボスラッシュ）」に 何度でも 挑めるぞ！\n3 体の 伝説モンスター捕獲や 全 61 種ずかんコンプリート、大空の 飛行ライド探索も 楽しもう！');
+    h(
+      'div',
+      'note',
+      p,
+      [
+        '【クリア後の 大冒険ロードマップ】',
+        '・未踏の「ミハテ地方（渓谷→霧の古都→古代星晶遺跡）」で 本気のクロガネと決着！',
+        '・上昇気流を越えて「てんくうの そらとう」頂上の 天空塔主アマツに 挑戦！',
+        '・ホムラに 話しかけて「コロシアム 5 連戦（ボスラッシュ）」を 完全制覇！',
+        `・7 体以上の 伝説モンスター捕獲、全 ${total} 種ずかんコンプリート、ライドレース記録更新を楽しもう！`,
+      ].join('\n'),
+    );
     const r = h('div', 'row', p);
     button(r, '冒険を つづける', () => { g.sfx.caught(); g.hud.toggleMenu(false); }, true);
   });

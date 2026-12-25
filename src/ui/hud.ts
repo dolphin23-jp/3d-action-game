@@ -130,6 +130,11 @@ export class Hud {
   private nums: Num[] = [];
   private banner: HTMLDivElement;
   private bannerT = 0;
+  private comboBox: HTMLDivElement;
+  private comboCount = 0;
+  private comboT = 0;
+  private calloutEl: HTMLDivElement;
+  private calloutT = 0;
   private hint: HTMLDivElement;
   private perf: HTMLDivElement;
   private menu: HTMLDivElement;
@@ -238,6 +243,8 @@ export class Hud {
       this.nums.push({ el: e, x: 0, y: 0, z: 0, t: 1, dur: 1 });
     }
     this.banner = el('banner', root);
+    this.comboBox = el('combo-box', root);
+    this.calloutEl = el('callout-pill', root);
     this.hint = el('hint', root);
     this.perf = el('perf', root);
     this.menu = el('menu', root);
@@ -309,6 +316,30 @@ export class Hud {
     this.bannerT = sec;
   }
 
+  /** アクションの 手ごたえを 即座に 出す短いコールアウト（ジャスト回避・カウンター・コンボ等） */
+  callout(text: string, gold = false, sec = 1.05): void {
+    this.calloutEl.textContent = text;
+    this.calloutEl.classList.toggle('gold', gold);
+    this.calloutEl.classList.remove('show');
+    void this.calloutEl.offsetWidth;
+    this.calloutEl.classList.add('show');
+    this.calloutT = sec;
+  }
+
+  private bumpCombo(): void {
+    this.comboCount++;
+    this.comboT = 3.2;
+    if (this.comboCount >= 2) {
+      const label = this.comboCount >= 10 ? 'HIT!!' : this.comboCount >= 5 ? 'HIT!' : 'HIT';
+      this.comboBox.innerHTML = `<b>${this.comboCount}</b><small>${label}</small>`;
+      this.comboBox.classList.toggle('hot', this.comboCount >= 5);
+      this.comboBox.classList.add('show');
+      this.comboBox.classList.remove('pop');
+      void this.comboBox.offsetWidth;
+      this.comboBox.classList.add('pop');
+    }
+  }
+
   private num(x: number, y: number, z: number, text: string, cls: string, dur = 0.8): void {
     let n = this.nums[0];
     for (const k of this.nums) { if (k.t >= k.dur) { n = k; break; } if (k.t / k.dur > n.t / n.dur) n = k; }
@@ -338,15 +369,20 @@ export class Hud {
         }
         case 'hit': {
           const to = world.actors[e.to];
+          const from = world.actors[e.from];
           if (to.side === 0) this.pulseDamage(e.crit || e.eff > 1);
+          if (from?.side === 0) this.bumpCombo();
           const cls = to.side === 0 ? 'me-hit' : e.eff > 1 ? 'se' : e.eff < 1 ? 'nve' : '';
           this.num(e.x, scene.headY(to) - 0.2, e.z, `${e.dmg}${e.crit ? '!' : ''}`, cls);
-          if (e.combo) this.num(e.x, scene.headY(to) + 0.55, e.z, e.combo, 'se', 1.25);
+          if (e.combo) {
+            this.num(e.x, scene.headY(to) + 0.55, e.z, e.combo, 'se', 1.25);
+            if (from?.side === 0) this.callout(e.combo, true, 1.15);
+          }
           break;
         }
         case 'immune': { const a = world.actors[e.to]; this.num(a.x, scene.headY(a), a.z, 'こうかなし', 'nve'); break; }
-        case 'dodge': if (e.just) { const a = world.actors[e.id]; this.num(a.x, scene.headY(a) + 0.3, a.z, 'ジャスト回避！', 'good', 0.9); } break;
-        case 'break': { const a = world.actors[e.id]; this.num(a.x, scene.headY(a) + 0.5, a.z, 'ブレイク！', 'se', 1.2); this.pulseFocus(0.7); break; }
+        case 'dodge': if (e.just) { const a = world.actors[e.id]; this.num(a.x, scene.headY(a) + 0.3, a.z, 'ジャスト回避！', 'good', 0.9); if (a.side === 0) this.callout('JUST DODGE! 反撃チャンス！', false, 1.1); } break;
+        case 'break': { const a = world.actors[e.id]; this.num(a.x, scene.headY(a) + 0.5, a.z, 'ブレイク！', 'se', 1.2); this.pulseFocus(0.7); this.callout('BREAK!', true, 1.15); break; }
         case 'sash': { const a = world.actors[e.id]; this.say(`${a.species.name}は きあいのタスキで 持ちこたえた！`, 1.8, true); break; }
         case 'bond': {
           const a = world.actors[e.id];
@@ -360,7 +396,7 @@ export class Hud {
         case 'heal': { const a = world.actors[e.id]; if (e.amount > 0) this.num(a.x, scene.headY(a), a.z, `+${e.amount}`, 'good', 1.0); break; }
         case 'swap':
           if (e.side !== 0) break;
-          if (e.just) this.say('ジャスト交代！', 1.2, true);
+          if (e.just) { this.say('ジャスト交代！', 1.2, true); this.callout('JUST SWAP!', true, 1.1); }
           else if (e.misread) this.say('読みちがい…', 1.0, true);
           break;
         case 'rest': this.say('たき火で 休んだ（全回復）', 1.8); break;
@@ -406,8 +442,16 @@ export class Hud {
     const rideables = world.rideableSpecies();
     const tg = targetId >= 0 ? world.actors[targetId] ?? null : null;
 
-    // 画面端ビネット＆戦闘中 UI フェード
+    // 画面端ビネット＆戦闘中 UI フェード＆コンボ・コールアウト減衰
     this.root.classList.toggle('in-battle', battle);
+    if (this.calloutT > 0 && (this.calloutT -= dt) <= 0) this.calloutEl.classList.remove('show');
+    if (this.comboT > 0) {
+      this.comboT -= dt;
+      if (this.comboT <= 0 || !battle) { this.comboCount = 0; this.comboT = 0; this.comboBox.classList.remove('show'); }
+    } else if (!battle && this.comboCount > 0) {
+      this.comboCount = 0;
+      this.comboBox.classList.remove('show');
+    }
     this.fxPulse += dt;
     if (this.dmgFxT > 0) this.dmgFxT = Math.max(0, this.dmgFxT - dt);
     if (this.focusFxT > 0) this.focusFxT = Math.max(0, this.focusFxT - dt);

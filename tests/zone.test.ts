@@ -205,10 +205,10 @@ describe('全 11 ゾーンの 接続と 294 種の 生息分布', () => {
     expect(field.ground.isWater!(168, 248)).toBe(true);
   });
 
-  it('全 16 種のサブクエストが有効なアイテム報酬を持ち、達成・受取できる', async () => {
+  it('全 22 種のサブクエストが有効なアイテム報酬を持ち、達成・受取できる', async () => {
     const { QUESTS, claimQuest, isClaimed } = await import('../src/game/quests');
     const { newSave } = await import('../src/game/save');
-    expect(QUESTS.length).toBe(16);
+    expect(QUESTS.length).toBe(22);
     const s = newSave('ponha', 5, 'town', 128, 104);
     for (const q of QUESTS) {
       if (q.reward.item) expect(ITEMS[q.reward.item], `quest ${q.id}`).toBeDefined();
@@ -224,13 +224,13 @@ describe('全 11 ゾーンの 接続と 294 種の 生息分布', () => {
     expect(claimQuest(s, q0)).toBe(false);
   });
 
-  it('フェーズ 4：5章ストーリー・8段階図鑑報酬・3ライドレース・JSONセーブ入出力が整合する', async () => {
+  it('フェーズ 4：10章ストーリー・8段階図鑑報酬・3ライドレース・JSONセーブ入出力が整合する', async () => {
     const { STORY_EVENTS, DEX_MILESTONES, claimDexMilestone } = await import('../src/game/story');
     const { RACE_COURSES } = await import('../src/game/race');
     const { bondRank } = await import('../src/game/camp');
     const { newSave, exportSaveJson, importSaveJson } = await import('../src/game/save');
 
-    expect(STORY_EVENTS.length).toBe(5);
+    expect(STORY_EVENTS.length).toBe(10);
     for (const ev of STORY_EVENTS) {
       expect(ZONES[ev.zone], `story zone ${ev.zone}`).toBeDefined();
       expect(ev.beats.length).toBeGreaterThanOrEqual(2);

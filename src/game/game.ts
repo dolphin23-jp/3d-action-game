@@ -14,13 +14,14 @@ import { SPECIES } from '../sim/defs';
 import { BTN, type Actor, type FieldConfig, type InputFrame, type PartyMember } from '../sim/state';
 import { World } from '../sim/world';
 import { Dialog } from '../ui/dialog';
-import { Hud, portraitUrl, type HudCtx } from '../ui/hud';
+import { Hud, iconUrl, portraitUrl, type HudCtx } from '../ui/hud';
 import { buildZone, type ExitDef, type GatherNode, type Person, type Spring, type Switch, type Treasure, type Zone } from '../world/zone';
 import { STARTER_LEVEL, TEST_PARTY, ZONES } from '../world/zones';
 import { openCampBonding } from './camp';
-import { CHAPTERS, playBossIntroCutscene, playEvolutionCutscene, showChapterBanner } from './cutscene';
+import { CHAPTERS, playBossIntroCutscene, playEvolutionCutscene, playLeaderIntroCutscene, showBadgeBanner, showChapterBanner } from './cutscene';
 import { BALLS, HEALS, ITEMS } from './items';
 import { openBox, openEnding, openMainMenu, openShop, openStarter } from './menus';
+import { claimableCount } from './quests';
 import { RACE_COURSES, hideRaceHud, startRaceCourse, stepActiveRace, type ActiveRace } from './race';
 import { clearSave, loadSave, newSave, setActiveSlot, storeSave, type SaveData } from './save';
 import { STORY_EVENTS, playStoryEvent } from './story';
@@ -51,9 +52,9 @@ const RIDE_TEST_PARTY: PartyMember[] = [
 const COLOSSEUM_ROUNDS: { name: string; aiLevel: number; party: PartyMember[] }[] = [
   { name: '第1戦：蒼海の猛将', aiLevel: 2, party: [{ species: 'samidare', level: 45 }, { species: 'sumougaeru', level: 45 }, { species: 'narukamo', level: 46 }] },
   { name: '第2戦：氷雪の賢者', aiLevel: 2, party: [{ species: 'tsuraragi', level: 48 }, { species: 'shiroganezuru', level: 48 }, { species: 'fubukimashira', level: 49 }] },
-  { name: '第3戦：紅蓮の覇王', aiLevel: 3, party: [{ species: 'yomiakari', level: 51 }, { species: 'hibanagiri', level: 51 }, { species: 'enzan', level: 52 }] },
-  { name: '第4戦：影刃の達人', aiLevel: 3, party: [{ species: 'kageegitsune', level: 54 }, { species: 'kagegatana', level: 54 }, { species: 'oboromusha', level: 55 }] },
-  { name: '最終戦：天穹の守護団', aiLevel: 3, party: [{ species: 'ryuugane', level: 56 }, { species: 'hoshiryu', level: 57 }, { species: 'amakakeru', level: 58 }] },
+  { name: '第3戦：紅蓮の覇王', aiLevel: 3, party: [{ species: 'yomiakari', level: 51, heldItem: 'wise_glasses' }, { species: 'hibanagiri', level: 51, heldItem: 'power_band' }, { species: 'enzan', level: 52, heldItem: 'leftovers' }] },
+  { name: '第4戦：影刃の達人', aiLevel: 3, party: [{ species: 'kageegitsune', level: 54, heldItem: 'swift_feather' }, { species: 'kagegatana', level: 54, heldItem: 'focus_sash' }, { species: 'oboromusha', level: 55, heldItem: 'power_band' }] },
+  { name: '最終戦：天穹の守護団', aiLevel: 3, party: [{ species: 'ryuugane', level: 56, heldItem: 'leftovers' }, { species: 'hoshiryu', level: 57, heldItem: 'wise_glasses' }, { species: 'amakakeru', level: 58, heldItem: 'life_orb' }] },
 ];
 
 interface Saved {
@@ -121,6 +122,7 @@ export class Game {
   private seenBossIntros = new Set<string>();
   private colosseumRound = -1;
   private colosseumNpcId = -1;
+  private prevClaimable = -1;
   private lastButtons = 0;
   private saveT = 0;
   private bgmT = 0;
@@ -317,6 +319,14 @@ export class Game {
   persist(): void {
     this.sync();
     if (!this.ephemeral && this.started) storeSave(this.save);
+    if (this.started) {
+      const claim = claimableCount(this.save);
+      if (this.prevClaimable >= 0 && claim > this.prevClaimable) {
+        this.sfx.questReady();
+        this.hud.say('🏆 クエスト達成！ メニューから報酬を受け取ろう！', 2.8, false);
+      }
+      this.prevClaimable = claim;
+    }
   }
 
   badges(): number { return BADGE_DEFS.filter((b) => !!this.save.flags[b.flag]).length; }
@@ -327,14 +337,22 @@ export class Game {
 
   objective(): string {
     const f = this.save.flags;
+    const dex = this.save.dex;
+    const got = Object.values(dex).filter((v) => v >= 2).length;
+    const total = Object.keys(SPECIES).length;
     if (this.zone.def.id === 'town' && !f.visited_field) return '東の門から「ワカクサの はら」へ 冒険に出よう';
-    if (!f.badge_wakaba) return '里の南・試練の館で ホムラに挑み「わかばの あかし」を目指そう';
-    if (!f.badge_hyousetsu) return '西の雪山「ギンセツの とうげ」で 氷雪の試練主 フブキに挑もう';
-    if (!f.badge_kokuen) return '南の火山「エンザンと ゆのさと」で 黒煙の統帥 クロガネを止めよう';
-    const legends = ['unryu', 'amakakeru', 'kagamimori'].filter((id) => (this.save.dex[id] ?? 0) >= 2).length;
-    if (legends < 3) return `「テンキュウの せいどう」で 3体の伝説モンスターに挑もう（捕獲 ${legends}/3）`;
-    const got = Object.values(this.save.dex).filter((v) => v >= 2).length;
-    return `全 ${Object.keys(SPECIES).length} 種ずかんコンプリートを目指そう（捕獲 ${got}/${Object.keys(SPECIES).length}）`;
+    if (!f.badge_wakaba) return 'ワカクサのはらで仲間を増やし「わかばの あかし」を目指そう';
+    if (!f.story_ev_ch2_harbor && !f.badge_hyousetsu) return 'シオカゼのみなと・海洞を探索し、雪山へ進もう';
+    if (!f.badge_hyousetsu) return 'ギンセツの とうげで フブキに挑み「ひょうせつの あかし」を得よう';
+    if (!f.badge_kokuen) return 'エンザンと ゆのさとで クロガネを退け「こくえんの あかし」を得よう';
+    if (!f.game_cleared) return 'テンキュウの せいどうへ上り、決戦の覇者 ホムラに挑もう！';
+    if (!f.npc_ruins_kurogane_rematch) return 'ミハテの秘境（渓谷→霧海→星晶遺跡）を巡り、本気のクロガネと決着をつけよう';
+    if (!f.npc_sky_spire_master) return 'てんくうの そらとう の頂上へ！ 天空塔主 アマツに挑もう';
+    if (!f.colosseum_clear) return 'テンキュウの せいどうで ホムラの「コロシアム 5連戦」を完全制覇しよう';
+    const legendsAll = ['unryu', 'amakakeru', 'kagamimori', 'tsuchinomiya', 'kurageno', 'kakehashi', 'wadatsumi', 'amanoseki', 'hoshiyomi', 'hoshiryu'];
+    const legendsGot = legendsAll.filter((id) => (dex[id] ?? 0) >= 2).length;
+    if (legendsGot < 7) return `各地の伝説モンスターを仲間にしよう（現在 ${legendsGot}/7 体）`;
+    return `全制覇達成！ 全 ${total} 種ずかんコンプリートを目指そう（捕獲 ${got}/${total}）`;
   }
 
   /** 使う カプセルと 回復薬の 数を 計算・画面へ 伝える */
@@ -522,7 +540,7 @@ export class Game {
       showChapterBanner(ch);
     }
     if (!this.ephemeral) {
-      const ev = STORY_EVENTS.find((e) => e.zone === this.zone.def.id && !this.save.flags[`story_${e.id}`]);
+      const ev = STORY_EVENTS.find((e) => e.zone === this.zone.def.id && e.id !== 'ev_prologue' && !this.save.flags[`story_${e.id}`]);
       if (ev) void this.script(() => playStoryEvent(this, ev));
     }
   }
@@ -607,14 +625,16 @@ export class Game {
         this.scene.env.tod = this.save.tod;
         await this.loadZoneModels(true);
         this.begin();
-        void this.script(async () => {
-          await this.dlg.say('ハカセ', [
-            `${SPECIES[species].name}を えらんだね。きっと いい 相棒に なる。`,
-            '東の 門を 出ると「ワカクサの はら」だ。野生の モンスターは、弱らせてから カプセルを 投げると 捕まえやすい。',
-            '仲間が 増えたら、相手の 攻撃の 直前に 交代して ごらん。相性が よければ「ジャスト交代」で 反撃できる。',
-            'カノコや ツムジドリなど 乗れる モンスターが 仲間に なれば、背中に 乗って 陸・水上・大空まで 自由に 冒険できるぞ！',
-          ]);
-        });
+        const prologue = STORY_EVENTS.find((e) => e.id === 'ev_prologue');
+        if (prologue) {
+          void this.script(async () => {
+            await this.dlg.say('ハカセ', [
+              `${SPECIES[species].name}を えらんだね。きっと いい 相棒に なる。`,
+              '仲間が 増えたら、相手の 攻撃の 直前に 交代して ごらん。相性が よければ「ジャスト交代」で 反撃できる。ジャスト回避からは「カウンター」も 狙えるぞ！',
+            ], portraitUrl('chr_professor'));
+            await playStoryEvent(this, prologue);
+          });
+        }
       });
     });
   }
@@ -652,7 +672,12 @@ export class Game {
     void this.script(async () => {
       switch (p.role) {
         case 'heal': {
-          await dlg.say(p.name, p.lines ?? ['おつかれさま。モンスターを 休ませて いきますか？'], pic);
+          const lines = s.flags.npc_sky_spire_master
+            ? ['おお、天空の 頂点まで 制覇されたのですね！ おつかれさま、いつでも 休んで いってくださいね。']
+            : s.flags.game_cleared
+              ? ['殿堂入り おめでとうございます！ 今日も みんなを 元気に しますね。']
+              : p.lines ?? ['おつかれさま。モンスターを 休ませて いきますか？'];
+          await dlg.say(p.name, lines, pic);
           w.healParty();
           this.sfx.rest();
           if (w.trainer) this.scene.vfx.onHeal(w.trainer.x, this.zone.heightAt(w.trainer.x, w.trainer.z), w.trainer.z);
@@ -684,8 +709,19 @@ export class Game {
             this.sfx.buy();
             await dlg.say(p.name, ['20 種類とは おどろいた！ ごほうびに「ウルトラカプセル」を 5 つ あげよう！'], pic);
             this.syncBalls();
+          } else if (got >= 50 && !s.flags.prof_gift3) {
+            s.flags.prof_gift3 = 1;
+            s.items.ultra_capsule = (s.items.ultra_capsule ?? 0) + 8;
+            s.items.elixir = (s.items.elixir ?? 0) + 4;
+            this.sfx.buy();
+            await dlg.say(p.name, ['50 種類突破とは 歴史的快挙じゃ！ 「ウルトラカプセル」8 こ と「まんたんのくすり」4 こを 贈ろう！'], pic);
+            this.syncBalls();
+          } else if (s.flags.npc_sky_spire_master && s.flags.colosseum_clear) {
+            await dlg.say(p.name, ['天空螺旋塔も コロシアム 5 連戦も 制覇するとは……きみは この 11 の大地の 真の英雄じゃ！ あとは 294 種コンプリートじゃな！'], pic);
+          } else if (s.flags.game_cleared) {
+            await dlg.say(p.name, [`殿堂入り おめでとう！ つぎは「${this.objective()}」に 挑んで ごらん！`], pic);
           } else if (this.badges() >= 3) {
-            await dlg.say(p.name, ['3 つの あかしを すべて 集めたか！ 「テンキュウの せいどう」で 3 体の 伝説モンスターと 決戦コロシアムに 挑むと よいぞ！'], pic);
+            await dlg.say(p.name, ['3 つの あかしを すべて 集めたか！ 「テンキュウの せいどう」で 決戦の覇者 ホムラと 3 体の 伝説に 挑むのじゃ！'], pic);
           } else if (this.badges() > 0) {
             await dlg.say(p.name, [`あかしを ${this.badges()} つ 集めたな！ つぎの 目標は「${this.objective()}」じゃ。`], pic);
           } else {
@@ -711,6 +747,11 @@ export class Game {
               }
               break;
             }
+            if (p.key === 'sky_spire_master') {
+              const c = await dlg.choose(p.name, '大地も 海も 大空も 制した 者よ……いつでも 旅の 記録を 眺めよ。', ['殿堂入り・記録を見る', 'とじる'], pic);
+              if (c === 0) openEnding(this);
+              break;
+            }
             await dlg.say(p.name, p.after ?? ['いい 勝負だった。'], pic);
             break;
           }
@@ -719,17 +760,30 @@ export class Game {
             const c = await dlg.choose(p.name, '試練に いどみますか？（手持ちは 回復されません）', ['いどむ', 'やめておく'], pic);
             if (c !== 0) break;
           }
+          const isMajor = p.role === 'leader' || !!p.key?.startsWith('rival_') || !!p.key?.includes('kurogane');
+          if (isMajor) {
+            const roleLabel = p.key === 'champion_homura' ? 'CHAMPION BATTLE'
+              : p.key === 'sky_spire_master' ? 'APEX MASTER TRIAL'
+                : p.key?.includes('kurogane') ? 'COMMANDER BATTLE'
+                  : p.key?.startsWith('rival_') ? 'RIVAL BATTLE'
+                    : 'TRIAL LEADER';
+            await playLeaderIntroCutscene(this, { name: p.name, roleLabel, partyCount: w.sides[n.side].party.length, x: p.x, z: p.z }, pic);
+          }
           if (w.challenge(p.npc)) this.sfx.engage();
           break;
         }
-        default:
-          await dlg.say(p.name, p.lines ?? ['……'], pic);
+        default: {
+          const lines = s.flags.game_cleared && zid === 'town' && Math.random() < 0.45
+            ? ['あっ、殿堂入りした ヒーローだ！ ぼくも いつか 相棒と 大冒険したいな！']
+            : (p.lines ?? ['……']);
+          await dlg.say(p.name, lines, pic);
+        }
       }
       void zid;
     });
   }
 
-  /** 勝負に 勝った あとの 処理（賞金・しるし・あかし・殿堂入り・コロシアム連戦） */
+  /** 勝負に 勝った あとの 処理（賞金・しるし・あかし・殿堂入り・コロシアム連戦・エピローグ） */
   private onNpcWin(npc: number): void {
     const s = this.save, zid = this.zone.def.id;
     // コロシアム 5 連戦の 進行
@@ -750,7 +804,7 @@ export class Game {
         s.money += 10000;
         s.items.ultra_capsule = (s.items.ultra_capsule ?? 0) + 5;
         this.syncBalls();
-        this.sfx.caught();
+        this.sfx.badgeFanfare();
         void this.script(async () => {
           await this.dlg.say('決戦の覇者 ホムラ', ['みごとだ……！ コロシアム 5 連戦を 完全制覇したな！\n優勝賞金 10,000円と ウルトラカプセル 5こを 受け取ってくれ！'], portraitUrl('chr_trial_leader'));
           this.persist();
@@ -762,6 +816,7 @@ export class Game {
     const def = this.zone.def.npcs[npc];
     const person = this.zone.people.find((p) => p.npc === npc);
     if (!def) return;
+    const firstNpcWin = !s.flags[`npc_${zid}_${def.key ?? npc}`];
     s.flags[`npc_${zid}_${def.key ?? npc}`] = 1;
     const hasCoin = this.party().some((a) => a.heldItem === 'amulet_coin');
     const prize = Math.round(def.prize * (hasCoin ? 1.3 : 1));
@@ -774,17 +829,42 @@ export class Game {
       const badgeName = def.badgeName;
       const first = badgeFlag ? !s.flags[badgeFlag] : false;
       const isChamp = def.key === 'champion_homura';
+      const isKurogane = def.key === 'boss_kurogane';
+      const isKuroganeRematch = def.key === 'kurogane_rematch';
+      const isSkyMaster = def.key === 'sky_spire_master';
       const firstClear = isChamp && !s.flags.game_cleared;
       if (badgeFlag) s.flags[badgeFlag] = 1;
       if (isChamp) s.flags.game_cleared = 1;
       void this.script(async () => {
         await this.dlg.say(def.name, def.after ?? ['みごとだ。'], this.face(person));
         if (first && badgeName) {
-          this.sfx.caught();
+          this.sfx.badgeFanfare();
+          const bDef = BADGE_DEFS.find((b) => b.flag === badgeFlag);
+          if (bDef) showBadgeBanner(badgeName, iconUrl(bDef.icon));
           await this.dlg.say('', [`「${badgeName}」を 手に 入れた！\n店に 新しい 品が 並ぶ ように なった。`]);
         }
+        if (firstNpcWin && isKurogane) {
+          s.items.ultra_capsule = (s.items.ultra_capsule ?? 0) + 3;
+          this.syncBalls();
+          await this.dlg.say('黒煙の統帥 クロガネ', ['……きみの 絆なら、太古の 星晶石が 目覚めても 恐れずに 立ち向かえる だろう。\nいつか ミハテの 星晶遺跡で、本気の 勝負を しよう。'], portraitUrl('chr_antagonist_boss'));
+        }
+        if (firstNpcWin && isKuroganeRematch) {
+          s.items.life_orb = (s.items.life_orb ?? 0) + 1;
+          await this.dlg.say('星晶の統帥 クロガネ', ['……完敗だ。見事な 絆だったな。\nこの「いのちのしずく」を 託そう。天空螺旋塔の 頂上で待つ アマツを 越えてみせろ！'], portraitUrl('chr_antagonist_boss'));
+        }
+        if (firstNpcWin && isSkyMaster) {
+          s.items.elixir = (s.items.elixir ?? 0) + 5;
+          this.sfx.badgeFanfare();
+          await this.dlg.say('天空塔主 アマツ', ['星晶と 11 の大地の すべてが、今 きみの 絆に 応えている。\n「まんたんのくすり」5 こ を 授けよう。この 世界の 新たな 伝説は、きみが 紡いで いくのだ！'], portraitUrl('chr_trial_leader'));
+        }
         this.persist();
-        if (firstClear) { this.bgm.play('ending'); openEnding(this); }
+        if (firstClear) {
+          this.bgm.play('ending');
+          openEnding(this);
+        } else if (firstNpcWin && isSkyMaster) {
+          const c = await this.dlg.choose('', '天空の 頂点制覇を 記念して、旅の 記録を 振り返りますか？', ['殿堂入り・記録を見る', 'このまま探索をつづける']);
+          if (c === 0) { this.bgm.play('ending'); openEnding(this); }
+        }
       });
     } else this.persist();
   }
@@ -939,6 +1019,24 @@ export class Game {
           case 'faint': {
             this.sfx.faint();
             const fa = w.actors[e.id];
+            if (fa && fa.side !== 0 && w.sides[fa.side].mode === 'herd') {
+              const dropChance = fa.boss ? 1 : 0.35;
+              const roll = ((fa.id * 37 + w.frame * 17 + this.seed) >>> 0) % 100;
+              if (roll < dropChance * 100) {
+                const biome = this.zone.def.biome ?? 'meadow';
+                const pool = biome === 'volcano' || biome === 'canyon' ? ['mat_ore', 'mat_crystal']
+                  : biome === 'harbor' || biome === 'sea_cave' ? ['mat_shell', 'mat_crystal']
+                  : biome === 'snow' || biome === 'ruins' ? ['mat_crystal', 'mat_ore']
+                  : biome === 'sanctum' || biome === 'sky_spire' ? ['mat_feather', 'mat_crystal']
+                  : biome === 'mist' ? ['mat_herb', 'mat_crystal']
+                  : ['mat_herb', 'mat_berry'];
+                const matId = pool[(roll >> 2) % pool.length];
+                const cnt = fa.boss ? 2 : 1;
+                this.save.items[matId] = (this.save.items[matId] ?? 0) + cnt;
+                const def = ITEMS[matId];
+                if (def) this.hud.say(`✨ 素材ドロップ：${def.name} ×${cnt}`, 1.7, false);
+              }
+            }
             if (fa && (fa.boss || (fa.side !== 0 && w.engagedCount() === 0))) {
               this.slowMoT = Math.max(this.slowMoT, 0.34);
               this.slowMoScale = 0.22;
