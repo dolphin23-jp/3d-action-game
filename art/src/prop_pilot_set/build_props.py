@@ -266,17 +266,24 @@ def build_tree_pine():
     rng = random.Random(202)
     bm = new_bmesh()
 
-    # まっすぐな幹
-    add_tapered_cylinder(bm, 0.30, 0.16, 2.0, 8, Matrix.Translation((0.0, 0.0, 0.0)), color="#7a4f30", smooth=True)
+    # 根張り付きの幹（下部が太く自然なシルエット）
+    add_tapered_cylinder(bm, 0.44, 0.28, 0.55, 10, Matrix.Translation((0.0, 0.0, 0.0)), color="#5e3b24", smooth=True)
+    add_tapered_cylinder(bm, 0.28, 0.14, 1.95, 10, Matrix.Translation((0.0, 0.0, 0.45)), color="#7a4f30", smooth=True)
+    # 露出する根 4 本
+    for i in range(4):
+        ang = i * math.pi * 0.5 + 0.35
+        rm = Matrix.Translation((math.cos(ang) * 0.18, math.sin(ang) * 0.18, 0.06)) @ Euler((0.0, 0.92, ang)).to_matrix().to_4x4()
+        add_tapered_cylinder(bm, 0.12, 0.04, 0.52, 6, rm, color="#563520", smooth=True)
 
-    # 円すいの葉 3 段（青みのある濃い緑、トゥーン調で沈まない彩度）
+    # 4 段のスカラップ（波打ち）樹冠＋先端の明るい層
     tiers = [
-        (1.25, 1.55, 0.28, 1.85, "#2f755e"),
-        (2.45, 1.25, 0.22, 1.75, "#3a8c70"),
-        (3.60, 0.92, 0.00, 1.90, "#49a384"),
+        (1.10, 1.62, 0.32, 1.60, "#245c49", "#347e63"),
+        (2.15, 1.38, 0.26, 1.50, "#2c6d56", "#3f9475"),
+        (3.15, 1.08, 0.20, 1.40, "#358064", "#4ba885"),
+        (4.05, 0.76, 0.00, 1.45, "#429676", "#62c09a"),
     ]
-    segs = 10
-    for idx, (zb, rb, rt, h, col) in enumerate(tiers):
+    segs = 14
+    for idx, (zb, rb, rt, h, col_lo, col_hi) in enumerate(tiers):
         ret = bmesh.ops.create_cone(
             bm, cap_ends=True, cap_tris=False, segments=segs,
             radius1=rb, radius2=rt, depth=h,
@@ -286,22 +293,25 @@ def build_tree_pine():
         faces = [f for f in bm.faces if all(v in vset for v in f.verts)]
         rot_z = idx * (math.pi / segs)
         for v in verts:
-            # 底面リムに軽い揺らぎを入れて素朴な木らしさを出す
             if v.co.z < 0.0:
                 ang = math.atan2(v.co.y, v.co.x)
-                r_jit = 1.0 + 0.06 * math.sin(ang * 5.0 + idx) + rng.uniform(-0.03, 0.03)
-                v.co.x *= r_jit
-                v.co.y *= r_jit
-                v.co.z += rng.uniform(-0.04, 0.04)
-            # Z 回転と位置合わせ
+                wave = 1.0 + 0.11 * math.sin(ang * 7.0 + idx * 1.2) + rng.uniform(-0.025, 0.025)
+                v.co.x *= wave
+                v.co.y *= wave
+                v.co.z -= 0.08 * (0.5 + 0.5 * math.sin(ang * 7.0 + idx * 1.2))
             x, y = v.co.x, v.co.y
             v.co.x = x * math.cos(rot_z) - y * math.sin(rot_z)
             v.co.y = x * math.sin(rot_z) + y * math.cos(rot_z)
             v.co.z += zb + h * 0.5
         bmesh.ops.recalc_face_normals(bm, faces=faces)
         for f in faces:
-            f.smooth = True
-        paint_faces(bm, faces, col)
+            f.smooth = False
+            if f.normal.z < -0.35:
+                paint_faces(bm, [f], "#1b4436")
+            elif f.calc_center_median().z > zb + h * 0.45:
+                paint_faces(bm, [f], col_hi)
+            else:
+                paint_faces(bm, [f], col_lo)
 
     finalize_and_export(bm, "prop_tree_pine", target_height=5.5)
 
