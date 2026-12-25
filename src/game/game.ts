@@ -192,6 +192,14 @@ export class Game {
     void this.loadZoneModels(false);
   }
 
+  /** タイトル BGM を 初回操作後に 再生する */
+  playTitleBgm(): void {
+    if (this.started) return;
+    this.bgm.attach(this.sfx.context());
+    this.bgm.setVolume(this.bgmVol);
+    this.bgm.play('title');
+  }
+
   // ── モデルの 読みこみ ──
 
   /** はじめの 読みこみ：一覧、小物・建物・3D VFX、いまの ゾーンに 出る 人と モンスター */
@@ -1040,6 +1048,8 @@ export class Game {
             if (fa && (fa.boss || (fa.side !== 0 && w.engagedCount() === 0))) {
               this.slowMoT = Math.max(this.slowMoT, 0.34);
               this.slowMoScale = 0.22;
+              const lead = w.playerActive();
+              this.scene.playPlayerVictory(lead?.id);
             }
             break;
           }
@@ -1067,7 +1077,11 @@ export class Game {
             this.bgmT = 0;
             break;
           }
-          case 'npcWin': this.onNpcWin(e.npc); this.bgmT = 0.4; break;
+          case 'npcWin':
+            this.scene.playPlayerVictory(w.playerActive()?.id);
+            this.onNpcWin(e.npc);
+            this.bgmT = 0.4;
+            break;
           case 'whiteout':
             this.colosseumRound = -1;
             this.colosseumNpcId = -1;
@@ -1075,7 +1089,10 @@ export class Game {
             this.bgmT = 0.4;
             break;
           case 'rest': this.sfx.rest(); this.persist(); break;
-          case 'levelup': this.sfx.levelUp(); break;
+          case 'levelup':
+            this.sfx.levelUp();
+            this.scene.playPlayerVictory(e.id);
+            break;
           case 'evolve': {
             this.sfx.evolve();
             this.see(e.to, 2);

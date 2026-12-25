@@ -435,15 +435,37 @@ def make_ecology_emotion_ride_clips(bone_names, height, arch, params):
             add_rot(p, "arm_R", -0.35 + s * 0.24, 0.0, -0.16); add_rot(p, "forearm_R", -0.78)
             return p
 
+        # 6) victory_cheer: バトル勝利・ジム試練突破・伝説捕獲時のガッツポーズ歓喜
+        def clip_victory_cheer(u):
+            p = {}
+            crouch = brm.env(u, 0.0, 0.14, 0.22, 0.30)
+            pump = brm.env(u, 0.22, 0.36, 0.78, 0.96)
+            hop = math.sin(max(0.0, min(1.0, (u - 0.20) / 0.32)) * math.pi)
+            add_tr(p, "body", 0.0, -0.06 * H * crouch + 0.08 * H * hop, 0.0)
+            add_rot(p, "body", 0.14 * crouch - 0.12 * pump, -0.18 * pump, 0.0)
+            add_rot(p, "chest", 0.10 * crouch - 0.18 * pump, 0.14 * pump, -0.06 * pump)
+            add_rot(p, "head", -0.16 * pump, 0.08 * pump, -0.06 * pump)
+            # 右腕を高く突き上げてガッツポーズ、左腕は腰に添える
+            add_rot(p, "arm_R", -2.55 * pump, -0.15 * pump, -0.22 * pump)
+            add_rot(p, "forearm_R", -0.35 * pump, 0.0, 0.0)
+            add_rot(p, "arm_L", -0.35 * pump, 0.20 * pump, 0.38 * pump)
+            add_rot(p, "forearm_L", -0.95 * pump, 0.0, 0.0)
+            add_rot(p, "leg_L", -0.28 * crouch - 0.10 * hop)
+            add_rot(p, "shin_L", 0.45 * crouch + 0.15 * hop)
+            add_rot(p, "leg_R", -0.24 * crouch + 0.08 * hop)
+            add_rot(p, "shin_R", 0.40 * crouch)
+            return p
+
         return [
-            ("ride_sit",    1.40, 15, clip_ride_sit),
-            ("ride_lean",   1.00, 13, clip_ride_lean),
-            ("ride_stand",  1.40, 15, clip_ride_stand),
-            ("crouch_idle", 2.00, 15, clip_crouch_idle),
-            ("crouch_move", 1.00, 15, clip_crouch_move),
+            ("ride_sit",      1.40, 15, clip_ride_sit),
+            ("ride_lean",     1.00, 13, clip_ride_lean),
+            ("ride_stand",    1.40, 15, clip_ride_stand),
+            ("crouch_idle",   2.00, 15, clip_crouch_idle),
+            ("crouch_move",   1.00, 15, clip_crouch_move),
+            ("victory_cheer", 1.30, 15, clip_victory_cheer),
         ]
 
-    # ── モンスター共通の生態・感情クリップ 4 種 ──
+    # ── モンスター共通の生態・感情・戦闘反応クリップ 7 種 ──
 
     # 1) sleep_loop: 野生の昼寝・夜眠り（身を丸めて低く伏せ、深くゆっくり呼吸する）
     def clip_sleep_loop(u):
@@ -536,11 +558,83 @@ def make_ecology_emotion_ride_clips(bone_names, height, arch, params):
         tail_wag(p, ph * 4.0, amp_y=0.48, lift=0.35)
         return p
 
+    # 5) victory: 勝利・レベルアップ時の決めポーズ（溜め→跳躍→胸張り雄叫び＆翼展開→力強い着地）
+    def clip_victory(u):
+        p = {}
+        coil = brm.env(u, 0.0, 0.14, 0.20, 0.28)
+        leap = math.sin(max(0.0, min(1.0, (u - 0.18) / 0.34)) * math.pi)
+        pride = brm.env(u, 0.26, 0.40, 0.78, 0.96)
+        land = brm.env(u, 0.76, 0.85, 0.91, 1.0)
+        add_tr(p, "body", 0.0, (-0.11 * coil + 0.18 * leap - 0.06 * land) * H, 0.04 * H * pride)
+        mul_sc(p, "body", 1.0 + 0.06 * coil - 0.06 * leap + 0.05 * land,
+               1.0 - 0.07 * coil + 0.09 * leap - 0.05 * land,
+               1.0 + 0.06 * coil - 0.05 * leap + 0.04 * land)
+        add_rot(p, "body", 0.22 * coil - 0.18 * pride + 0.10 * land, math.sin(u * math.pi * 2.0) * 0.08 * pride, 0.0)
+        add_rot(p, "chest", 0.16 * coil - 0.28 * pride, 0.0, 0.0)
+        add_rot(p, "head", 0.18 * coil - 0.34 * pride, 0.0, 0.0)
+        add_rot(p, "jaw", 0.52 * pride)
+        if not loose_arms:
+            add_rot(p, "arm_L", -1.95 * pride, 0.0, 0.58 * pride)
+            add_rot(p, "arm_R", -1.95 * pride, 0.0, -0.58 * pride)
+            add_rot(p, "forearm_L", -0.35 * pride); add_rot(p, "forearm_R", -0.35 * pride)
+        if "wing_L" in has:
+            add_rot(p, "wing_L", -0.18 * pride, 0.0, 0.82 * pride + 0.22 * leap)
+            add_rot(p, "wing_R", -0.18 * pride, 0.0, -0.82 * pride - 0.22 * leap)
+        if is_quad:
+            add_rot(p, "leg_FL", -0.38 * pride); add_rot(p, "leg_FR", -0.38 * pride)
+        tail_wag(p, u * 18.84, amp_y=0.45 * pride, lift=0.42 * pride)
+        return p
+
+    # 6) counter_ready: ジャスト回避直後の反撃態勢ループ（低く身を沈め闘気を漲らせる）
+    def clip_counter_ready(u):
+        p = {}
+        ph = 2.0 * math.pi * u
+        pulse = 0.5 + 0.5 * math.sin(ph)
+        add_tr(p, "body", 0.0, (-0.12 + pulse * 0.018) * H, -0.05 * H)
+        mul_sc(p, "chest" if "chest" in has else "body", 1.0 + 0.04 * pulse, 1.0 - 0.02 * pulse, 1.0 + 0.04 * pulse)
+        add_rot(p, "body", 0.28 - 0.04 * pulse, -0.16, 0.04 * math.sin(ph))
+        add_rot(p, "chest", 0.16, 0.20, 0.0)
+        add_rot(p, "head", -0.36 + 0.04 * pulse, -0.06, 0.0)
+        if not loose_arms:
+            add_rot(p, "arm_L", -0.72, -0.25, 0.28 + 0.06 * pulse)
+            add_rot(p, "arm_R", 0.45, 0.25, -0.32 - 0.06 * pulse)
+            add_rot(p, "forearm_L", -0.95); add_rot(p, "forearm_R", -0.85)
+        if "wing_L" in has:
+            add_rot(p, "wing_L", 0.12, -0.18, 0.35 + 0.08 * pulse)
+            add_rot(p, "wing_R", 0.12, 0.18, -0.35 - 0.08 * pulse)
+        add_rot(p, "leg_L", -0.38); add_rot(p, "shin_L", 0.65)
+        add_rot(p, "leg_R", 0.22); add_rot(p, "shin_R", 0.42)
+        tail_wag(p, ph * 2.0, amp_y=0.22, lift=0.35)
+        return p
+
+    # 7) fidget: 野生生態・待機時の愛嬌ある個性仕草（首かしげ・見回し・羽ばたき・体重移動）
+    def clip_fidget(u):
+        p = {}
+        ph = 2.0 * math.pi * u
+        look = math.sin(ph)
+        flutter = math.sin(ph * 4.0) * brm.env(u, 0.30, 0.44, 0.62, 0.78)
+        tilt_env = brm.env(u, 0.10, 0.25, 0.75, 0.92)
+        add_tr(p, "body", look * 0.025 * H, math.sin(ph * 2.0) * 0.015 * H, 0.0)
+        add_rot(p, "body", 0.04 * math.sin(ph * 2.0), look * 0.09, look * 0.05)
+        add_rot(p, "chest", 0.0, look * 0.08, -look * 0.04)
+        add_rot(p, "head", -0.06 * tilt_env, look * 0.34, 0.24 * look * tilt_env)
+        if not loose_arms:
+            add_rot(p, "arm_L", -0.18 * tilt_env + flutter * 0.12, 0.0, 0.16 * tilt_env)
+            add_rot(p, "arm_R", -0.18 * tilt_env - flutter * 0.12, 0.0, -0.16 * tilt_env)
+        if "wing_L" in has:
+            add_rot(p, "wing_L", 0.0, 0.0, flutter * 0.46)
+            add_rot(p, "wing_R", 0.0, 0.0, -flutter * 0.46)
+        tail_wag(p, ph * 2.0, amp_y=0.34 * tilt_env, lift=0.14 * tilt_env)
+        return p
+
     return [
-        ("sleep_loop", 2.60, 15, clip_sleep_loop),
-        ("eat",        1.50, 15, clip_eat),
-        ("roar",       1.10, 15, clip_roar),
-        ("happy",      1.20, 15, clip_happy),
+        ("sleep_loop",    2.60, 15, clip_sleep_loop),
+        ("eat",           1.50, 15, clip_eat),
+        ("roar",          1.10, 15, clip_roar),
+        ("happy",         1.20, 15, clip_happy),
+        ("victory",       1.40, 15, clip_victory),
+        ("counter_ready", 0.90, 13, clip_counter_ready),
+        ("fidget",        1.50, 15, clip_fidget),
     ]
 
 
@@ -882,9 +976,10 @@ def main():
         if os.path.exists(a.catalog):
             with open(a.catalog, "r", encoding="utf-8") as f:
                 cat = json.load(f)
-        cat["version"] = 4
-        cat["ecology_emotion_clips"] = ["sleep_loop", "eat", "roar", "happy"]
-        cat["human_ride_stealth_clips"] = ["ride_sit", "ride_lean", "ride_stand", "crouch_idle", "crouch_move"]
+        cat["version"] = 5
+        cat["total_models"] = 0
+        cat["ecology_emotion_clips"] = ["sleep_loop", "eat", "roar", "happy", "victory", "counter_ready", "fidget"]
+        cat["human_ride_stealth_clips"] = ["ride_sit", "ride_lean", "ride_stand", "crouch_idle", "crouch_move", "victory_cheer"]
         sp_map = cat.setdefault("species", {})
         for stem in sorted(results.keys()):
             r = results[stem]
@@ -896,6 +991,8 @@ def main():
                 "clips": r["clips"],
                 "kb": r["kb"],
             }
+        cat["total_models"] = len(sp_map)
+        cat["models"] = len(sp_map)
         with open(a.catalog, "w", encoding="utf-8") as f:
             json.dump(cat, f, ensure_ascii=False, indent=2)
         print(f"[CATALOG] Updated {a.catalog} ({len(sp_map)} models)", flush=True)

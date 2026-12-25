@@ -225,9 +225,10 @@ def build_volumetric_mesh(mask_f: np.ndarray, sdf_f: np.ndarray, shape: str, rig
     R_max = float(max(D_in.max(), 1.0))
 
     # 局所半径 R_eff: 細い脚・腕・耳・尻尾は自分の幅に合った丸い円柱、太い胴体はふっくらした立体に
-    R_local = ndi.gaussian_filter(D_in, sigma=9.0) * 1.35 + 0.14 * R_max
-    R_eff = np.clip(np.maximum(D_in * 1.05, R_local), 0.12 * R_max, R_max * 1.15)
-    # 細長いシルエットでも最低限の立体丸みを維持
+    # v4: 縦長・横長・翼付きのシルエットでも胴体がペラペラにならないよう最小立体半径を保証
+    R_floor = max(0.14 * R_max, 0.048 * max(H_img, W_img))
+    R_local = ndi.gaussian_filter(D_in, sigma=9.0) * 1.42 + 0.18 * R_max
+    R_eff = np.clip(np.maximum(D_in * 1.12, R_local), R_floor, R_max * 1.25)
     R_eff = ndi.gaussian_filter(R_eff, sigma=3.0)
 
     ys_m, xs_m = np.where(mask_f)
@@ -244,28 +245,33 @@ def build_volumetric_mesh(mask_f: np.ndarray, sdf_f: np.ndarray, shape: str, rig
     depth_field = np.full((H_img, W_img), depth_mult, dtype=np.float32)
 
     if shape == "bird" or rig_arch in ("winged_dragon", "insect_fairy"):
-        wing_zone = np.clip((np.abs(nx) - 0.34) / 0.52, 0.0, 1.0) * np.clip((ny - 0.22) / 0.45, 0.0, 1.0)
-        depth_field *= (1.0 - 0.42 * wing_zone)
+        wing_zone = np.clip((np.abs(nx) - 0.36) / 0.52, 0.0, 1.0) * np.clip((ny - 0.22) / 0.45, 0.0, 1.0)
+        depth_field *= (1.0 - 0.34 * wing_zone)
         z_center_2d -= wing_zone * (0.28 * R_max)
-        chest_bulge = np.exp(-((nx / 0.38) ** 2) - (((ny - 0.56) / 0.25) ** 2))
-        z_center_2d += chest_bulge * (0.18 * R_max)
+        chest_bulge = np.exp(-((nx / 0.40) ** 2) - (((ny - 0.56) / 0.26) ** 2))
+        z_center_2d += chest_bulge * (0.22 * R_max)
+        depth_field += chest_bulge * 0.24
     elif shape == "serpent":
         z_center_2d += np.sin(ny * math.pi * 2.2) * (0.34 * R_max)
     elif shape == "quadruped":
         head_bulge = np.exp(-(((ny - 0.72) / 0.24) ** 2)) * (1.0 - 0.32 * np.abs(nx))
-        z_center_2d += head_bulge * (0.16 * R_max)
+        z_center_2d += head_bulge * (0.18 * R_max)
         leg_zone = np.clip((0.32 - ny) / 0.26, 0.0, 1.0)
         z_center_2d += leg_zone * np.sin(nx * math.pi * 1.5) * (0.16 * R_max)
+        body_bulge = np.exp(-((nx / 0.58) ** 2) - (((ny - 0.52) / 0.30) ** 2))
+        depth_field += body_bulge * 0.20
     elif shape == "biped":
         torso_curve = np.exp(-((nx / 0.42) ** 2) - (((ny - 0.62) / 0.26) ** 2))
-        z_center_2d += torso_curve * (0.13 * R_max)
+        z_center_2d += torso_curve * (0.16 * R_max)
         head_curve = np.exp(-((nx / 0.30) ** 2) - (((ny - 0.84) / 0.16) ** 2))
-        z_center_2d += head_curve * (0.10 * R_max)
+        z_center_2d += head_curve * (0.12 * R_max)
+        depth_field += torso_curve * 0.20
     elif shape in ("floater", "blob"):
         tent_zone = np.clip((0.38 - ny) / 0.34, 0.0, 1.0)
         z_center_2d += tent_zone * np.cos(nx * math.pi * 2.0) * (0.16 * R_max)
         core_bulge = np.exp(-((nx / 0.48) ** 2) - (((ny - 0.56) / 0.30) ** 2))
-        z_center_2d += core_bulge * (0.10 * R_max)
+        z_center_2d += core_bulge * (0.14 * R_max)
+        depth_field += core_bulge * 0.22
 
     z_center_2d = ndi.gaussian_filter(z_center_2d, sigma=max(4.0, H_img / 64.0)) * mask_f.astype(np.float32)
 
@@ -327,7 +333,7 @@ def build_volumetric_mesh(mask_f: np.ndarray, sdf_f: np.ndarray, shape: str, rig
     v_game = np.stack([verts[:, 1], -verts[:, 0], verts[:, 2]], axis=1).astype(np.float64)
     f_arr = faces.astype(np.int64)
 
-    v_game, f_arr = keep_significant_components(v_game, f_arr, min_frac=0.03)
+    v_game, f_arr = keep_significant_components(v_game, f_arr, min_frac=0.08)
 
     v0, v1, v2 = v_game[f_arr[:, 0]], v_game[f_arr[:, 1]], v_game[f_arr[:, 2]]
     signed_vol = float(np.sum(np.einsum("ij,ij->i", v0, np.cross(v1, v2))) / 6.0)
@@ -347,6 +353,14 @@ def build_volumetric_mesh(mask_f: np.ndarray, sdf_f: np.ndarray, shape: str, rig
     v_game[:, 0] = (v_game[:, 0] - cx) * scale
     v_game[:, 1] = (v_game[:, 1] - mn[1]) * scale
     v_game[:, 2] = (v_game[:, 2] - cz) * scale
+
+    # v4 立体厚みガード: 板状・紙状に見える極薄モデル (dz/dy < 0.44) を中心軸から滑らかにふくらませる
+    cur_dz = float(v_game[:, 2].max() - v_game[:, 2].min())
+    dz_ratio = cur_dz / max(target_h, 1e-6)
+    if dz_ratio < 0.44:
+        z_boost = min(2.05, 0.46 / max(dz_ratio, 0.12))
+        v_game[:, 2] *= z_boost
+        v_game[:, 2] -= 0.5 * (v_game[:, 2].min() + v_game[:, 2].max())
 
     return v_game, f_arr
 

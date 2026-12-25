@@ -85,6 +85,11 @@ try {
       add('はじめる', true, () => begin(true));
     }
   };
+  // タイトル BGM を 初回操作で 解放・再生する
+  const unlockTitleBgm = (): void => {
+    game.playTitleBgm();
+  };
+  title.addEventListener('pointerdown', unlockTitleBgm, { once: true });
   // 自動テスト・計測用：?auto=1 で タップなしに 始める
   const auto = new URLSearchParams(location.search).has('auto');
   game.boot().then(() => { if (auto) begin(false); else renderTitle(); }, fail);

@@ -162,7 +162,7 @@ function outlineMaterial(thickness: number): THREE.ShaderMaterial {
       '  #ifdef PART_MASK',
       '  if (vFx.x > 0.5 || vFx.y > 0.5) discard;',
       '  #endif',
-      '  gl_FragColor = vec4(0.09, 0.08, 0.1, 1.0);',
+      '  gl_FragColor = vec4(0.11, 0.086, 0.169, 1.0);',
       '}',
     ].join('\n'),
   });
@@ -221,10 +221,12 @@ function mergeParts(root: THREE.Object3D, meshes: THREE.Mesh[], toon: THREE.Mesh
 
   const skeleton = new THREE.Skeleton(meshes.map((m) => boneOf.get(m)!));
   const skin = new THREE.SkinnedMesh(merged, toon);
+  skin.frustumCulled = false;
   root.add(skin);
   skin.bind(skeleton);
   const line = new THREE.SkinnedMesh(merged, outline);
   line.userData.outline = true;
+  line.frustumCulled = false;
   skin.add(line);
   line.bind(skeleton);
   return true;
@@ -265,10 +267,12 @@ export async function loadModel(path: string): Promise<LoadedModel> {
     m.castShadow = true;
     if (!g.getAttribute('normal')) g.computeVertexNormals();
     if ((m as THREE.SkinnedMesh).isSkinnedMesh) {
-      // 骨つきの モデル：輪郭線も 同じ 骨で 動かす
+      // 骨つきの モデル：アニメ変形がバインド姿勢の球からはみ出て消えないよう frustumCulled を無効化
       const sm = m as THREE.SkinnedMesh;
+      sm.frustumCulled = false;
       const sl = new THREE.SkinnedMesh(g, outline);
       sl.userData.outline = true;
+      sl.frustumCulled = false;
       sm.add(sl);
       sl.bind(sm.skeleton, sm.bindMatrix);
       // 遠くで 使う 軽い 形（同じ 骨で 動く。輪郭線は 付けない）
@@ -279,6 +283,7 @@ export async function loadModel(path: string): Promise<LoadedModel> {
         low.userData.lod = true;
         low.visible = false;
         low.castShadow = true;
+        low.frustumCulled = false;
         low.position.copy(sm.position); low.quaternion.copy(sm.quaternion); low.scale.copy(sm.scale);
         sm.parent.add(low);
         low.bind(sm.skeleton, sm.bindMatrix);

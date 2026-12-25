@@ -117,11 +117,12 @@ export function openCampBonding(g: Game, idx = 0, reaction = ''): void {
       row.appendChild(b);
     };
 
+    const isLeadOnField = !!lead?.onField && lead === a;
     mkBtn('✋ やさしく なでる（絆 +8）', true, () => {
       g.world.addBond(i, 8);
       g.sfx.pet();
       g.sfx.cry(a.species.size, a.types[0], false);
-      if (lead?.onField) {
+      if (isLeadOnField && lead) {
         g.scene.emitHearts(lead.x, g.zone.heightAt(lead.x, lead.z), lead.z);
         g.scene.triggerMonsterClip(lead.id, 'happy', 1.25);
       }
@@ -139,7 +140,7 @@ export function openCampBonding(g: Game, idx = 0, reaction = ''): void {
         g.world.useHeal(i, 0.15, false);
       }
       g.sfx.pet();
-      if (lead?.onField) {
+      if (isLeadOnField && lead) {
         g.scene.emitHearts(lead.x, g.zone.heightAt(lead.x, lead.z), lead.z);
         g.scene.triggerMonsterClip(lead.id, 'eat', 1.35);
       }
@@ -149,14 +150,30 @@ export function openCampBonding(g: Game, idx = 0, reaction = ''): void {
 
     mkBtn('💬 おしゃべり する', false, () => {
       g.sfx.select();
+      if (isLeadOnField && lead) g.scene.triggerMonsterClip(lead.id, 'fidget', 1.3);
       openCampBonding(g, i, partnerLine(a, 'chat'));
+    });
+
+    mkBtn('🏕 みんなで ふれあう（全員 HP+25%＆絆+3）', false, () => {
+      for (let k = 0; k < party.length; k++) {
+        g.world.addBond(k, 3);
+        g.world.useHeal(k, 0.25, false);
+      }
+      g.sfx.rest();
+      if (lead?.onField) {
+        g.scene.emitHearts(lead.x, g.zone.heightAt(lead.x, lead.z), lead.z);
+        g.scene.triggerMonsterClip(lead.id, 'happy', 1.4);
+      }
+      g.persist();
+      openCampBonding(g, i, 'たき火を 囲んで みんなが ぽかぽか リラックスした！ 手持ち全員の HP が回復し、絆が 深まった！');
     });
 
     p.appendChild(row);
 
     const tip = document.createElement('div');
     tip.className = 'note';
-    tip.textContent = 'なかよし Lv3（40）で 絆の急所、Lv4（65）で 状態異常の自力気合回復、Lv5（90）で 戦闘中 1 度の HP1 根性＆経験値 +10% が 解放されます！';
+    tip.textContent = (isLeadOnField ? '' : '※ いま フィールドに 出ているのは 先頭の 相棒です。タブを切り替えても 絆・回復は 選んだ 仲間に 正しく 反映されます。\n')
+      + 'なかよし Lv3（40）で 絆の急所、Lv4（65）で 状態異常の自力気合回復、Lv5（90）で 戦闘中 1 度の HP1 根性＆経験値 +10% が 解放されます！';
     p.appendChild(tip);
   });
 }

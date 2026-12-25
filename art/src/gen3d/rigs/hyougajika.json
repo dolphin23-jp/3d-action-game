@@ -1,0 +1,19 @@
+{
+  "comment": "ヒョウガジカ（hyougajika）Hunyuan3D-2mv リグ。ゲーム座標（+X 左, +Y 上, +Z 正面、全高 2.52m）。",
+  "hover": 0.0,
+  "bones": [
+    { "name": "body",    "head": [0, 0.95, -0.50],   "tail": [0, 1.08, 0.36] },
+    { "name": "head",    "head": [0, 1.24, 0.34],    "tail": [0, 1.72, 0.60],   "parent": "body" },
+    { "name": "leg_FL",  "head": [0.16, 0.80, 0.28], "tail": [0.15, 0.02, 0.24], "parent": "body" },
+    { "name": "leg_FR",  "head": [-0.16, 0.80, 0.28],"tail": [-0.15, 0.02, 0.24],"parent": "body" },
+    { "name": "leg_BL",  "head": [0.16, 0.82, -0.50],"tail": [0.16, 0.02, -0.64],"parent": "body" },
+    { "name": "leg_BR",  "head": [-0.16, 0.82, -0.50],"tail": [-0.16, 0.02, -0.64],"parent": "body" },
+    { "name": "tail_01", "head": [0, 0.98, -0.60],   "tail": [0, 0.62, -0.84],   "parent": "body" }
+  ],
+  "sockets": {
+    "mouth": [0, 1.46, 0.82],
+    "overhead": [0, 2.62, 0.20],
+    "hit_center": [0, 1.05, 0.0],
+    "ground": [0, 0, 0]
+  }
+}

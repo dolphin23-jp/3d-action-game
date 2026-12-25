@@ -115,18 +115,45 @@ export interface ActiveRace {
 }
 
 let raceBannerEl: HTMLDivElement | null = null;
+let raceTitleEl: HTMLSpanElement | null = null;
+let raceRingEl: HTMLSpanElement | null = null;
+let raceTimerEl: HTMLSpanElement | null = null;
+let raceGuideArrowEl: HTMLSpanElement | null = null;
+let raceGuideDistEl: HTMLSpanElement | null = null;
+let raceCancelHandler: (() => void) | null = null;
 
 function ensureRaceHud(onCancel: () => void): HTMLDivElement {
+  raceCancelHandler = onCancel;
   if (!raceBannerEl) {
     raceBannerEl = document.createElement('div');
     raceBannerEl.style.cssText = 'position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:60;background:rgba(12,20,38,.88);border:2px solid #ffdf48;border-radius:14px;padding:8px 18px;color:#fff;font-weight:800;font-size:14px;display:flex;align-items:center;gap:14px;box-shadow:0 6px 24px rgba(0,0,0,.55);backdrop-filter:blur(6px)';
+
+    raceTitleEl = document.createElement('span');
+    raceRingEl = document.createElement('span');
+    raceRingEl.style.color = '#ffdf48';
+    raceTimerEl = document.createElement('span');
+
+    const guideWrap = document.createElement('span');
+    guideWrap.style.cssText = 'display:inline-flex;align-items:center;gap:4px;color:#7ef2ff;font-size:13px';
+    raceGuideArrowEl = document.createElement('span');
+    raceGuideArrowEl.textContent = '⬆';
+    raceGuideArrowEl.style.cssText = 'display:inline-block;font-size:15px;transform-origin:center center';
+    raceGuideDistEl = document.createElement('span');
+    guideWrap.append(raceGuideArrowEl, raceGuideDistEl);
+
+    const cancelBtn = document.createElement('button');
+    cancelBtn.type = 'button';
+    cancelBtn.textContent = '中止';
+    cancelBtn.style.cssText = 'background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:8px;padding:3px 10px;font-size:12px;cursor:pointer';
+    cancelBtn.onclick = (ev) => {
+      ev.stopPropagation();
+      raceCancelHandler?.();
+    };
+
+    raceBannerEl.append(raceTitleEl, raceRingEl, raceTimerEl, guideWrap, cancelBtn);
     document.body.appendChild(raceBannerEl);
   }
   raceBannerEl.style.display = 'flex';
-  raceBannerEl.dataset.bound = '1';
-  raceBannerEl.onclick = (ev) => {
-    if ((ev.target as HTMLElement).tagName === 'BUTTON') onCancel();
-  };
   return raceBannerEl;
 }
 
@@ -166,13 +193,23 @@ export function stepActiveRace(g: Game, race: ActiveRace, dt: number, onCancel: 
   const tr = g.world.trainer;
   if (!tr || g.world.mode !== 'explore') return false;
   race.elapsed += dt;
-  const el = ensureRaceHud(onCancel);
-  el.innerHTML = `<span>🏁 ${race.course.name}</span><span style="color:#ffdf48">リング ${race.nextIdx}/${race.worldRings.length}</span><span>⏱ ${race.elapsed.toFixed(1)}s</span><button type="button" style="background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:8px;padding:3px 10px;font-size:12px;cursor:pointer">中止</button>`;
+  ensureRaceHud(onCancel);
 
   const target = race.worldRings[race.nextIdx];
+  if (raceTitleEl) raceTitleEl.textContent = `🏁 ${race.course.name}`;
+  if (raceRingEl) raceRingEl.textContent = `リング ${race.nextIdx}/${race.worldRings.length}`;
+  if (raceTimerEl) raceTimerEl.textContent = `⏱ ${race.elapsed.toFixed(1)}s`;
   if (!target) return true;
+
   const ty = Math.max(g.zone.sea, g.zone.heightAt(tr.x, tr.z)) + tr.alt + 1.0;
   const dx = tr.x - target.x, dy = ty - target.y, dz = tr.z - target.z;
+  const distM = Math.hypot(dx, dz);
+  if (raceGuideDistEl) raceGuideDistEl.textContent = `${Math.round(distM)}m`;
+  if (raceGuideArrowEl) {
+    const toTargetYaw = Math.atan2(target.x - tr.x, target.z - tr.z);
+    const relDeg = ((g.scene.yaw - toTargetYaw) * 180) / Math.PI;
+    raceGuideArrowEl.style.transform = `rotate(${relDeg.toFixed(1)}deg)`;
+  }
   const hitR = target.r + 1.4;
   if (dx * dx + dz * dz <= hitR * hitR && Math.abs(dy) <= hitR + 2.2) {
     race.nextIdx++;

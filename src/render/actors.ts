@@ -12,10 +12,18 @@ import { cloneModel } from './models';
 import { PartFx, prepareSpeciesFx } from './partfx';
 
 let gradient: THREE.DataTexture | null = null;
-/** トゥーンの 陰影（3 段階） */
+/** トゥーンの 陰影（4 段階・寒色寄りシャドウのアニメ調セルランプ） */
 export function toonGradient(): THREE.DataTexture {
   if (!gradient) {
-    gradient = new THREE.DataTexture(new Uint8Array([110, 110, 110, 255, 190, 190, 190, 255, 255, 255, 255, 255]), 3, 1, THREE.RGBAFormat);
+    gradient = new THREE.DataTexture(
+      new Uint8Array([
+        108, 114, 142, 255, // 深い影（ほんのり藍）
+        166, 174, 198, 255, // 中間影
+        232, 234, 240, 255, // ベース明部
+        255, 255, 252, 255, // ハイライト
+      ]),
+      4, 1, THREE.RGBAFormat,
+    );
     gradient.minFilter = gradient.magFilter = THREE.NearestFilter;
     gradient.needsUpdate = true;
   }
@@ -26,7 +34,7 @@ const outlineMat = new THREE.ShaderMaterial({
   side: THREE.BackSide,
   uniforms: { uT: { value: 0.035 } },
   vertexShader: 'uniform float uT; void main(){ vec3 p = position + normal * uT; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }',
-  fragmentShader: 'void main(){ gl_FragColor = vec4(0.09, 0.08, 0.1, 1.0); }',
+  fragmentShader: 'void main(){ gl_FragColor = vec4(0.11, 0.086, 0.169, 1.0); }',
 });
 
 function shade(hex: string, k: number): number {
@@ -120,7 +128,7 @@ const delivered = new Map<string, { root: THREE.Object3D; height: number; hover:
 
 export const LOOP_CLIPS = new Set([
   'idle', 'move', 'fly_loop', 'break_loop', 'spirit_glide', 'puff_float',
-  'onsen_relax', 'swim_dash', 'talk',
+  'onsen_relax', 'swim_dash', 'talk', 'counter_ready',
   'sleep_loop', 'eat', 'ride_sit', 'ride_lean', 'ride_stand', 'crouch_idle', 'crouch_move',
 ]);
 
@@ -201,6 +209,9 @@ export class ModelView {
   private humanClipTimer = 0;
   private monsterClip = '';
   private monsterClipT = 0;
+  private victoryT = 0;
+  private fidgetT = 0;
+  private fidgetCd = 5.5;
   /** 腕が 体から 離れて 浮いている（浮遊の 手）。回さずに、上下と 前後に 動かす */
   private looseArms = false;
   /** 納品された モデルが 浮いている（浮く 高さは モデルに 入っている。ふわふわ 上下だけ 足す） */
@@ -352,12 +363,37 @@ export class ModelView {
     this.humanClipTimer = duration;
   }
 
-  /** モンスターの単発感情・咆哮クリップ（roar / happy / eat など）を再生する */
+  /** モンスターの単発感情・咆哮クリップ（roar / happy / eat / victory など）を再生する */
   triggerMonsterClip(name: string, duration = 1.0): void {
     if (!this.mixer || !this.actions.has(name)) return;
     this.monsterClip = name;
     this.monsterClipT = duration;
     this.playClip(name, 1.0, 0.08, true);
+  }
+
+  /** 勝利・レベルアップ時の喜びポーズを再生する */
+  playVictory(duration = 1.6): void {
+    this.victoryT = duration;
+    if (!this.mixer) return;
+    const clip = this.pickClip('victory', 'happy', 'roar');
+    if (clip) this.playClip(clip, 1.0, 0.08, true);
+  }
+
+  /** 騎乗中のサドル位置・向きをマウントの実際の慣性・上下揺れ・バンク角から算出する */
+  getSeatWorldTransform(seatY: number, seatZ: number, outPos: THREE.Vector3): { yaw: number; pitch: number; roll: number } {
+    const sinY = Math.sin(this.yaw), cosY = Math.cos(this.yaw);
+    const pitch = this.body.rotation.x;
+    const roll = this.body.rotation.z;
+    // ローカルサドル座標 (0, seatY, seatZ) を body.rotation (x:pitch, z:roll) と yaw で回転
+    const sideShift = -Math.sin(roll) * seatY;
+    const upAfterRoll = Math.cos(roll) * seatY;
+    const localY = upAfterRoll * Math.cos(pitch) - seatZ * Math.sin(pitch);
+    const localZ = upAfterRoll * Math.sin(pitch) + seatZ * Math.cos(pitch);
+    const wx = this.group.position.x + sinY * localZ + cosY * sideShift;
+    const wz = this.group.position.z + cosY * localZ - sinY * sideShift;
+    const wy = this.group.position.y + this.body.position.y + localY;
+    outPos.set(wx, wy, wz);
+    return { yaw: this.yaw, pitch, roll };
   }
 
   static forSpecies(sp: SpeciesDef): ModelView {
@@ -762,12 +798,23 @@ export class ModelView {
         break;
       }
       default:
-        if (this.monsterClipT > 0 && this.monsterClip) {
+        if (this.victoryT > 0) {
+          this.victoryT = Math.max(0, this.victoryT - dt);
+          clip = this.pickClip('victory', 'happy', 'roar', 'idle');
+          fade = 0.1;
+        } else if (this.monsterClipT > 0 && this.monsterClip) {
           this.monsterClipT = Math.max(0, this.monsterClipT - dt);
           clip = this.monsterClip;
           fade = 0.1;
+        } else if (a.counterT > 0 && a.moving <= 0.15 && this.hasClip('counter_ready')) {
+          clip = 'counter_ready';
+          fade = 0.08;
         } else if (a.moving > 0.07) {
-          clip = this.pickClip('fly_loop', 'swim_dash', 'spirit_glide', 'move', 'idle');
+          this.fidgetT = 0;
+          const isAerialOrFloat = this.floats || this.hover > 0.08 || a.species.shape === 'bird' || a.species.shape === 'floater';
+          clip = isAerialOrFloat
+            ? this.pickClip('fly_loop', 'spirit_glide', 'move', 'idle')
+            : this.pickClip('move', 'idle');
           speed = 0.85 + Math.min(0.65, a.moving * 0.5);
           fade = 0.14;
         } else if (a.side !== 0 && !a.engaged && !a.boss && night > 0.55 && this.hasClip('sleep_loop')) {
@@ -776,9 +823,28 @@ export class ModelView {
         } else if (a.side !== 0 && !a.engaged && !a.boss && ((time + a.id * 7.3) % 18) < 3.6 && this.hasClip('eat')) {
           clip = 'eat';
           fade = 0.22;
+        } else if (this.fidgetT > 0 && this.hasClip('fidget')) {
+          this.fidgetT = Math.max(0, this.fidgetT - dt);
+          clip = 'fidget';
+          fade = 0.14;
         } else {
-          clip = this.pickClip('idle');
-          fade = 0.16;
+          if (this.hasClip('fidget') && a.state === 'idle' && !a.engaged) {
+            this.fidgetCd -= dt;
+            if (this.fidgetCd <= 0) {
+              const h = ((a.id * 2654435761) >>> 0) % 100 / 100;
+              this.fidgetT = 1.5;
+              this.fidgetCd = 6.5 + h * 7.5;
+              clip = 'fidget';
+              fade = 0.14;
+              force = true;
+            } else {
+              clip = this.pickClip('idle');
+              fade = 0.16;
+            }
+          } else {
+            clip = this.pickClip('idle');
+            fade = 0.16;
+          }
         }
         break;
     }
@@ -841,10 +907,18 @@ export class ModelView {
     for (const p of P.tuft) rot1(p, Math.sin(time * 2.3 + p.k * 1.3) * 0.1 + step * 0.12, 0, Math.sin(time * 1.9 + p.k * 2.1) * 0.08);
   }
 
+  /** 位置と 向きを そのまま 置く（騎乗中の ライダー同期用） */
+  placeLocked(pos: THREE.Vector3, yaw: number): void {
+    this.group.position.copy(pos);
+    this.yaw = yaw;
+    this.yawVel = 0;
+    this.group.rotation.y = yaw;
+  }
+
   /** 人（主人公・トレーナー）の 動き（ライド種別・しゃがみ隠密・単発アクションに対応） */
   animateHuman(
     moving: number, time: number, dt = 1 / 60,
-    opts?: { bank?: number; airborne?: boolean; rideKind?: 'land' | 'water' | 'glide' | 'fly'; crouching?: boolean },
+    opts?: { bank?: number; airborne?: boolean; rideKind?: 'land' | 'water' | 'glide' | 'fly'; crouching?: boolean; mountPitch?: number; mountRoll?: number; locked?: boolean },
   ): void {
     const riding = !!opts?.rideKind || opts?.airborne !== undefined || opts?.bank !== undefined;
     if (riding) {
@@ -860,8 +934,16 @@ export class ModelView {
         if (want) this.playClip(want, moving > 0.05 ? 1.05 : 1, 0.16);
         this.mixer.update(Math.min(dt, 0.05));
       }
-      this.body.position.y = airborne ? Math.sin(time * 5.2) * 0.08 : Math.abs(Math.sin(time * 13)) * 0.06 * Math.min(1, moving);
-      this.body.rotation.set(airborne ? 0.24 : 0.16 + Math.min(1, moving) * 0.08, 0, -bank * (airborne ? 0.35 : 0.2));
+      if (opts?.locked) {
+        // マウントのサドル座標に完全同期済み。二重の上下揺れは加えず姿勢傾きだけ合わせる
+        this.body.position.y = 0;
+        const leanPitch = (opts.mountPitch ?? 0) * 0.65 + (airborne ? 0.14 : 0.08 + Math.min(1, moving) * 0.06);
+        const leanRoll = (opts.mountRoll ?? -bank * 0.25) * 0.78;
+        this.body.rotation.set(leanPitch, 0, leanRoll);
+      } else {
+        this.body.position.y = airborne ? Math.sin(time * 5.2) * 0.08 : Math.abs(Math.sin(time * 13)) * 0.06 * Math.min(1, moving);
+        this.body.rotation.set(airborne ? 0.24 : 0.16 + Math.min(1, moving) * 0.08, 0, -bank * (airborne ? 0.35 : 0.2));
+      }
       return;
     }
     this.body.rotation.z = 0;

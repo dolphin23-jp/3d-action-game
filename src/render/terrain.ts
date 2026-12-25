@@ -188,6 +188,11 @@ export function buildTerrain(zone: Zone): TerrainView {
   const wCol = biome === 'volcano' ? [0x6ad6c8, 0x267e88]
     : biome === 'snow' ? [0x82daf2, 0x24568a]
     : biome === 'sanctum' ? [0x84ecfc, 0x3b52bc]
+    : biome === 'sea_cave' ? [0x3be8e0, 0x0e5e7a]
+    : biome === 'mist' ? [0x62b0b8, 0x264e62]
+    : biome === 'ruins' ? [0x689ce4, 0x254082]
+    : biome === 'canyon' ? [0x48c6a6, 0x1a7268]
+    : biome === 'sky_spire' ? [0x8ce2ff, 0x3884d6]
     : [0x58c8d8, 0x1f6fb4];
   const waterMat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false,
@@ -274,19 +279,38 @@ export function buildTerrain(zone: Zone): TerrainView {
     }
   }
 
-  // ── 草木と 岩（同じ 物を まとめて 描く） ──
+  // ── 草木と 岩（同じ 物を まとめて 描く。遠景 LOD 仮形状もバイオーム配色に合わせる） ──
+  const farPal = biome === 'canyon'
+    ? { trunk: 0x8e5e3c, leaf1: 0xb08a48, leaf2: 0xd4b26a, pineT: 0x7c5a38, pine1: 0x9b8848, pine2: 0xc2a858, rock: 0xa46d4c }
+    : biome === 'mist'
+    ? { trunk: 0x5e4038, leaf1: 0xd98fa6, leaf2: 0xf4c2d0, pineT: 0x3e6238, pine1: 0x3f8452, pine2: 0x64ad74, rock: 0x7a8584 }
+    : biome === 'sanctum'
+    ? { trunk: 0x6b483c, leaf1: 0xe6a0ba, leaf2: 0xffd2e4, pineT: 0x3c7560, pine1: 0x42987e, pine2: 0x6cc2a8, rock: 0x8a82aa }
+    : biome === 'ruins'
+    ? { trunk: 0x6e728e, leaf1: 0x7e82a8, leaf2: 0x9aa0ca, pineT: 0x5b3f82, pine1: 0x784cb8, pine2: 0xa876e8, rock: 0x5c6082 }
+    : biome === 'sea_cave'
+    ? { trunk: 0x3a6476, leaf1: 0xd86878, leaf2: 0xff9a92, pineT: 0x2e586e, pine1: 0x2ca2b8, pine2: 0x64e0e8, rock: 0x466872 }
+    : biome === 'sky_spire'
+    ? { trunk: 0xc8c0a6, leaf1: 0xd8d0b6, leaf2: 0x68c6da, pineT: 0x7a6298, pine1: 0x9c6ad4, pine2: 0xc89cf4, rock: 0xa4b0b8 }
+    : biome === 'snow'
+    ? { trunk: 0x5d4c42, leaf1: 0x6c8ca0, leaf2: 0xe6f4ff, pineT: 0x4f433b, pine1: 0x4a768e, pine2: 0xdaf0ff, rock: 0x9ab8cc }
+    : biome === 'volcano'
+    ? { trunk: 0x3a3230, leaf1: 0x4f423c, leaf2: 0x6a5044, pineT: 0x2c2426, pine1: 0x5c2e22, pine2: 0xc85426, rock: 0x4a4242 }
+    : biome === 'harbor'
+    ? { trunk: 0x8a643e, leaf1: 0x4f9446, leaf2: 0x78bd5c, pineT: 0x3f7a44, pine1: 0x3c8a4c, pine2: 0x62ab58, rock: 0x9a8874 }
+    : { trunk: 0x8c5c38, leaf1: 0x4d8a3f, leaf2: 0x7ec252, pineT: 0x7a4f30, pine1: 0x2f755e, pine2: 0x49a384, rock: 0x7b8087 };
   const treeGeo = mergeColored([
-    [new THREE.CylinderGeometry(0.22, 0.3, 1.8, 6).translate(0, 0.9, 0), 0x8c5c38],
-    [new THREE.IcosahedronGeometry(1.5, 0).translate(0, 2.9, 0), 0x4d8a3f],
-    [new THREE.IcosahedronGeometry(1.05, 0).translate(0.5, 4.0, 0.2), 0x7ec252],
+    [new THREE.CylinderGeometry(0.22, 0.3, 1.8, 6).translate(0, 0.9, 0), farPal.trunk],
+    [new THREE.IcosahedronGeometry(1.5, 0).translate(0, 2.9, 0), farPal.leaf1],
+    [new THREE.IcosahedronGeometry(1.05, 0).translate(0.5, 4.0, 0.2), farPal.leaf2],
   ]);
   const pineGeo = mergeColored([
-    [new THREE.CylinderGeometry(0.18, 0.26, 1.4, 6).translate(0, 0.7, 0), 0x7a4f30],
-    [new THREE.ConeGeometry(1.35, 2.4, 7).translate(0, 2.4, 0), 0x2f755e],
-    [new THREE.ConeGeometry(0.95, 2.0, 7).translate(0, 3.9, 0), 0x49a384],
+    [new THREE.CylinderGeometry(0.18, 0.26, 1.4, 6).translate(0, 0.7, 0), farPal.pineT],
+    [new THREE.ConeGeometry(1.35, 2.4, 7).translate(0, 2.4, 0), farPal.pine1],
+    [new THREE.ConeGeometry(0.95, 2.0, 7).translate(0, 3.9, 0), farPal.pine2],
   ]);
   const rockGeo = mergeColored([
-    [new THREE.DodecahedronGeometry(0.9, 0).scale(1, 0.7, 0.9).translate(0, 0.35, 0), 0x7b8087],
+    [new THREE.DodecahedronGeometry(0.9, 0).scale(1, 0.7, 0.9).translate(0, 0.35, 0), farPal.rock],
   ]);
   // 岩は、当たりの 半径（0.75 × s）に 見た目の 幅を 合わせる。大きい 岩は 身を 隠せる 高さに なる
   const ROCK_LARGE_FROM = 1.25;
@@ -298,21 +322,41 @@ export function buildTerrain(zone: Zone): TerrainView {
       : biome === 'harbor' ? (g.prop_oasis_palm ?? g.prop_tree_round)
       : biome === 'volcano' ? (g.prop_dead_tree ?? g.prop_tree_pine)
       : biome === 'sanctum' ? (g.prop_cherry_tree ?? g.prop_tree_round)
+      : biome === 'canyon' ? (g.prop_oasis_palm ?? g.prop_cactus ?? g.prop_dead_tree)
+      : biome === 'mist' ? (g.prop_cherry_tree ?? g.prop_bamboo_grove ?? g.prop_tree_round)
+      : biome === 'ruins' ? (g.prop_ruin_pillar ?? g.prop_amethyst_spire ?? g.prop_tree_pine)
+      : biome === 'sea_cave' ? (g.prop_coral_cluster ?? g.prop_crystal_cluster)
+      : biome === 'sky_spire' ? (g.prop_sky_pillar ?? g.prop_amethyst_spire)
       : g.prop_tree_round;
     const pine = biome === 'snow' ? (g.prop_tree_snow_pine ?? g.prop_tree_pine)
       : biome === 'harbor' ? (g.prop_cactus ?? g.prop_tree_pine)
-      : biome === 'volcano' ? (g.prop_dead_tree ?? g.prop_tree_pine)
+      : biome === 'volcano' ? (g.prop_magma_pillar ?? g.prop_dead_tree ?? g.prop_tree_pine)
       : biome === 'sanctum' ? (g.prop_bamboo_grove ?? g.prop_tree_pine)
+      : biome === 'canyon' ? (g.prop_cactus ?? g.prop_dead_tree)
+      : biome === 'mist' ? (g.prop_bamboo_grove ?? g.prop_tree_pine)
+      : biome === 'ruins' ? (g.prop_amethyst_spire ?? g.prop_ruin_pillar)
+      : biome === 'sea_cave' ? (g.prop_stalagmite ?? g.prop_coral_cluster)
+      : biome === 'sky_spire' ? (g.prop_amethyst_spire ?? g.prop_sky_pillar)
       : g.prop_tree_pine;
     const small = biome === 'snow' ? (g.prop_ice_crystal ?? g.prop_rock_small)
-      : biome === 'harbor' ? (g.prop_desert_rock ?? g.prop_rock_small)
+      : biome === 'harbor' ? (g.prop_coral_cluster ?? g.prop_desert_rock ?? g.prop_rock_small)
       : biome === 'volcano' ? (g.prop_volcano_rock ?? g.prop_rock_small)
       : biome === 'sanctum' ? (g.prop_crystal_cluster ?? g.prop_rock_small)
+      : biome === 'canyon' ? (g.prop_desert_rock ?? g.prop_rock_small)
+      : biome === 'mist' ? (g.prop_lantern_stone ?? g.prop_rock_small)
+      : biome === 'ruins' ? (g.prop_crystal_cluster ?? g.prop_rock_small)
+      : biome === 'sea_cave' ? (g.prop_coral_cluster ?? g.prop_stalagmite ?? g.prop_rock_small)
+      : biome === 'sky_spire' ? (g.prop_crystal_cluster ?? g.prop_rock_small)
       : g.prop_rock_small;
     const large = biome === 'snow' ? (g.prop_ice_crystal ?? g.prop_rock_large)
       : biome === 'harbor' ? (g.prop_desert_rock ?? g.prop_rock_large)
       : biome === 'volcano' ? (g.prop_volcano_rock ?? g.prop_rock_large)
       : biome === 'sanctum' ? (g.prop_amethyst_spire ?? g.prop_rock_large)
+      : biome === 'canyon' ? (g.prop_desert_rock ?? g.prop_rock_large)
+      : biome === 'mist' ? (g.prop_rock_large ?? g.prop_lantern_stone)
+      : biome === 'ruins' ? (g.prop_floating_rock ?? g.prop_ruin_pillar ?? g.prop_rock_large)
+      : biome === 'sea_cave' ? (g.prop_stalagmite ?? g.prop_crystal_cluster ?? g.prop_rock_large)
+      : biome === 'sky_spire' ? (g.prop_floating_rock ?? g.prop_sky_pillar ?? g.prop_rock_large)
       : g.prop_rock_large;
     const isTree = (p: Prop): boolean => p.kind === 'tree', isPine = (p: Prop): boolean => p.kind === 'pine';
     const roundFar = biome === 'meadow' ? g.prop_tree_round_lod : undefined;
@@ -343,7 +387,7 @@ export function buildTerrain(zone: Zone): TerrainView {
   group.add(propGroup);
   /** 近くの 形と 遠くの 形の 組（かたまりごと）。update で、カメラからの 距離で 切りかえる */
   let lods: { ci: number; cj: number; near: THREE.InstancedMesh[]; far: THREE.Mesh }[] = [];
-  const PROP_NEAR = 56;
+  const PROP_NEAR = 72;
   const nrmMat = new THREE.Matrix3(), v3 = new THREE.Vector3();
   const buildProps = (g: PropGeos): void => {
     for (const c of [...propGroup.children]) {
@@ -527,9 +571,33 @@ export function buildTerrain(zone: Zone): TerrainView {
   /** 1 株：葉 3 まい（1 まいは 2 段で、先が 細い） */
   const bladeGeo = (): { pos: number[]; col: number[]; idx: number[] } => {
     const pos: number[] = [], col: number[] = [], idx: number[] = [];
-    const base = new THREE.Color(biome === 'sanctum' ? 0x4ca68a : biome === 'harbor' ? 0x8ea848 : 0x5aa646);
-    const mid = new THREE.Color(biome === 'sanctum' ? 0x70c8b0 : biome === 'harbor' ? 0xb4c25e : 0x7cc254);
-    const tip = new THREE.Color(biome === 'sanctum' ? 0xb2f0e4 : biome === 'harbor' ? 0xdcd888 : 0xb8e678);
+    const base = new THREE.Color(
+      biome === 'sanctum' ? 0x4ca68a
+      : biome === 'harbor' ? 0x8ea848
+      : biome === 'canyon' ? 0xa68442
+      : biome === 'mist' ? 0x3b7d7c
+      : biome === 'ruins' ? 0x5c5b8e
+      : biome === 'sky_spire' ? 0x6ba89e
+      : 0x5aa646,
+    );
+    const mid = new THREE.Color(
+      biome === 'sanctum' ? 0x70c8b0
+      : biome === 'harbor' ? 0xb4c25e
+      : biome === 'canyon' ? 0xc8a45a
+      : biome === 'mist' ? 0x5fa6a0
+      : biome === 'ruins' ? 0x8284c4
+      : biome === 'sky_spire' ? 0x92d4cc
+      : 0x7cc254,
+    );
+    const tip = new THREE.Color(
+      biome === 'sanctum' ? 0xb2f0e4
+      : biome === 'harbor' ? 0xdcd888
+      : biome === 'canyon' ? 0xe8ce8a
+      : biome === 'mist' ? 0xa4dbd6
+      : biome === 'ruins' ? 0xc6c8f4
+      : biome === 'sky_spire' ? 0xd2f4f0
+      : 0xb8e678,
+    );
     for (let k = 0; k < 3; k++) {
       const ang = k * 2.094 + 0.4, c = Math.cos(ang), s = Math.sin(ang);
       const w = 0.055, h = 0.34 + k * 0.07, lean = 0.1 + k * 0.03;
@@ -545,8 +613,9 @@ export function buildTerrain(zone: Zone): TerrainView {
   let grassMesh: THREE.Mesh | null = null;
   const buildGrass = (level: number): void => {
     if (grassMesh) { group.remove(grassMesh); grassMesh.geometry.dispose(); grassMesh = null; }
-    if (level <= 0 || biome === 'snow' || biome === 'volcano') return;
-    const N = level >= 2 ? 104 : 78;
+    if (level <= 0 || biome === 'snow' || biome === 'volcano' || biome === 'sea_cave') return;
+    const baseN = level >= 2 ? 104 : 78;
+    const N = biome === 'canyon' ? Math.round(baseN * 0.62) : baseN;
     const b = bladeGeo();
     const g = new THREE.InstancedBufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(b.pos), 3));

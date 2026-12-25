@@ -181,6 +181,7 @@ export class SceneView {
   private shoulderSmooth = 0;
   private speedFov = 0;
   private marker: THREE.Mesh;
+  private targetRing: THREE.Mesh;
   private typeColor = new Map<TypeId, THREE.Color>();
   private time = 0;
   private dragIdle = 9;
@@ -190,6 +191,8 @@ export class SceneView {
   private fovKick = 0;
   private weatherAcc = 0;
   private rideFxAcc = 0;
+  private statusFxAcc = 0;
+  private tmpSeat = new THREE.Vector3();
   private m4 = new THREE.Matrix4();
   private q = new THREE.Quaternion();
   private v = new THREE.Vector3();
@@ -309,10 +312,23 @@ export class SceneView {
 
     this.scene.add(this.particles.points);
 
-    // 狙いの しるし
+    // 狙いの しるし（頭上コーン ＋ 足もとの光るロックオンリング）
     this.marker = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.42, 4).rotateX(Math.PI), new THREE.MeshBasicMaterial({ color: 0xffe060 }));
     this.marker.visible = false;
     this.scene.add(this.marker);
+
+    this.targetRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.76, 0.94, 28).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: 0xffe060, transparent: true, opacity: 0.78, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }),
+    );
+    const innerRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.54, 0.61, 4, 1, 0, Math.PI * 1.4).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: 0xffa838, transparent: true, opacity: 0.68, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }),
+    );
+    this.targetRing.add(innerRing);
+    this.targetRing.renderOrder = 3;
+    this.targetRing.visible = false;
+    this.scene.add(this.targetRing);
 
     for (const [k, v] of Object.entries(TYPE_COLORS)) this.typeColor.set(k as TypeId, new THREE.Color(v));
     this.resize();
@@ -592,9 +608,36 @@ export class SceneView {
     this.peopleViews[index]?.triggerHumanClip(clip, dur);
   }
 
-  /** モンスターの単発感情・咆哮クリップ（roar / happy / eat など）を再生する */
+  /** モンスターの単発感情・咆哮クリップ（roar / happy / eat / victory など）を再生する */
   triggerMonsterClip(actorId: number, clip: string, dur = 1.0): void {
     this.views.get(actorId)?.triggerMonsterClip(clip, dur);
+  }
+
+  /** 勝利・レベルアップ時に相棒の victory ポーズと祝福キラキラを再生する */
+  playPlayerVictory(actorId?: number): void {
+    this.trainerView.triggerHumanClip('victory_cheer', 1.3);
+    if (actorId !== undefined) {
+      const v = this.views.get(actorId);
+      if (v) {
+        v.playVictory(1.6);
+        const p = v.group.position;
+        for (let k = 0; k < 10; k++) {
+          const ang = (k / 10) * Math.PI * 2;
+          this.particles.spawn({
+            shape: 1,
+            x: p.x + Math.cos(ang) * 0.55,
+            y: p.y + 0.6 + Math.random() * 0.8,
+            z: p.z + Math.sin(ang) * 0.55,
+            vx: Math.cos(ang) * 1.6,
+            vy: 1.8 + Math.random() * 1.1,
+            vz: Math.sin(ang) * 1.6,
+            life: 0.78,
+            size: 0.28,
+            r: 1, g: 0.9, b: 0.35, spin: 5,
+          });
+        }
+      }
+    }
   }
 
   /** 単一の動的ポイントライトを属性色で一瞬光らせる */
@@ -1043,8 +1086,12 @@ export class SceneView {
         this.rideView.place(x, y, z, tr.fx, tr.fz, dt);
         this.rideView.animateRide(tr.moving, tr.alt, tr.vy, tr.gliding, tr.flying, tr.onWater, tr.bank, time, dt);
         const airborne = tr.flying || tr.gliding || tr.alt > 0.35;
-        this.trainerView.place(x + tr.fx * rp.seatZ, y + rp.seatY, z + tr.fz * rp.seatZ, tr.fx, tr.fz, dt);
-        this.trainerView.animateHuman(tr.moving, time, dt, { bank: tr.bank, airborne, rideKind: rp.kind });
+        const mountT = this.rideView.getSeatWorldTransform(rp.seatY, rp.seatZ, this.tmpSeat);
+        this.trainerView.placeLocked(this.tmpSeat, mountT.yaw);
+        this.trainerView.animateHuman(tr.moving, time, dt, {
+          bank: tr.bank, airborne, rideKind: rp.kind,
+          mountPitch: mountT.pitch, mountRoll: mountT.roll, locked: true,
+        });
         blob(x, Math.max(groundY, zone.sea), z, Math.max(0.45, (1.15 - Math.min(0.65, tr.alt * 0.04))));
         // ライド走行・水上・滑空/飛行の 連続パーティクル
         this.rideFxAcc += dt * (tr.moving > 0.1 || airborne ? 26 : 4);
@@ -1185,14 +1232,56 @@ export class SceneView {
     // たき火の 明かり（夜ほど 強い）
     this.campLight.intensity = this.campfire.visible ? (6 + this.env.night * 26) * fl : 0;
 
-    // ── 狙いの しるし ──
+    // ── 狙いの しるし（頭上コーン ＋ 足もとの回転ロックオンリング） ──
     const tg = tgLook;
     if (tg && tg.onField && world.mode === 'battle') {
       const v = this.views.get(tg.id);
+      const tgy = zone.heightAt(tg.x, tg.z);
       this.marker.visible = true;
-      this.marker.position.set(tg.x, zone.heightAt(tg.x, tg.z) + (v ? v.height + v.hover : 1) + 0.75 + Math.sin(time * 5) * 0.08, tg.z);
+      this.marker.position.set(tg.x, tgy + (v ? v.height + v.hover : 1) + 0.75 + Math.sin(time * 5) * 0.08, tg.z);
       this.marker.rotation.y = time * 2.5;
-    } else this.marker.visible = false;
+      const rs = Math.max(0.85, tg.radius * 1.15) * (1 + Math.sin(time * 6) * 0.06);
+      this.targetRing.visible = true;
+      this.targetRing.position.set(tg.x, tgy + 0.09, tg.z);
+      this.targetRing.scale.set(rs, 1, rs);
+      this.targetRing.rotation.y = -time * 1.8;
+    } else {
+      this.marker.visible = false;
+      this.targetRing.visible = false;
+    }
+
+    // ── 状態異常 3D エフェクト（やけど火の粉・どく泡・まひ火花） ──
+    this.statusFxAcc += dt * 10;
+    if (this.statusFxAcc >= 1) {
+      this.statusFxAcc -= 1;
+      for (const a of world.actors) {
+        if (!a.onField || !a.status || a.state === 'faint') continue;
+        const dx = a.x - this.focus.x, dz = a.z - this.focus.z;
+        if (dx * dx + dz * dz > 1600) continue;
+        const ay = zone.heightAt(a.x, a.z) + 0.45 + Math.random() * 0.9;
+        const ang = Math.random() * Math.PI * 2;
+        const rad = a.radius * 0.65;
+        if (a.status === 'brn') {
+          this.particles.spawn({
+            shape: 0, x: a.x + Math.cos(ang) * rad, y: ay, z: a.z + Math.sin(ang) * rad,
+            vx: (Math.random() - 0.5) * 0.6, vy: 1.5 + Math.random() * 0.9, vz: (Math.random() - 0.5) * 0.6,
+            life: 0.45, size: 0.24, r: 1, g: 0.36, b: 0.08,
+          });
+        } else if (a.status === 'psn') {
+          this.particles.spawn({
+            shape: 0, x: a.x + Math.cos(ang) * rad, y: ay, z: a.z + Math.sin(ang) * rad,
+            vx: (Math.random() - 0.5) * 0.4, vy: 0.8 + Math.random() * 0.6, vz: (Math.random() - 0.5) * 0.4,
+            life: 0.6, size: 0.26, r: 0.72, g: 0.22, b: 0.95, sway: 0.6,
+          });
+        } else if (a.status === 'par') {
+          this.particles.spawn({
+            shape: 1, x: a.x + Math.cos(ang) * rad, y: ay, z: a.z + Math.sin(ang) * rad,
+            vx: (Math.random() - 0.5) * 2.2, vy: (Math.random() - 0.5) * 1.6, vz: (Math.random() - 0.5) * 2.2,
+            life: 0.22, size: 0.28, r: 1, g: 0.92, b: 0.18, spin: 8,
+          });
+        }
+      }
+    }
 
     // ── カメラ ──
     this.dragIdle += dt;
@@ -1292,7 +1381,18 @@ export class SceneView {
     let cx = this.focus.x - sinY * cp * this.dist + rx * this.shoulderSmooth;
     let cz = this.focus.z - cosY * cp * this.dist + rz * this.shoulderSmooth;
     let cy = this.focus.y + lookYOffset + sp * this.dist;
-    cy = Math.max(cy, zone.heightAt(cx, cz) + 0.85, zone.sea + 0.75);
+    // カメラアーム途中の丘・崖で視界が隠れないよう 4 点サンプリングで滑らかに持ち上げる
+    const fyLook = this.focus.y + lookYOffset;
+    let minCamY = Math.max(zone.heightAt(cx, cz) + 0.85, zone.sea + 0.75);
+    for (let i = 1; i <= 3; i++) {
+      const f = i * 0.25;
+      const sx = this.focus.x + (cx - this.focus.x) * f;
+      const sz = this.focus.z + (cz - this.focus.z) * f;
+      const gh = Math.max(zone.heightAt(sx, sz) + 0.55, zone.sea + 0.55);
+      const requiredCy = fyLook + (gh - fyLook) / f;
+      if (requiredCy > minCamY) minCamY = Math.min(requiredCy, fyLook + this.dist * 1.15);
+    }
+    cy = Math.max(cy, minCamY);
     if (this.shake > 0) {
       this.shake = Math.max(0, this.shake - dt * 1.25);
       cx += Math.sin(time * 71) * this.shake * 0.5; cy += Math.sin(time * 93) * this.shake * 0.5; cz += Math.cos(time * 83) * this.shake * 0.5;
@@ -1334,12 +1434,15 @@ export class SceneView {
     this.renderer.render(this.scene, this.camera);
   }
 
-  /** バイオーム・天候の 環境パーティクル（雪・火の粉・砂嵐・桜＆星風・雨） */
+  /** バイオーム・天候の 環境パーティクル（雪・火の粉・砂嵐・桜＆星風・雨・海底泡・霧蛍・星塵） */
   private emitWeather(dt: number, center: THREE.Vector3): void {
     const b = this.zone.def.biome;
     const w = this.zone.def.weather;
     const rate = w === 'snow' || b === 'snow' ? 24
       : b === 'volcano' ? 16
+      : b === 'sea_cave' ? 18
+      : b === 'mist' ? 14
+      : b === 'ruins' || b === 'sky_spire' ? 14
       : w === 'sandstorm' ? 18
       : w === 'wind' || b === 'sanctum' ? 14
       : w === 'rain' ? 32 : 0;
@@ -1361,6 +1464,31 @@ export class SceneView {
           shape: 0, x, y: center.y + Math.random() * 2.5, z,
           vx: (Math.random() - 0.5) * 1.2, vy: 1.4 + Math.random() * 1.4, vz: (Math.random() - 0.5) * 1.2,
           life: 3.2, size: 0.2 + Math.random() * 0.14, r: 1, g: 0.48, b: 0.14, sway: 0.7,
+        });
+      } else if (b === 'sea_cave') {
+        // 海底洞窟では雨ではなく、浮かび上がる発光バブル＆シアン結晶胞子
+        const spore = Math.random() < 0.35;
+        this.particles.spawn({
+          shape: spore ? 1 : 0, x, y: center.y - 1 + Math.random() * 5, z,
+          vx: (Math.random() - 0.5) * 0.45, vy: 0.95 + Math.random() * 0.85, vz: (Math.random() - 0.5) * 0.45,
+          life: 4.0, size: spore ? 0.22 : 0.18 + Math.random() * 0.16,
+          r: spore ? 0.6 : 0.36, g: spore ? 1 : 0.92, b: 1, sway: 1.2,
+        });
+      } else if (b === 'mist') {
+        const firefly = Math.random() < 0.45;
+        this.particles.spawn({
+          shape: firefly ? 1 : 2, x, y: center.y + 0.8 + Math.random() * 5, z,
+          vx: (Math.random() - 0.5) * 0.6, vy: firefly ? 0.25 + Math.random() * 0.3 : 0.12, vz: (Math.random() - 0.5) * 0.6,
+          life: firefly ? 3.8 : 4.8, size: firefly ? 0.2 : 1.15,
+          r: firefly ? 0.98 : 0.72, g: firefly ? 0.95 : 0.88, b: firefly ? 0.5 : 0.92, sway: 1.1,
+        });
+      } else if (b === 'ruins' || b === 'sky_spire') {
+        const gold = b === 'sky_spire' || Math.random() < 0.4;
+        this.particles.spawn({
+          shape: 1, x, y: center.y + 1 + Math.random() * 8, z,
+          vx: 0.4 + Math.random() * 0.5, vy: 0.45 + Math.random() * 0.55, vz: 0.2,
+          life: 4.4, size: 0.22 + Math.random() * 0.12,
+          r: gold ? 1 : 0.72, g: gold ? 0.92 : 0.76, b: gold ? 0.58 : 1, spin: 2.1, sway: 0.8,
         });
       } else if (w === 'sandstorm') {
         this.particles.spawn({

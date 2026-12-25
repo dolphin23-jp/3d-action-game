@@ -174,12 +174,41 @@ export function aiThink(w: World, a: Actor, out: InputFrame): void {
 
   // ── 間合い ──
   if (m.strafeT-- <= 0) { m.strafeT = rngInt(m.rng, 60, 180); m.strafe = -m.strafe; }
-  if (d > want + 1.2) { out.mx = ux; out.mz = uz; }
-  else if (d < want - 1.5 && !melee) { out.mx = -ux * 0.9; out.mz = -uz * 0.9; }
-  else {
+  if (d > want + 1.2) {
+    out.mx = ux; out.mz = uz;
+    steerAroundObstacles(w, a, out, m.strafe >= 0 ? 1 : -1);
+  } else if (d < want - 1.5 && !melee) {
+    out.mx = -ux * 0.9; out.mz = -uz * 0.9;
+  } else {
     const k = melee ? 0.45 : 0.6;
     out.mx = -uz * m.strafe * k; out.mz = ux * m.strafe * k;
+    steerAroundObstacles(w, a, out, m.strafe >= 0 ? 1 : -1);
   }
+}
+
+/** 障害物や進入不可地形に引っかからないよう、決定論的に接線方向へ回りこむ */
+function steerAroundObstacles(w: World, a: Actor, out: InputFrame, prefSign: number): void {
+  const ml = len(out.mx, out.mz);
+  if (ml < 0.05) return;
+  const dx = out.mx / ml, dz = out.mz / ml;
+  const probeDist = a.radius + 1.25;
+  const px = a.x + dx * probeDist, pz = a.z + dz * probeDist;
+  const p = { x: px, z: pz };
+  w.ground.pushOut(p, a.radius);
+  const pushedSq = (p.x - px) * (p.x - px) + (p.z - pz) * (p.z - pz);
+  const blocked = pushedSq > 0.04;
+  if (!blocked) return;
+
+  // 左右の接線候補を調べ、より通れる向きを優先
+  const lx = -dz, lz = dx;
+  const rx = dz, rz = -dx;
+  const s1 = prefSign >= 0 ? [lx, lz] : [rx, rz];
+  const s2 = prefSign >= 0 ? [rx, rz] : [lx, lz];
+  const ok1 = w.ground.walkable(a.x + s1[0] * probeDist, a.z + s1[1] * probeDist);
+  const ok2 = w.ground.walkable(a.x + s2[0] * probeDist, a.z + s2[1] * probeDist);
+  const pick = ok1 ? s1 : ok2 ? s2 : s1;
+  out.mx = (dx * 0.25 + pick[0] * 0.95) * ml;
+  out.mz = (dz * 0.25 + pick[1] * 0.95) * ml;
 }
 
 /** 戦っていない 野生：なわばりを うろつく。帰る とちゅうなら まっすぐ 帰る */
@@ -190,6 +219,7 @@ export function aiWander(w: World, a: Actor, out: InputFrame): void {
     const d = dist(a.x, a.z, m.homeX, m.homeZ);
     if (d < 2) { a.returning = false; return; }
     out.mx = (m.homeX - a.x) / d; out.mz = (m.homeZ - a.z) / d;
+    steerAroundObstacles(w, a, out, a.id % 2 ? 1 : -1);
     if (w.frame % 30 === 0) { a.hp = Math.min(a.maxHp, a.hp + a.maxHp * 0.08); a.poise = a.maxPoise; }
     return;
   }
@@ -202,5 +232,8 @@ export function aiWander(w: World, a: Actor, out: InputFrame): void {
     }
   }
   const d = dist(a.x, a.z, m.wanderX, m.wanderZ);
-  if (d > 0.6) { out.mx = ((m.wanderX - a.x) / d) * 0.32; out.mz = ((m.wanderZ - a.z) / d) * 0.32; }
+  if (d > 0.6) {
+    out.mx = ((m.wanderX - a.x) / d) * 0.32; out.mz = ((m.wanderZ - a.z) / d) * 0.32;
+    steerAroundObstacles(w, a, out, a.id % 2 ? 1 : -1);
+  }
 }
