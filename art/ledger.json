@@ -73,7 +73,13 @@
       "status": "delivered",
       "route": "X",
       "cost": [
-        { "date": "2026-12-22", "service": "antigravity_image_gen", "what": "jariko 三面図生成", "amount": 1, "unit": "回" }
+        {
+          "date": "2026-12-22",
+          "service": "antigravity_image_gen",
+          "what": "jariko 三面図生成",
+          "amount": 1,
+          "unit": "回"
+        }
       ],
       "retries": 0
     },
@@ -83,7 +89,13 @@
       "status": "delivered",
       "route": "X",
       "cost": [
-        { "date": "2026-12-22", "service": "antigravity_image_gen", "what": "dontsuku 三面図生成", "amount": 1, "unit": "回" }
+        {
+          "date": "2026-12-22",
+          "service": "antigravity_image_gen",
+          "what": "dontsuku 三面図生成",
+          "amount": 1,
+          "unit": "回"
+        }
       ],
       "retries": 0
     },
@@ -93,7 +105,13 @@
       "status": "delivered",
       "route": "X",
       "cost": [
-        { "date": "2026-12-22", "service": "antigravity_image_gen", "what": "kororin 三面図生成", "amount": 1, "unit": "回" }
+        {
+          "date": "2026-12-22",
+          "service": "antigravity_image_gen",
+          "what": "kororin 三面図生成",
+          "amount": 1,
+          "unit": "回"
+        }
       ],
       "retries": 0
     },
@@ -103,7 +121,13 @@
       "status": "delivered",
       "route": "X",
       "cost": [
-        { "date": "2026-12-22", "service": "antigravity_image_gen", "what": "numapyon 三面図生成", "amount": 1, "unit": "回" }
+        {
+          "date": "2026-12-22",
+          "service": "antigravity_image_gen",
+          "what": "numapyon 三面図生成",
+          "amount": 1,
+          "unit": "回"
+        }
       ],
       "retries": 1
     },
@@ -113,7 +137,13 @@
       "status": "delivered",
       "route": "X",
       "cost": [
-        { "date": "2026-12-22", "service": "antigravity_image_gen", "what": "pokapii 三面図生成", "amount": 1, "unit": "回" }
+        {
+          "date": "2026-12-22",
+          "service": "antigravity_image_gen",
+          "what": "pokapii 三面図生成",
+          "amount": 1,
+          "unit": "回"
+        }
       ],
       "retries": 1
     },
@@ -123,7 +153,13 @@
       "status": "delivered",
       "route": "X",
       "cost": [
-        { "date": "2026-12-22", "service": "antigravity_image_gen", "what": "chikari 三面図生成", "amount": 1, "unit": "回" }
+        {
+          "date": "2026-12-22",
+          "service": "antigravity_image_gen",
+          "what": "chikari 三面図生成",
+          "amount": 1,
+          "unit": "回"
+        }
       ],
       "retries": 0
     },
@@ -133,7 +169,13 @@
       "status": "delivered",
       "route": "X",
       "cost": [
-        { "date": "2026-12-22", "service": "antigravity_image_gen", "what": "kamakko 三面図生成", "amount": 1, "unit": "回" }
+        {
+          "date": "2026-12-22",
+          "service": "antigravity_image_gen",
+          "what": "kamakko 三面図生成",
+          "amount": 1,
+          "unit": "回"
+        }
       ],
       "retries": 0
     },
@@ -143,7 +185,13 @@
       "status": "delivered",
       "route": "X",
       "cost": [
-        { "date": "2026-12-22", "service": "antigravity_image_gen", "what": "bakedanu 三面図生成", "amount": 1, "unit": "回" }
+        {
+          "date": "2026-12-22",
+          "service": "antigravity_image_gen",
+          "what": "bakedanu 三面図生成",
+          "amount": 1,
+          "unit": "回"
+        }
       ],
       "retries": 1
     },
@@ -153,7 +201,13 @@
       "status": "delivered",
       "route": "X",
       "cost": [
-        { "date": "2026-12-22", "service": "antigravity_image_gen", "what": "namihashi 三面図生成", "amount": 1, "unit": "回" }
+        {
+          "date": "2026-12-22",
+          "service": "antigravity_image_gen",
+          "what": "namihashi 三面図生成",
+          "amount": 1,
+          "unit": "回"
+        }
       ],
       "retries": 1
     },
@@ -163,7 +217,13 @@
       "status": "delivered",
       "route": "X",
       "cost": [
-        { "date": "2026-12-22", "service": "antigravity_image_gen", "what": "tsumujidori 三面図生成", "amount": 1, "unit": "回" }
+        {
+          "date": "2026-12-22",
+          "service": "antigravity_image_gen",
+          "what": "tsumujidori 三面図生成",
+          "amount": 1,
+          "unit": "回"
+        }
       ],
       "retries": 0
     },
@@ -173,7 +233,13 @@
       "status": "delivered",
       "route": "X",
       "cost": [
-        { "date": "2026-12-22", "service": "antigravity_image_gen", "what": "kanoko 三面図生成", "amount": 1, "unit": "回" }
+        {
+          "date": "2026-12-22",
+          "service": "antigravity_image_gen",
+          "what": "kanoko 三面図生成",
+          "amount": 1,
+          "unit": "回"
+        }
       ],
       "retries": 1
     },
@@ -183,7 +249,13 @@
       "status": "delivered",
       "route": "X",
       "cost": [
-        { "date": "2026-12-22", "service": "antigravity_image_gen", "what": "moushishi 三面図生成", "amount": 1, "unit": "回" }
+        {
+          "date": "2026-12-22",
+          "service": "antigravity_image_gen",
+          "what": "moushishi 三面図生成",
+          "amount": 1,
+          "unit": "回"
+        }
       ],
       "retries": 1
     },
@@ -193,8 +265,20 @@
       "status": "delivered",
       "route": "X",
       "cost": [
-        { "date": "2026-12-22", "service": "antigravity_image_gen", "what": "chr_player 三面図生成", "amount": 1, "unit": "回" },
-        { "date": "2026-12-25", "service": "antigravity_image_gen", "what": "高頭身（5.8頭身・1.58m）刷新用の新三面図生成", "amount": 1, "unit": "回" }
+        {
+          "date": "2026-12-22",
+          "service": "antigravity_image_gen",
+          "what": "chr_player 三面図生成",
+          "amount": 1,
+          "unit": "回"
+        },
+        {
+          "date": "2026-12-25",
+          "service": "antigravity_image_gen",
+          "what": "高頭身（5.8頭身・1.58m）刷新用の新三面図生成",
+          "amount": 1,
+          "unit": "回"
+        }
       ],
       "retries": 2
     },
@@ -204,8 +288,20 @@
       "status": "delivered",
       "route": "X",
       "cost": [
-        { "date": "2026-12-22", "service": "antigravity_image_gen", "what": "chr_trainer_boy 三面図生成", "amount": 1, "unit": "回" },
-        { "date": "2026-12-25", "service": "antigravity_image_gen", "what": "高頭身（5.3頭身・1.44m）刷新用の新三面図生成", "amount": 1, "unit": "回" }
+        {
+          "date": "2026-12-22",
+          "service": "antigravity_image_gen",
+          "what": "chr_trainer_boy 三面図生成",
+          "amount": 1,
+          "unit": "回"
+        },
+        {
+          "date": "2026-12-25",
+          "service": "antigravity_image_gen",
+          "what": "高頭身（5.3頭身・1.44m）刷新用の新三面図生成",
+          "amount": 1,
+          "unit": "回"
+        }
       ],
       "retries": 2
     },
@@ -223,7 +319,20 @@
       "status": "delivered",
       "route": null,
       "cost": [
-        { "date": "2026-12-25", "service": "antigravity_image_gen", "what": "世界観頭身統一に伴う人間キャラ 7 種（rival/professor/healer/keeper/shopkeeper/sailor/trial_leader）の新三面図生成（顔絵・3D 共用）", "amount": 7, "unit": "回" }
+        {
+          "date": "2026-12-25",
+          "service": "antigravity_image_gen",
+          "what": "世界観頭身統一に伴う人間キャラ 7 種（rival/professor/healer/keeper/shopkeeper/sailor/trial_leader）の新三面図生成（顔絵・3D 共用）",
+          "amount": 7,
+          "unit": "回"
+        },
+        {
+          "date": "2026-12-25",
+          "service": "antigravity_image_gen",
+          "what": "ゾーン・ストーリー・レース参照の残り主要モンスター 9 種（tsurugiuo/bugakuhime/gangaze/tonboryu/sangohime/zeppeki/hanasakainu/gakeko/umimou）の高精細三面図生成（再生成 2 回含む・顔絵/3D 共用）",
+          "amount": 11,
+          "unit": "回"
+        }
       ],
       "retries": 2
     }

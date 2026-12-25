@@ -884,7 +884,7 @@
         "roar",
         "happy"
       ],
-      "kb": 1377
+      "kb": 1366
     },
     "birikura": {
       "archetype": "spirit_floater",
@@ -1087,7 +1087,7 @@
         "roar",
         "happy"
       ],
-      "kb": 1261
+      "kb": 1253
     },
     "dengasa": {
       "archetype": "spirit_floater",
@@ -1135,7 +1135,7 @@
         "roar",
         "happy"
       ],
-      "kb": 1203
+      "kb": 1181
     },
     "dokugasa": {
       "archetype": "biped_cute",
@@ -1405,7 +1405,7 @@
         "roar",
         "happy"
       ],
-      "kb": 1393
+      "kb": 1428
     },
     "ginsetsu": {
       "archetype": "quadruped_agile",
@@ -1635,7 +1635,7 @@
         "roar",
         "happy"
       ],
-      "kb": 1201
+      "kb": 1189
     },
     "hokuchi": {
       "archetype": "biped_agile",
@@ -2300,7 +2300,7 @@
         "roar",
         "happy"
       ],
-      "kb": 1442
+      "kb": 1422
     },
     "kintsugi": {
       "archetype": "hopper_blob",
@@ -2502,7 +2502,7 @@
         "roar",
         "happy"
       ],
-      "kb": 1214
+      "kb": 1175
     },
     "moushishi": {
       "archetype": "quadruped_heavy",
@@ -2616,7 +2616,7 @@
         "roar",
         "happy"
       ],
-      "kb": 1223
+      "kb": 1214
     },
     "naridaiko": {
       "archetype": "biped_heavy",
@@ -2672,7 +2672,7 @@
         "roar",
         "happy"
       ],
-      "kb": 1431
+      "kb": 1410
     },
     "narukamo": {
       "archetype": "biped_agile",
@@ -2731,7 +2731,7 @@
         "roar",
         "happy"
       ],
-      "kb": 1286
+      "kb": 1273
     },
     "nebukuro": {
       "archetype": "biped_cute",
@@ -2788,7 +2788,7 @@
         "roar",
         "happy"
       ],
-      "kb": 1198
+      "kb": 1184
     },
     "nishikimori": {
       "archetype": "quadruped_agile",
@@ -3588,7 +3588,7 @@
         "roar",
         "happy"
       ],
-      "kb": 1422
+      "kb": 1407
     },
     "tsuraragi": {
       "archetype": "biped_agile",
@@ -3855,7 +3855,7 @@
         "roar",
         "happy"
       ],
-      "kb": 1103
+      "kb": 1092
     },
     "watahime": {
       "archetype": "biped_cute",
@@ -4107,7 +4107,7 @@
         "roar",
         "happy"
       ],
-      "kb": 622
+      "kb": 870
     },
     "agehibari": {
       "archetype": "biped_agile",
@@ -4165,7 +4165,7 @@
         "roar",
         "happy"
       ],
-      "kb": 658
+      "kb": 872
     },
     "akatsuchi": {
       "archetype": "hopper_blob",
@@ -4210,7 +4210,7 @@
         "roar",
         "happy"
       ],
-      "kb": 492
+      "kb": 768
     },
     "akemiko": {
       "archetype": "biped_cute",
@@ -4324,7 +4324,7 @@
         "roar",
         "happy"
       ],
-      "kb": 1442
+      "kb": 1419
     },
     "ankoro": {
       "archetype": "spirit_floater",
@@ -4377,7 +4377,7 @@
         "roar",
         "happy"
       ],
-      "kb": 517
+      "kb": 726
     },
     "aogane": {
       "archetype": "biped_heavy",
@@ -4553,11 +4553,11 @@
         "roar",
         "happy"
       ],
-      "kb": 521
+      "kb": 803
     },
     "ayatori": {
       "archetype": "quadruped_heavy",
-      "bones": 18,
+      "bones": 22,
       "joint_names": [
         "root",
         "body",
@@ -4570,6 +4570,10 @@
         "spine",
         "chest",
         "neck",
+        "shin_FL",
+        "foot_FL",
+        "shin_FR",
+        "foot_FR",
         "shin_BL",
         "foot_BL",
         "shin_BR",
@@ -4605,7 +4609,7 @@
         "roar",
         "happy"
       ],
-      "kb": 445
+      "kb": 781
     },
     "ayatori_mihate": {
       "archetype": "quadruped_heavy",
@@ -4667,7 +4671,7 @@
         "roar",
         "happy"
       ],
-      "kb": 636
+      "kb": 888
     },
     "bakugan": {
       "archetype": "biped_heavy",
@@ -4726,7 +4730,7 @@
         "roar",
         "happy"
       ],
-      "kb": 1436
+      "kb": 1415
     },
     "banjaku": {
       "archetype": "biped_heavy",
@@ -4851,13 +4855,23 @@
     },
     "bonbori_mihate": {
       "archetype": "spirit_floater",
-      "bones": 7,
+      "bones": 17,
       "joint_names": [
         "root",
         "body",
         "head",
-        "arm_L",
-        "arm_R",
+        "tuft_1",
+        "tuft_2",
+        "tuft_3",
+        "tuft_4",
+        "tuft_1_mid",
+        "tuft_1_tip",
+        "tuft_2_mid",
+        "tuft_2_tip",
+        "tuft_3_mid",
+        "tuft_3_tip",
+        "tuft_4_mid",
+        "tuft_4_tip",
         "spine",
         "chest"
       ],
@@ -4890,7 +4904,7 @@
         "roar",
         "happy"
       ],
-      "kb": 417
+      "kb": 727
     },
     "borudogu": {
       "archetype": "biped_heavy",
@@ -4952,9 +4966,8 @@
     },
     "bugakuhime": {
       "archetype": "biped_agile",
-      "bones": 24,
+      "bones": 23,
       "joint_names": [
-        "root",
         "body",
         "head",
         "arm_L",
@@ -4962,6 +4975,7 @@
         "leg_L",
         "leg_R",
         "tail_01",
+        "tail_02",
         "spine",
         "chest",
         "neck",
@@ -4975,6 +4989,51 @@
         "foot_L",
         "shin_R",
         "foot_R",
+        "tail_03",
+        "tail_04"
+      ],
+      "unique_clips": [
+        "joy_twirl",
+        "spirit_glide"
+      ],
+      "clips": [
+        "idle",
+        "move",
+        "attack_a",
+        "attack_b",
+        "special",
+        "hit",
+        "faint",
+        "hit_heavy",
+        "break_loop",
+        "dodge",
+        "enter",
+        "skill_dash",
+        "skill_shot",
+        "skill_beam",
+        "skill_ring",
+        "skill_spot",
+        "skill_buff",
+        "joy_twirl",
+        "spirit_glide",
+        "sleep_loop",
+        "eat",
+        "roar",
+        "happy"
+      ],
+      "kb": 1393
+    },
+    "chibihebi": {
+      "archetype": "serpent_dragon",
+      "bones": 10,
+      "joint_names": [
+        "root",
+        "body",
+        "head",
+        "tail_01",
+        "spine",
+        "chest",
+        "neck",
         "tail_02",
         "tail_03",
         "tail_04"
@@ -5006,50 +5065,7 @@
         "roar",
         "happy"
       ],
-      "kb": 646
-    },
-    "chibihebi": {
-      "archetype": "serpent_dragon",
-      "bones": 9,
-      "joint_names": [
-        "root",
-        "body",
-        "head",
-        "tail_01",
-        "spine",
-        "chest",
-        "neck",
-        "tail_02",
-        "tail_03"
-      ],
-      "unique_clips": [
-        "joy_twirl"
-      ],
-      "clips": [
-        "idle",
-        "move",
-        "attack_a",
-        "attack_b",
-        "special",
-        "hit",
-        "faint",
-        "hit_heavy",
-        "break_loop",
-        "dodge",
-        "enter",
-        "skill_dash",
-        "skill_shot",
-        "skill_beam",
-        "skill_ring",
-        "skill_spot",
-        "skill_buff",
-        "joy_twirl",
-        "sleep_loop",
-        "eat",
-        "roar",
-        "happy"
-      ],
-      "kb": 465
+      "kb": 695
     },
     "chikaboshi": {
       "archetype": "insect_fairy",
@@ -5107,7 +5123,7 @@
         "roar",
         "happy"
       ],
-      "kb": 548
+      "kb": 815
     },
     "chisouryuu": {
       "archetype": "quadruped_heavy",
@@ -5215,7 +5231,7 @@
         "roar",
         "happy"
       ],
-      "kb": 542
+      "kb": 818
     },
     "daikyou": {
       "archetype": "spirit_floater",
@@ -5268,7 +5284,7 @@
         "roar",
         "happy"
       ],
-      "kb": 455
+      "kb": 665
     },
     "dokugasa_mihate": {
       "archetype": "spirit_floater",
@@ -5321,11 +5337,11 @@
         "roar",
         "happy"
       ],
-      "kb": 553
+      "kb": 829
     },
     "dokumi": {
       "archetype": "bird",
-      "bones": 20,
+      "bones": 22,
       "joint_names": [
         "root",
         "body",
@@ -5339,7 +5355,9 @@
         "chest",
         "neck",
         "shin_L",
+        "foot_L",
         "shin_R",
+        "foot_R",
         "wing_mid_L",
         "wing_tip_L",
         "wing_mid_R",
@@ -5381,7 +5399,7 @@
         "roar",
         "happy"
       ],
-      "kb": 613
+      "kb": 825
     },
     "dokumidori": {
       "archetype": "spirit_floater",
@@ -5434,7 +5452,7 @@
         "roar",
         "happy"
       ],
-      "kb": 517
+      "kb": 737
     },
     "donmushi": {
       "archetype": "hopper_blob",
@@ -5473,11 +5491,11 @@
         "roar",
         "happy"
       ],
-      "kb": 393
+      "kb": 725
     },
     "fukumaneki": {
       "archetype": "quadruped_agile",
-      "bones": 22,
+      "bones": 21,
       "joint_names": [
         "root",
         "body",
@@ -5499,8 +5517,7 @@
         "shin_BR",
         "foot_BR",
         "tail_02",
-        "tail_03",
-        "tail_04"
+        "tail_03"
       ],
       "unique_clips": [
         "pounce"
@@ -5529,7 +5546,7 @@
         "roar",
         "happy"
       ],
-      "kb": 554
+      "kb": 923
     },
     "fukumochi": {
       "archetype": "hopper_blob",
@@ -5574,7 +5591,7 @@
         "roar",
         "happy"
       ],
-      "kb": 479
+      "kb": 826
     },
     "fuuriri": {
       "archetype": "spirit_floater",
@@ -5677,7 +5694,7 @@
         "roar",
         "happy"
       ],
-      "kb": 610
+      "kb": 980
     },
     "fuwaishi": {
       "archetype": "spirit_floater",
@@ -5730,7 +5747,7 @@
         "roar",
         "happy"
       ],
-      "kb": 517
+      "kb": 847
     },
     "gaikouo": {
       "archetype": "spirit_floater",
@@ -5783,13 +5800,12 @@
         "roar",
         "happy"
       ],
-      "kb": 538
+      "kb": 775
     },
     "gakeko": {
       "archetype": "quadruped_agile",
-      "bones": 22,
+      "bones": 20,
       "joint_names": [
-        "root",
         "body",
         "head",
         "leg_FL",
@@ -5797,6 +5813,7 @@
         "leg_BL",
         "leg_BR",
         "tail_01",
+        "tail_02",
         "spine",
         "chest",
         "neck",
@@ -5808,12 +5825,11 @@
         "foot_BL",
         "shin_BR",
         "foot_BR",
-        "tail_02",
-        "tail_03",
-        "tail_04"
+        "tail_03"
       ],
       "unique_clips": [
-        "pounce"
+        "pounce",
+        "joy_twirl"
       ],
       "clips": [
         "idle",
@@ -5834,31 +5850,30 @@
         "skill_spot",
         "skill_buff",
         "pounce",
+        "joy_twirl",
         "sleep_loop",
         "eat",
         "roar",
         "happy"
       ],
-      "kb": 556
+      "kb": 1169
     },
     "gangaze": {
       "archetype": "hopper_blob",
-      "bones": 11,
+      "bones": 8,
       "joint_names": [
-        "root",
         "body",
         "head",
-        "arm_L",
-        "arm_R",
-        "forearm_L",
-        "hand_L",
-        "forearm_R",
-        "hand_R",
+        "tuft_1",
+        "tuft_2",
+        "tuft_3",
+        "tuft_4",
         "spine",
         "chest"
       ],
       "unique_clips": [
-        "super_hop"
+        "pulse_rise",
+        "earth_stomp"
       ],
       "clips": [
         "idle",
@@ -5878,13 +5893,14 @@
         "skill_ring",
         "skill_spot",
         "skill_buff",
-        "super_hop",
+        "earth_stomp",
+        "pulse_rise",
         "sleep_loop",
         "eat",
         "roar",
         "happy"
       ],
-      "kb": 492
+      "kb": 1191
     },
     "ginyoku": {
       "archetype": "bird",
@@ -5948,7 +5964,7 @@
         "roar",
         "happy"
       ],
-      "kb": 685
+      "kb": 901
     },
     "gokousou": {
       "archetype": "spirit_floater",
@@ -6171,7 +6187,7 @@
         "roar",
         "happy"
       ],
-      "kb": 581
+      "kb": 849
     },
     "hakeko": {
       "archetype": "biped_cute",
@@ -6229,7 +6245,7 @@
         "roar",
         "happy"
       ],
-      "kb": 585
+      "kb": 688
     },
     "hakuunseki": {
       "archetype": "spirit_floater",
@@ -6282,13 +6298,12 @@
         "roar",
         "happy"
       ],
-      "kb": 557
+      "kb": 833
     },
     "hanasakainu": {
       "archetype": "quadruped_heavy",
-      "bones": 22,
+      "bones": 21,
       "joint_names": [
-        "root",
         "body",
         "head",
         "leg_FL",
@@ -6296,6 +6311,7 @@
         "leg_BL",
         "leg_BR",
         "tail_01",
+        "tail_02",
         "spine",
         "chest",
         "neck",
@@ -6307,12 +6323,12 @@
         "foot_BL",
         "shin_BR",
         "foot_BR",
-        "tail_02",
         "tail_03",
         "tail_04"
       ],
       "unique_clips": [
-        "earth_stomp"
+        "pounce",
+        "joy_twirl"
       ],
       "clips": [
         "idle",
@@ -6332,13 +6348,14 @@
         "skill_ring",
         "skill_spot",
         "skill_buff",
-        "earth_stomp",
+        "pounce",
+        "joy_twirl",
         "sleep_loop",
         "eat",
         "roar",
         "happy"
       ],
-      "kb": 585
+      "kb": 1295
     },
     "hanegai": {
       "archetype": "hopper_blob",
@@ -6383,7 +6400,7 @@
         "roar",
         "happy"
       ],
-      "kb": 485
+      "kb": 834
     },
     "hanekoma": {
       "archetype": "biped_cute",
@@ -6441,7 +6458,7 @@
         "roar",
         "happy"
       ],
-      "kb": 606
+      "kb": 790
     },
     "hanzaki": {
       "archetype": "quadruped_heavy",
@@ -6556,7 +6573,7 @@
         "roar",
         "happy"
       ],
-      "kb": 492
+      "kb": 687
     },
     "hariko": {
       "archetype": "spirit_floater",
@@ -6609,7 +6626,7 @@
         "roar",
         "happy"
       ],
-      "kb": 508
+      "kb": 694
     },
     "hashiriko": {
       "archetype": "quadruped_agile",
@@ -6661,7 +6678,7 @@
         "roar",
         "happy"
       ],
-      "kb": 564
+      "kb": 857
     },
     "hauchiwa": {
       "archetype": "bird",
@@ -6778,11 +6795,11 @@
         "roar",
         "happy"
       ],
-      "kb": 566
+      "kb": 881
     },
     "hibanryu": {
       "archetype": "biped_heavy",
-      "bones": 20,
+      "bones": 24,
       "joint_names": [
         "root",
         "body",
@@ -6797,6 +6814,10 @@
         "neck",
         "shoulder_L",
         "shoulder_R",
+        "forearm_L",
+        "hand_L",
+        "forearm_R",
+        "hand_R",
         "shin_L",
         "foot_L",
         "shin_R",
@@ -6832,7 +6853,7 @@
         "roar",
         "happy"
       ],
-      "kb": 589
+      "kb": 985
     },
     "hibasami": {
       "archetype": "quadruped_heavy",
@@ -6888,7 +6909,7 @@
         "roar",
         "happy"
       ],
-      "kb": 505
+      "kb": 823
     },
     "higeakari": {
       "archetype": "biped_heavy",
@@ -6946,7 +6967,7 @@
         "roar",
         "happy"
       ],
-      "kb": 478
+      "kb": 823
     },
     "hikeri": {
       "archetype": "bird",
@@ -7010,7 +7031,7 @@
         "roar",
         "happy"
       ],
-      "kb": 489
+      "kb": 700
     },
     "hikoro": {
       "archetype": "quadruped_agile",
@@ -7066,7 +7087,7 @@
         "roar",
         "happy"
       ],
-      "kb": 532
+      "kb": 780
     },
     "himeikazuchi": {
       "archetype": "biped_cute",
@@ -7179,7 +7200,7 @@
         "roar",
         "happy"
       ],
-      "kb": 467
+      "kb": 637
     },
     "hitoyojima": {
       "archetype": "spirit_floater",
@@ -7279,7 +7300,7 @@
         "roar",
         "happy"
       ],
-      "kb": 513
+      "kb": 733
     },
     "horafuki": {
       "archetype": "hopper_blob",
@@ -7324,7 +7345,7 @@
         "roar",
         "happy"
       ],
-      "kb": 468
+      "kb": 769
     },
     "horewan": {
       "archetype": "quadruped_agile",
@@ -7495,7 +7516,7 @@
         "roar",
         "happy"
       ],
-      "kb": 565
+      "kb": 951
     },
     "hozumi": {
       "archetype": "biped_agile",
@@ -7553,7 +7574,7 @@
         "roar",
         "happy"
       ],
-      "kb": 586
+      "kb": 794
     },
     "hyougajika": {
       "archetype": "quadruped_heavy",
@@ -7609,7 +7630,7 @@
         "roar",
         "happy"
       ],
-      "kb": 498
+      "kb": 869
     },
     "ichimatsu": {
       "archetype": "spirit_floater",
@@ -7770,7 +7791,7 @@
         "roar",
         "happy"
       ],
-      "kb": 1364
+      "kb": 1362
     },
     "ishibumi": {
       "archetype": "quadruped_heavy",
@@ -7878,7 +7899,7 @@
         "roar",
         "happy"
       ],
-      "kb": 382
+      "kb": 563
     },
     "itomaki": {
       "archetype": "quadruped_agile",
@@ -7934,7 +7955,7 @@
         "roar",
         "happy"
       ],
-      "kb": 534
+      "kb": 919
     },
     "itomaki_mihate": {
       "archetype": "spirit_floater",
@@ -7987,7 +8008,7 @@
         "roar",
         "happy"
       ],
-      "kb": 442
+      "kb": 666
     },
     "jaodori": {
       "archetype": "spirit_floater",
@@ -8089,7 +8110,7 @@
         "roar",
         "happy"
       ],
-      "kb": 570
+      "kb": 831
     },
     "kagiwake": {
       "archetype": "quadruped_heavy",
@@ -8145,7 +8166,7 @@
         "roar",
         "happy"
       ],
-      "kb": 546
+      "kb": 682
     },
     "kagurabi": {
       "archetype": "spirit_floater",
@@ -8242,7 +8263,7 @@
         "roar",
         "happy"
       ],
-      "kb": 541
+      "kb": 699
     },
     "kakehashi": {
       "archetype": "spirit_floater",
@@ -8331,7 +8352,7 @@
         "roar",
         "happy"
       ],
-      "kb": 504
+      "kb": 868
     },
     "kamakuran_mihate": {
       "archetype": "spirit_floater",
@@ -8384,7 +8405,7 @@
         "roar",
         "happy"
       ],
-      "kb": 560
+      "kb": 975
     },
     "kanabou": {
       "archetype": "quadruped_heavy",
@@ -8440,7 +8461,7 @@
         "roar",
         "happy"
       ],
-      "kb": 502
+      "kb": 914
     },
     "kanabou_mihate": {
       "archetype": "biped_heavy",
@@ -8498,7 +8519,7 @@
         "roar",
         "happy"
       ],
-      "kb": 640
+      "kb": 1036
     },
     "kanatokage": {
       "archetype": "quadruped_heavy",
@@ -8554,7 +8575,7 @@
         "roar",
         "happy"
       ],
-      "kb": 536
+      "kb": 722
     },
     "karakurimaru": {
       "archetype": "biped_heavy",
@@ -8612,7 +8633,7 @@
         "roar",
         "happy"
       ],
-      "kb": 686
+      "kb": 1051
     },
     "karasuke": {
       "archetype": "bird",
@@ -8676,7 +8697,7 @@
         "roar",
         "happy"
       ],
-      "kb": 595
+      "kb": 796
     },
     "kawahori": {
       "archetype": "bird",
@@ -8740,15 +8761,21 @@
         "roar",
         "happy"
       ],
-      "kb": 583
+      "kb": 748
     },
     "kayane": {
       "archetype": "hopper_blob",
-      "bones": 5,
+      "bones": 11,
       "joint_names": [
         "root",
         "body",
         "head",
+        "arm_L",
+        "arm_R",
+        "forearm_L",
+        "hand_L",
+        "forearm_R",
+        "hand_R",
         "spine",
         "chest"
       ],
@@ -8779,7 +8806,7 @@
         "roar",
         "happy"
       ],
-      "kb": 422
+      "kb": 751
     },
     "kazaguru": {
       "archetype": "biped_cute",
@@ -8837,7 +8864,7 @@
         "roar",
         "happy"
       ],
-      "kb": 547
+      "kb": 712
     },
     "kazebukuro": {
       "archetype": "spirit_floater",
@@ -8941,7 +8968,7 @@
         "roar",
         "happy"
       ],
-      "kb": 627
+      "kb": 970
     },
     "kenkadako": {
       "archetype": "bird",
@@ -9052,7 +9079,7 @@
         "roar",
         "happy"
       ],
-      "kb": 543
+      "kb": 875
     },
     "kiraboshi": {
       "archetype": "spirit_floater",
@@ -9105,7 +9132,7 @@
         "roar",
         "happy"
       ],
-      "kb": 537
+      "kb": 809
     },
     "kiriga": {
       "archetype": "insect_fairy",
@@ -9163,11 +9190,11 @@
         "roar",
         "happy"
       ],
-      "kb": 547
+      "kb": 820
     },
     "kirizou": {
       "archetype": "quadruped_heavy",
-      "bones": 22,
+      "bones": 18,
       "joint_names": [
         "root",
         "body",
@@ -9180,10 +9207,6 @@
         "spine",
         "chest",
         "neck",
-        "shin_FL",
-        "foot_FL",
-        "shin_FR",
-        "foot_FR",
         "shin_BL",
         "foot_BL",
         "shin_BR",
@@ -9219,7 +9242,7 @@
         "roar",
         "happy"
       ],
-      "kb": 570
+      "kb": 766
     },
     "kitaboshi": {
       "archetype": "spirit_floater",
@@ -9323,7 +9346,7 @@
         "roar",
         "happy"
       ],
-      "kb": 568
+      "kb": 691
     },
     "kodairyu": {
       "archetype": "biped_heavy",
@@ -9381,11 +9404,11 @@
         "roar",
         "happy"
       ],
-      "kb": 582
+      "kb": 919
     },
     "kohakubane": {
       "archetype": "insect_fairy",
-      "bones": 18,
+      "bones": 16,
       "joint_names": [
         "root",
         "body",
@@ -9402,9 +9425,7 @@
         "wing_feather_L",
         "wing_mid_R",
         "wing_tip_R",
-        "wing_feather_R",
-        "wing_lower_tip_L",
-        "wing_lower_tip_R"
+        "wing_feather_R"
       ],
       "unique_clips": [
         "takeoff",
@@ -9439,7 +9460,7 @@
         "roar",
         "happy"
       ],
-      "kb": 445
+      "kb": 606
     },
     "kokeri": {
       "archetype": "bird",
@@ -9501,7 +9522,7 @@
         "roar",
         "happy"
       ],
-      "kb": 454
+      "kb": 678
     },
     "kokeshin": {
       "archetype": "spirit_floater",
@@ -9554,7 +9575,7 @@
         "roar",
         "happy"
       ],
-      "kb": 494
+      "kb": 665
     },
     "kokeyama": {
       "archetype": "quadruped_heavy",
@@ -9665,7 +9686,7 @@
         "roar",
         "happy"
       ],
-      "kb": 567
+      "kb": 799
     },
     "kokuyou": {
       "archetype": "biped_heavy",
@@ -9743,16 +9764,16 @@
         "neck",
         "shoulder_L",
         "shoulder_R",
-        "forearm_L",
-        "hand_L",
-        "forearm_R",
-        "hand_R",
         "shin_L",
         "foot_L",
         "shin_R",
         "foot_R",
         "tail_02",
         "tail_03",
+        "forearm_L",
+        "hand_L",
+        "forearm_R",
+        "hand_R",
         "tail_04"
       ],
       "unique_clips": [
@@ -9782,7 +9803,7 @@
         "roar",
         "happy"
       ],
-      "kb": 570
+      "kb": 772
     },
     "komaneki": {
       "archetype": "spirit_floater",
@@ -9835,7 +9856,7 @@
         "roar",
         "happy"
       ],
-      "kb": 573
+      "kb": 840
     },
     "konpei": {
       "archetype": "biped_cute",
@@ -9893,7 +9914,7 @@
         "roar",
         "happy"
       ],
-      "kb": 575
+      "kb": 886
     },
     "korokara": {
       "archetype": "hopper_blob",
@@ -9938,7 +9959,7 @@
         "roar",
         "happy"
       ],
-      "kb": 491
+      "kb": 703
     },
     "kororin_mihate": {
       "archetype": "hopper_blob",
@@ -9983,7 +10004,7 @@
         "roar",
         "happy"
       ],
-      "kb": 484
+      "kb": 834
     },
     "kosodoro": {
       "archetype": "spirit_floater",
@@ -10036,7 +10057,7 @@
         "roar",
         "happy"
       ],
-      "kb": 543
+      "kb": 803
     },
     "koumorigasa": {
       "archetype": "bird",
@@ -10145,7 +10166,7 @@
         "roar",
         "happy"
       ],
-      "kb": 537
+      "kb": 778
     },
     "kumoei": {
       "archetype": "bird",
@@ -10298,7 +10319,7 @@
         "roar",
         "happy"
       ],
-      "kb": 467
+      "kb": 700
     },
     "kyokkou": {
       "archetype": "spirit_floater",
@@ -10351,7 +10372,7 @@
         "roar",
         "happy"
       ],
-      "kb": 574
+      "kb": 845
     },
     "mahoroba": {
       "archetype": "spirit_floater",
@@ -10444,7 +10465,7 @@
         "roar",
         "happy"
       ],
-      "kb": 452
+      "kb": 701
     },
     "matsuryu": {
       "archetype": "hopper_blob",
@@ -10483,7 +10504,7 @@
         "roar",
         "happy"
       ],
-      "kb": 443
+      "kb": 686
     },
     "matsuryu_mihate": {
       "archetype": "biped_heavy",
@@ -10503,15 +10524,15 @@
         "shoulder_L",
         "shoulder_R",
         "forearm_L",
+        "hand_L",
         "forearm_R",
+        "hand_R",
         "shin_L",
         "foot_L",
         "shin_R",
         "foot_R",
         "tail_02",
         "tail_03",
-        "hand_L",
-        "hand_R",
         "tail_04"
       ],
       "unique_clips": [
@@ -10541,7 +10562,7 @@
         "roar",
         "happy"
       ],
-      "kb": 671
+      "kb": 954
     },
     "mebaku": {
       "archetype": "quadruped_agile",
@@ -10597,7 +10618,7 @@
         "roar",
         "happy"
       ],
-      "kb": 523
+      "kb": 676
     },
     "meiseki": {
       "archetype": "biped_heavy",
@@ -10655,7 +10676,7 @@
         "roar",
         "happy"
       ],
-      "kb": 651
+      "kb": 979
     },
     "mihariko": {
       "archetype": "biped_cute",
@@ -10709,7 +10730,7 @@
         "roar",
         "happy"
       ],
-      "kb": 537
+      "kb": 708
     },
     "minasoko": {
       "archetype": "quadruped_heavy",
@@ -10766,7 +10787,7 @@
         "roar",
         "happy"
       ],
-      "kb": 1314
+      "kb": 1298
     },
     "minawa": {
       "archetype": "hopper_blob",
@@ -10811,7 +10832,7 @@
         "roar",
         "happy"
       ],
-      "kb": 513
+      "kb": 762
     },
     "mineoroshi": {
       "archetype": "quadruped_heavy",
@@ -10867,7 +10888,7 @@
         "roar",
         "happy"
       ],
-      "kb": 559
+      "kb": 875
     },
     "mizoreko": {
       "archetype": "biped_cute",
@@ -10925,7 +10946,7 @@
         "roar",
         "happy"
       ],
-      "kb": 633
+      "kb": 910
     },
     "mizugomori": {
       "archetype": "hopper_blob",
@@ -10964,7 +10985,7 @@
         "roar",
         "happy"
       ],
-      "kb": 449
+      "kb": 706
     },
     "mizusashi": {
       "archetype": "bird",
@@ -11027,7 +11048,7 @@
         "roar",
         "happy"
       ],
-      "kb": 1332
+      "kb": 1329
     },
     "mizutomoshi": {
       "archetype": "spirit_floater",
@@ -11080,7 +11101,7 @@
         "roar",
         "happy"
       ],
-      "kb": 540
+      "kb": 771
     },
     "mochihime": {
       "archetype": "biped_cute",
@@ -11190,7 +11211,7 @@
         "roar",
         "happy"
       ],
-      "kb": 502
+      "kb": 835
     },
     "mokumoku": {
       "archetype": "spirit_floater",
@@ -11243,7 +11264,7 @@
         "roar",
         "happy"
       ],
-      "kb": 523
+      "kb": 724
     },
     "momoppa": {
       "archetype": "spirit_floater",
@@ -11296,7 +11317,7 @@
         "roar",
         "happy"
       ],
-      "kb": 547
+      "kb": 767
     },
     "mowatake": {
       "archetype": "hopper_blob",
@@ -11341,7 +11362,7 @@
         "roar",
         "happy"
       ],
-      "kb": 461
+      "kb": 691
     },
     "mowatake_mihate": {
       "archetype": "spirit_floater",
@@ -11394,7 +11415,7 @@
         "roar",
         "happy"
       ],
-      "kb": 510
+      "kb": 833
     },
     "moyamushi": {
       "archetype": "serpent_dragon",
@@ -11438,7 +11459,7 @@
         "roar",
         "happy"
       ],
-      "kb": 431
+      "kb": 568
     },
     "mukuroryu": {
       "archetype": "winged_dragon",
@@ -11561,7 +11582,7 @@
         "roar",
         "happy"
       ],
-      "kb": 522
+      "kb": 831
     },
     "nagakubi": {
       "archetype": "hopper_blob",
@@ -11602,7 +11623,7 @@
         "roar",
         "happy"
       ],
-      "kb": 393
+      "kb": 573
     },
     "nagiuta": {
       "archetype": "bird",
@@ -11657,7 +11678,7 @@
         "roar",
         "happy"
       ],
-      "kb": 1028
+      "kb": 1027
     },
     "namibari": {
       "archetype": "biped_agile",
@@ -11715,7 +11736,7 @@
         "roar",
         "happy"
       ],
-      "kb": 511
+      "kb": 769
     },
     "namitobi": {
       "archetype": "bird",
@@ -11778,16 +11799,19 @@
     },
     "nebukuro_mihate": {
       "archetype": "hopper_blob",
-      "bones": 8,
+      "bones": 11,
       "joint_names": [
         "root",
         "body",
         "head",
         "arm_L",
         "arm_R",
+        "forearm_L",
+        "hand_L",
+        "forearm_R",
+        "hand_R",
         "spine",
-        "chest",
-        "forearm_R"
+        "chest"
       ],
       "unique_clips": [
         "super_hop"
@@ -11816,7 +11840,7 @@
         "roar",
         "happy"
       ],
-      "kb": 473
+      "kb": 837
     },
     "niegama": {
       "archetype": "quadruped_heavy",
@@ -11934,7 +11958,7 @@
         "roar",
         "happy"
       ],
-      "kb": 609
+      "kb": 845
     },
     "noroshigami": {
       "archetype": "quadruped_heavy",
@@ -11991,7 +12015,7 @@
         "roar",
         "happy"
       ],
-      "kb": 1257
+      "kb": 1237
     },
     "nuegami": {
       "archetype": "quadruped_agile",
@@ -12048,7 +12072,7 @@
         "roar",
         "happy"
       ],
-      "kb": 1343
+      "kb": 1326
     },
     "nuritsubushi": {
       "archetype": "biped_agile",
@@ -12106,7 +12130,7 @@
         "roar",
         "happy"
       ],
-      "kb": 616
+      "kb": 970
     },
     "okibi": {
       "archetype": "spirit_floater",
@@ -12159,7 +12183,7 @@
         "roar",
         "happy"
       ],
-      "kb": 534
+      "kb": 873
     },
     "onikko": {
       "archetype": "quadruped_agile",
@@ -12215,7 +12239,7 @@
         "roar",
         "happy"
       ],
-      "kb": 529
+      "kb": 678
     },
     "onikko_mihate": {
       "archetype": "spirit_floater",
@@ -12268,7 +12292,7 @@
         "roar",
         "happy"
       ],
-      "kb": 531
+      "kb": 785
     },
     "orifune": {
       "archetype": "spirit_floater",
@@ -12381,7 +12405,7 @@
         "roar",
         "happy"
       ],
-      "kb": 515
+      "kb": 729
     },
     "ougonki": {
       "archetype": "biped_heavy",
@@ -12477,7 +12501,7 @@
         "roar",
         "happy"
       ],
-      "kb": 256
+      "kb": 451
     },
     "pettan": {
       "archetype": "hopper_blob",
@@ -12522,7 +12546,7 @@
         "roar",
         "happy"
       ],
-      "kb": 511
+      "kb": 776
     },
     "piichiku": {
       "archetype": "bird",
@@ -12586,11 +12610,11 @@
         "roar",
         "happy"
       ],
-      "kb": 609
+      "kb": 834
     },
     "pirihige": {
       "archetype": "biped_cute",
-      "bones": 24,
+      "bones": 20,
       "joint_names": [
         "root",
         "body",
@@ -12605,10 +12629,6 @@
         "neck",
         "shoulder_L",
         "shoulder_R",
-        "forearm_L",
-        "hand_L",
-        "forearm_R",
-        "hand_R",
         "shin_L",
         "foot_L",
         "shin_R",
@@ -12644,7 +12664,7 @@
         "roar",
         "happy"
       ],
-      "kb": 422
+      "kb": 568
     },
     "raiseki": {
       "archetype": "hopper_blob",
@@ -12689,7 +12709,7 @@
         "roar",
         "happy"
       ],
-      "kb": 540
+      "kb": 873
     },
     "raiun": {
       "archetype": "bird",
@@ -12801,7 +12821,7 @@
         "roar",
         "happy"
       ],
-      "kb": 560
+      "kb": 839
     },
     "reppuu": {
       "archetype": "winged_dragon",
@@ -12921,7 +12941,7 @@
         "roar",
         "happy"
       ],
-      "kb": 556
+      "kb": 762
     },
     "ruribana": {
       "archetype": "biped_cute",
@@ -13026,7 +13046,7 @@
     },
     "sakigake": {
       "archetype": "quadruped_heavy",
-      "bones": 22,
+      "bones": 18,
       "joint_names": [
         "root",
         "body",
@@ -13039,10 +13059,6 @@
         "spine",
         "chest",
         "neck",
-        "shin_FL",
-        "foot_FL",
-        "shin_FR",
-        "foot_FR",
         "shin_BL",
         "foot_BL",
         "shin_BR",
@@ -13078,26 +13094,32 @@
         "roar",
         "happy"
       ],
-      "kb": 416
+      "kb": 777
     },
     "sangohime": {
       "archetype": "hopper_blob",
-      "bones": 11,
+      "bones": 16,
       "joint_names": [
-        "root",
         "body",
         "head",
-        "arm_L",
-        "arm_R",
-        "forearm_L",
-        "hand_L",
-        "forearm_R",
-        "hand_R",
+        "tuft_1",
+        "tuft_2",
+        "tuft_3",
+        "tuft_4",
+        "tuft_1_mid",
+        "tuft_1_tip",
+        "tuft_2_mid",
+        "tuft_2_tip",
+        "tuft_3_mid",
+        "tuft_3_tip",
+        "tuft_4_mid",
+        "tuft_4_tip",
         "spine",
         "chest"
       ],
       "unique_clips": [
-        "super_hop"
+        "swim_dash",
+        "joy_twirl"
       ],
       "clips": [
         "idle",
@@ -13117,13 +13139,15 @@
         "skill_ring",
         "skill_spot",
         "skill_buff",
-        "super_hop",
+        "swim_dash",
+        "splash_shake",
+        "joy_twirl",
         "sleep_loop",
         "eat",
         "roar",
         "happy"
       ],
-      "kb": 477
+      "kb": 1235
     },
     "sansho": {
       "archetype": "quadruped_agile",
@@ -13179,7 +13203,7 @@
         "roar",
         "happy"
       ],
-      "kb": 481
+      "kb": 638
     },
     "sansho_mihate": {
       "archetype": "quadruped_agile",
@@ -13235,7 +13259,7 @@
         "roar",
         "happy"
       ],
-      "kb": 493
+      "kb": 629
     },
     "sasorion": {
       "archetype": "quadruped_heavy",
@@ -13406,7 +13430,7 @@
         "roar",
         "happy"
       ],
-      "kb": 507
+      "kb": 742
     },
     "senbazuru": {
       "archetype": "bird",
@@ -13525,7 +13549,7 @@
         "roar",
         "happy"
       ],
-      "kb": 535
+      "kb": 743
     },
     "shidenka": {
       "archetype": "quadruped_agile",
@@ -13684,7 +13708,7 @@
         "roar",
         "happy"
       ],
-      "kb": 1276
+      "kb": 1259
     },
     "shimozaru": {
       "archetype": "biped_cute",
@@ -13742,7 +13766,7 @@
         "roar",
         "happy"
       ],
-      "kb": 583
+      "kb": 831
     },
     "shinkaiou": {
       "archetype": "spirit_floater",
@@ -13842,7 +13866,7 @@
         "roar",
         "happy"
       ],
-      "kb": 510
+      "kb": 830
     },
     "shiokaze": {
       "archetype": "winged_dragon",
@@ -13909,7 +13933,7 @@
         "roar",
         "happy"
       ],
-      "kb": 1415
+      "kb": 1395
     },
     "shiomachi": {
       "archetype": "biped_agile",
@@ -13967,7 +13991,7 @@
         "roar",
         "happy"
       ],
-      "kb": 616
+      "kb": 857
     },
     "sorakko": {
       "archetype": "spirit_floater",
@@ -14020,7 +14044,7 @@
         "roar",
         "happy"
       ],
-      "kb": 538
+      "kb": 793
     },
     "sorautai": {
       "archetype": "biped_agile",
@@ -14074,7 +14098,7 @@
         "roar",
         "happy"
       ],
-      "kb": 457
+      "kb": 739
     },
     "soriko": {
       "archetype": "quadruped_agile",
@@ -14130,7 +14154,7 @@
         "roar",
         "happy"
       ],
-      "kb": 575
+      "kb": 797
     },
     "sougan": {
       "archetype": "quadruped_heavy",
@@ -14186,7 +14210,7 @@
         "roar",
         "happy"
       ],
-      "kb": 568
+      "kb": 844
     },
     "sumikoro": {
       "archetype": "hopper_blob",
@@ -14231,7 +14255,7 @@
         "roar",
         "happy"
       ],
-      "kb": 404
+      "kb": 667
     },
     "sunagumo": {
       "archetype": "spirit_floater",
@@ -14284,7 +14308,7 @@
         "roar",
         "happy"
       ],
-      "kb": 555
+      "kb": 805
     },
     "sunahayate": {
       "archetype": "bird",
@@ -14405,7 +14429,7 @@
         "roar",
         "happy"
       ],
-      "kb": 581
+      "kb": 746
     },
     "susurou": {
       "archetype": "quadruped_agile",
@@ -14461,7 +14485,7 @@
         "roar",
         "happy"
       ],
-      "kb": 512
+      "kb": 636
     },
     "takaneko": {
       "archetype": "quadruped_agile",
@@ -14517,7 +14541,7 @@
         "roar",
         "happy"
       ],
-      "kb": 608
+      "kb": 920
     },
     "tamahanabi": {
       "archetype": "hopper_blob",
@@ -14556,7 +14580,7 @@
         "roar",
         "happy"
       ],
-      "kb": 387
+      "kb": 655
     },
     "tamategame": {
       "archetype": "quadruped_heavy",
@@ -14674,7 +14698,7 @@
         "roar",
         "happy"
       ],
-      "kb": 1316
+      "kb": 1296
     },
     "tekkougyo": {
       "archetype": "spirit_floater",
@@ -14843,30 +14867,41 @@
         "roar",
         "happy"
       ],
-      "kb": 530
+      "kb": 811
     },
     "tonboryu": {
-      "archetype": "insect_fairy",
-      "bones": 18,
+      "archetype": "winged_dragon",
+      "bones": 29,
       "joint_names": [
-        "root",
         "body",
         "head",
+        "arm_L",
+        "arm_R",
         "wing_L",
         "wing_R",
-        "wing_lower_L",
-        "wing_lower_R",
+        "leg_L",
+        "leg_R",
+        "tail_01",
+        "tail_02",
         "spine",
         "chest",
         "neck",
+        "shoulder_L",
+        "shoulder_R",
+        "forearm_L",
+        "hand_L",
+        "forearm_R",
+        "hand_R",
+        "shin_L",
+        "foot_L",
+        "shin_R",
+        "foot_R",
         "wing_mid_L",
         "wing_tip_L",
         "wing_feather_L",
         "wing_mid_R",
         "wing_tip_R",
-        "wing_feather_R",
-        "wing_lower_tip_L",
-        "wing_lower_tip_R"
+        "wing_feather_R"
       ],
       "unique_clips": [
         "takeoff",
@@ -14901,7 +14936,7 @@
         "roar",
         "happy"
       ],
-      "kb": 453
+      "kb": 1463
     },
     "tonboryu_mihate": {
       "archetype": "insect_fairy",
@@ -14959,7 +14994,7 @@
         "roar",
         "happy"
       ],
-      "kb": 552
+      "kb": 767
     },
     "torikabu": {
       "archetype": "quadruped_agile",
@@ -15014,7 +15049,7 @@
         "roar",
         "happy"
       ],
-      "kb": 1197
+      "kb": 1171
     },
     "torokkon": {
       "archetype": "spirit_floater",
@@ -15067,11 +15102,11 @@
         "roar",
         "happy"
       ],
-      "kb": 519
+      "kb": 853
     },
     "toudaimori": {
       "archetype": "biped_heavy",
-      "bones": 22,
+      "bones": 21,
       "joint_names": [
         "root",
         "body",
@@ -15093,7 +15128,6 @@
         "tail_02",
         "tail_03",
         "tail_04",
-        "forearm_L",
         "forearm_R"
       ],
       "unique_clips": [
@@ -15123,7 +15157,7 @@
         "roar",
         "happy"
       ],
-      "kb": 512
+      "kb": 788
     },
     "tsuchihime": {
       "archetype": "biped_cute",
@@ -15290,7 +15324,7 @@
         "roar",
         "happy"
       ],
-      "kb": 540
+      "kb": 762
     },
     "tsukumobina": {
       "archetype": "biped_cute",
@@ -15407,9 +15441,8 @@
     },
     "tsurugiuo": {
       "archetype": "biped_heavy",
-      "bones": 20,
+      "bones": 23,
       "joint_names": [
-        "root",
         "body",
         "head",
         "arm_L",
@@ -15417,21 +15450,26 @@
         "leg_L",
         "leg_R",
         "tail_01",
+        "tail_02",
         "spine",
         "chest",
         "neck",
         "shoulder_L",
         "shoulder_R",
+        "forearm_L",
+        "hand_L",
+        "forearm_R",
+        "hand_R",
         "shin_L",
         "foot_L",
         "shin_R",
         "foot_R",
-        "tail_02",
         "tail_03",
         "tail_04"
       ],
       "unique_clips": [
-        "earth_stomp"
+        "blade_combo",
+        "swim_dash"
       ],
       "clips": [
         "idle",
@@ -15451,13 +15489,15 @@
         "skill_ring",
         "skill_spot",
         "skill_buff",
-        "earth_stomp",
+        "swim_dash",
+        "splash_shake",
+        "blade_combo",
         "sleep_loop",
         "eat",
         "roar",
         "happy"
       ],
-      "kb": 492
+      "kb": 1242
     },
     "tsuruhashigi": {
       "archetype": "bird",
@@ -15516,13 +15556,12 @@
         "roar",
         "happy"
       ],
-      "kb": 1303
+      "kb": 1281
     },
     "umimou": {
       "archetype": "quadruped_agile",
-      "bones": 22,
+      "bones": 21,
       "joint_names": [
-        "root",
         "body",
         "head",
         "leg_FL",
@@ -15530,6 +15569,7 @@
         "leg_BL",
         "leg_BR",
         "tail_01",
+        "tail_02",
         "spine",
         "chest",
         "neck",
@@ -15541,12 +15581,12 @@
         "foot_BL",
         "shin_BR",
         "foot_BR",
-        "tail_02",
         "tail_03",
         "tail_04"
       ],
       "unique_clips": [
-        "pounce"
+        "swim_dash",
+        "joy_twirl"
       ],
       "clips": [
         "idle",
@@ -15566,13 +15606,15 @@
         "skill_ring",
         "skill_spot",
         "skill_buff",
-        "pounce",
+        "swim_dash",
+        "splash_shake",
+        "joy_twirl",
         "sleep_loop",
         "eat",
         "roar",
         "happy"
       ],
-      "kb": 541
+      "kb": 1104
     },
     "urokoro": {
       "archetype": "hopper_blob",
@@ -15617,7 +15659,7 @@
         "roar",
         "happy"
       ],
-      "kb": 514
+      "kb": 941
     },
     "utsushimi": {
       "archetype": "spirit_floater",
@@ -15670,7 +15712,7 @@
         "roar",
         "happy"
       ],
-      "kb": 526
+      "kb": 771
     },
     "uwabami": {
       "archetype": "serpent_dragon",
@@ -15714,7 +15756,7 @@
         "roar",
         "happy"
       ],
-      "kb": 404
+      "kb": 610
     },
     "wadatsumi": {
       "archetype": "bird",
@@ -15890,7 +15932,7 @@
         "roar",
         "happy"
       ],
-      "kb": 512
+      "kb": 759
     },
     "yagori": {
       "archetype": "hopper_blob",
@@ -15935,7 +15977,7 @@
         "roar",
         "happy"
       ],
-      "kb": 504
+      "kb": 929
     },
     "yagori_mihate": {
       "archetype": "insect_fairy",
@@ -15993,7 +16035,7 @@
         "roar",
         "happy"
       ],
-      "kb": 504
+      "kb": 642
     },
     "yakkodako": {
       "archetype": "biped_agile",
@@ -16051,7 +16093,7 @@
         "roar",
         "happy"
       ],
-      "kb": 521
+      "kb": 841
     },
     "yamianko": {
       "archetype": "spirit_floater",
@@ -16104,7 +16146,7 @@
         "roar",
         "happy"
       ],
-      "kb": 496
+      "kb": 677
     },
     "yatatori": {
       "archetype": "bird",
@@ -16167,7 +16209,7 @@
         "roar",
         "happy"
       ],
-      "kb": 1339
+      "kb": 1321
     },
     "yoimachi": {
       "archetype": "spirit_floater",
@@ -16220,7 +16262,7 @@
         "roar",
         "happy"
       ],
-      "kb": 507
+      "kb": 824
     },
     "yomiakari_mihate": {
       "archetype": "spirit_floater",
@@ -16273,7 +16315,7 @@
         "roar",
         "happy"
       ],
-      "kb": 550
+      "kb": 884
     },
     "yoroiko": {
       "archetype": "spirit_floater",
@@ -16326,7 +16368,7 @@
         "roar",
         "happy"
       ],
-      "kb": 554
+      "kb": 787
     },
     "yukienaga": {
       "archetype": "biped_agile",
@@ -16376,7 +16418,7 @@
         "roar",
         "happy"
       ],
-      "kb": 548
+      "kb": 835
     },
     "yukimame": {
       "archetype": "bird",
@@ -16440,7 +16482,7 @@
         "roar",
         "happy"
       ],
-      "kb": 613
+      "kb": 808
     },
     "yukiwatari": {
       "archetype": "quadruped_heavy",
@@ -16496,7 +16538,7 @@
         "roar",
         "happy"
       ],
-      "kb": 580
+      "kb": 765
     },
     "yuukage": {
       "archetype": "biped_agile",
@@ -16554,7 +16596,7 @@
         "roar",
         "happy"
       ],
-      "kb": 614
+      "kb": 841
     },
     "zazenbo": {
       "archetype": "biped_cute",
@@ -16609,7 +16651,7 @@
         "roar",
         "happy"
       ],
-      "kb": 546
+      "kb": 811
     },
     "zenmaiko": {
       "archetype": "hopper_blob",
@@ -16648,39 +16690,35 @@
         "roar",
         "happy"
       ],
-      "kb": 409
+      "kb": 653
     },
     "zeppeki": {
-      "archetype": "biped_heavy",
-      "bones": 24,
+      "archetype": "quadruped_heavy",
+      "bones": 19,
       "joint_names": [
-        "root",
         "body",
         "head",
-        "arm_L",
-        "arm_R",
-        "leg_L",
-        "leg_R",
+        "leg_FL",
+        "leg_FR",
+        "leg_BL",
+        "leg_BR",
         "tail_01",
+        "tail_02",
         "spine",
         "chest",
         "neck",
-        "shoulder_L",
-        "shoulder_R",
-        "forearm_L",
-        "hand_L",
-        "forearm_R",
-        "hand_R",
-        "shin_L",
-        "foot_L",
-        "shin_R",
-        "foot_R",
-        "tail_02",
-        "tail_03",
-        "tail_04"
+        "shin_FL",
+        "foot_FL",
+        "shin_FR",
+        "foot_FR",
+        "shin_BL",
+        "foot_BL",
+        "shin_BR",
+        "foot_BR"
       ],
       "unique_clips": [
-        "earth_stomp"
+        "earth_stomp",
+        "pounce"
       ],
       "clips": [
         "idle",
@@ -16700,13 +16738,14 @@
         "skill_ring",
         "skill_spot",
         "skill_buff",
+        "pounce",
         "earth_stomp",
         "sleep_loop",
         "eat",
         "roar",
         "happy"
       ],
-      "kb": 613
+      "kb": 1301
     }
   },
   "totals": {

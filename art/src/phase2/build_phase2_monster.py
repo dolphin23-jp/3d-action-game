@@ -80,11 +80,11 @@ def fill_small_interior_holes(mask: np.ndarray, max_hole_frac: float = 0.045):
     return out, filled_holes
 
 
-def smooth_upscale_sprite(path: str, size: int = 256):
+def smooth_upscale_sprite(path: str, size: int = 512):
     """
-    ドット絵スプライトを滑らかなアニメ調 RGBA（size x size）へ変換する。
+    ドット絵スプライトを滑らかな高精細アニメ調 RGBA（size x size）へ変換する (v3)。
     - 内部の白抜け穴を先に検出して明るい白〜近傍色で補完
-    - 2x Scale2x(EPX) 風の斜め補間 + バイラテラル平滑でブロック感を抑えた滑らかなアニメ調に
+    - エッジ保持バイラテラル平滑 + 軽いアンシャープマスクで輪郭・目・模様を鮮明化
     - アルファは SDF（符号付き距離場）をガウス平滑してジャギーを完全解消
     """
     raw = np.asarray(Image.open(path).convert("RGBA"))
@@ -94,11 +94,9 @@ def smooth_upscale_sprite(path: str, size: int = 256):
     al_filled, small_holes = fill_small_interior_holes(al_raw, max_hole_frac=0.012)
 
     rgb_raw = sq[..., :3].copy()
-    # 小さな透過穴は元スプライトの白ハイライト抜けなので、白寄りの明るい周囲色で埋める
     if small_holes.any():
         idx_h = ndi.distance_transform_edt(~al_raw, return_distances=False, return_indices=True)
         near_col = rgb_raw[idx_h[0], idx_h[1]].astype(np.float32)
-        # 周囲が暗い場合は白ハイライト (242,246,252)、明るい場合は周囲色と白の中間
         lum_h = near_col[..., 0] * 0.3 + near_col[..., 1] * 0.59 + near_col[..., 2] * 0.11
         hi_col = np.where(lum_h[..., None] < 160, np.array([238.0, 244.0, 250.0]), np.minimum(255.0, near_col * 0.5 + 128.0))
         rgb_raw[small_holes] = np.clip(hi_col[small_holes], 0, 255).astype(np.uint8)
@@ -109,22 +107,22 @@ def smooth_upscale_sprite(path: str, size: int = 256):
     else:
         rgb_bleed = rgb_raw
 
-    # 滑らかアップスケール（LANCZOS + 強めのエッジ保持バイラテラル平滑でドット階段をアニメ調に）
+    # v3: 高精細アップスケール + 適度なエッジ保持平滑 + 微細セル鮮鋭化
     rgb_up = np.asarray(Image.fromarray(rgb_bleed).resize((size, size), Image.LANCZOS))
-    rgb_smooth = cv2.bilateralFilter(rgb_up, d=9, sigmaColor=36, sigmaSpace=7)
-    rgb_smooth = cv2.bilateralFilter(rgb_smooth, d=7, sigmaColor=24, sigmaSpace=5)
+    rgb_smooth = cv2.bilateralFilter(rgb_up, d=7, sigmaColor=28, sigmaSpace=max(5, size // 85))
+    blur = cv2.GaussianBlur(rgb_smooth, (0, 0), sigmaX=max(1.0, size / 256.0))
+    rgb_sharp = cv2.addWeighted(rgb_smooth, 1.18, blur, -0.18, 0)
 
-    # アルファを SDF で滑らかに拡大
     al_up_nn = np.asarray(
         Image.fromarray((al_filled.astype(np.uint8) * 255)).resize((size, size), Image.NEAREST)
     ) > 128
     d_in = ndi.distance_transform_edt(al_up_nn)
     d_out = ndi.distance_transform_edt(~al_up_nn)
     sdf = d_in - d_out
-    sdf_smooth = ndi.gaussian_filter(sdf.astype(np.float32), sigma=max(2.0, size / 96.0))
+    sdf_smooth = ndi.gaussian_filter(sdf.astype(np.float32), sigma=max(2.0, size / 110.0))
     mask = sdf_smooth >= 0.0
 
-    return rgb_smooth.astype(np.float32), mask, sdf_smooth
+    return np.clip(rgb_sharp, 0, 255).astype(np.float32), mask, sdf_smooth
 
 
 def strip_outer_outline(rgb: np.ndarray, mask: np.ndarray, size: int = 256):
@@ -246,32 +244,36 @@ def build_volumetric_mesh(mask_f: np.ndarray, sdf_f: np.ndarray, shape: str, rig
     depth_field = np.full((H_img, W_img), depth_mult, dtype=np.float32)
 
     if shape == "bird" or rig_arch in ("winged_dragon", "insect_fairy"):
-        wing_zone = np.clip((np.abs(nx) - 0.36) / 0.55, 0.0, 1.0) * np.clip((ny - 0.25) / 0.45, 0.0, 1.0)
-        depth_field *= (1.0 - 0.38 * wing_zone)
-        z_center_2d -= wing_zone * (0.24 * R_max)
-        chest_bulge = np.exp(-((nx / 0.40) ** 2) - (((ny - 0.56) / 0.26) ** 2))
-        z_center_2d += chest_bulge * (0.14 * R_max)
+        wing_zone = np.clip((np.abs(nx) - 0.34) / 0.52, 0.0, 1.0) * np.clip((ny - 0.22) / 0.45, 0.0, 1.0)
+        depth_field *= (1.0 - 0.42 * wing_zone)
+        z_center_2d -= wing_zone * (0.28 * R_max)
+        chest_bulge = np.exp(-((nx / 0.38) ** 2) - (((ny - 0.56) / 0.25) ** 2))
+        z_center_2d += chest_bulge * (0.18 * R_max)
     elif shape == "serpent":
-        z_center_2d += np.sin(ny * math.pi * 2.2) * (0.30 * R_max)
+        z_center_2d += np.sin(ny * math.pi * 2.2) * (0.34 * R_max)
     elif shape == "quadruped":
-        head_bulge = np.exp(-(((ny - 0.72) / 0.24) ** 2)) * (1.0 - 0.35 * np.abs(nx))
-        z_center_2d += head_bulge * (0.12 * R_max)
-        leg_zone = np.clip((0.30 - ny) / 0.26, 0.0, 1.0)
-        z_center_2d += leg_zone * np.sin(nx * math.pi * 1.5) * (0.14 * R_max)
+        head_bulge = np.exp(-(((ny - 0.72) / 0.24) ** 2)) * (1.0 - 0.32 * np.abs(nx))
+        z_center_2d += head_bulge * (0.16 * R_max)
+        leg_zone = np.clip((0.32 - ny) / 0.26, 0.0, 1.0)
+        z_center_2d += leg_zone * np.sin(nx * math.pi * 1.5) * (0.16 * R_max)
     elif shape == "biped":
-        torso_curve = np.exp(-((nx / 0.45) ** 2) - (((ny - 0.62) / 0.28) ** 2))
-        z_center_2d += torso_curve * (0.09 * R_max)
+        torso_curve = np.exp(-((nx / 0.42) ** 2) - (((ny - 0.62) / 0.26) ** 2))
+        z_center_2d += torso_curve * (0.13 * R_max)
+        head_curve = np.exp(-((nx / 0.30) ** 2) - (((ny - 0.84) / 0.16) ** 2))
+        z_center_2d += head_curve * (0.10 * R_max)
     elif shape in ("floater", "blob"):
         tent_zone = np.clip((0.38 - ny) / 0.34, 0.0, 1.0)
-        z_center_2d += tent_zone * np.cos(nx * math.pi * 2.0) * (0.14 * R_max)
+        z_center_2d += tent_zone * np.cos(nx * math.pi * 2.0) * (0.16 * R_max)
+        core_bulge = np.exp(-((nx / 0.48) ** 2) - (((ny - 0.56) / 0.30) ** 2))
+        z_center_2d += core_bulge * (0.10 * R_max)
 
-    z_center_2d = ndi.gaussian_filter(z_center_2d, sigma=4.0) * mask_f.astype(np.float32)
+    z_center_2d = ndi.gaussian_filter(z_center_2d, sigma=max(4.0, H_img / 64.0)) * mask_f.astype(np.float32)
 
     # 最大 Z 半径（ボリュームの Z 範囲決定用）
     z_peak = float((R_eff * depth_field + np.abs(z_center_2d))[mask_f].max())
 
     verts = faces = None
-    for n_xy in (54, 46, 40):
+    for n_xy in (72, 64, 56, 48):
         pad_c = 3
         inner = n_xy - 2 * pad_c
         px_per_cell = float(H_img) / float(inner)
@@ -289,22 +291,17 @@ def build_volumetric_mesh(mask_f: np.ndarray, sdf_f: np.ndarray, shape: str, rig
 
         r_small = np.maximum(r_small, 0.85)
         z_span_c = (z_peak / px_per_cell) * 1.15 + 2.5
-        n_z = max(28, min(n_xy, int(round(z_span_c * 2.1))))
+        n_z = max(32, min(n_xy, int(round(z_span_c * 2.15))))
         z_vals = np.linspace(-z_span_c, z_span_c, n_z, dtype=np.float32)
         dz = float(z_vals[1] - z_vals[0])
 
-        # C1 連続・真円断面 SDF 関数 g(d)
-        # d >= 0: R^2 - max(0, R - d)^2  (exact circle cross-section!)
-        # d <  0: 2 * R * d              (C1 continuous slope at d=0!)
         g_pos = r_small ** 2 - np.maximum(0.0, r_small - np.maximum(0.0, d_signed_c := d_small)) ** 2
         g_neg = 2.0 * r_small * np.minimum(0.0, d_signed_c)
         g_xy = np.where(d_signed_c >= 0.0, g_pos, g_neg)
 
-        # 正規化された滑らか符号付きフィールド F(y, x, z)（値が R^2 スケールなので / R で距離スケールへ）
         z_scaled = (z_vals[None, None, :] - zc_small[:, :, None]) / np.maximum(df_small[:, :, None], 0.25)
         vol = (g_xy[:, :, None] - z_scaled ** 2) / (2.0 * r_small[:, :, None])
 
-        # 端を確実に閉じる
         vol[:, :, 0] = -2.0
         vol[:, :, -1] = -2.0
         vol[0, :, :] = -2.0
@@ -312,14 +309,14 @@ def build_volumetric_mesh(mask_f: np.ndarray, sdf_f: np.ndarray, shape: str, rig
         vol[:, 0, :] = -2.0
         vol[:, -1, :] = -2.0
 
-        vol_smooth = ndi.gaussian_filter(vol.astype(np.float32), sigma=(0.75, 0.75, 0.75))
+        vol_smooth = ndi.gaussian_filter(vol.astype(np.float32), sigma=(0.72, 0.72, 0.72))
         if vol_smooth.max() <= 0.02:
             continue
 
         mc_v, mc_f, _, _ = marching_cubes(vol_smooth, level=0.0, spacing=(1.0, 1.0, dz))
         mc_v[:, 2] -= z_span_c
 
-        if len(mc_f) <= max_tris or n_xy == 44:
+        if len(mc_f) <= max_tris or n_xy == 48:
             verts = mc_v
             faces = mc_f
             break
@@ -474,8 +471,8 @@ def build_dual_hemisphere_uv_and_texture(
     dist_f = ndi.distance_transform_edt(mask_f)
     side_band = max(7.0, H_img * 0.052)
     t_edge = np.clip(1.0 - dist_f / side_band, 0.0, 1.0)
-    # 滑らかな S 字カーブ（極端な外縁は 88% 滑らか体色に統一して前後の境界線を完全に消す）
-    w_side = (t_edge * t_edge * (3.0 - 2.0 * t_edge))[..., None] * 0.88
+    # 滑らかな S 字カーブ（最外縁で 100% 滑らか体色に収束させて前後半球の継ぎ目をゼロ化）
+    w_side = (t_edge * t_edge * (3.0 - 2.0 * t_edge))[..., None]
 
     final_f = clean_f * (1.0 - w_side) + side_body * w_side
     final_b = clean_b * (1.0 - w_side) + side_body * w_side
@@ -879,6 +876,35 @@ def unique_clips_for(entry: dict):
     return ["joy_twirl"]
 
 
+def _glb_has_highdef_tex(glb_path: str, min_dim: int = 1024) -> bool:
+    """既存 GLB がすでに 1024px 以上の埋め込み画像を持つか判定する（Hunyuan3D モデル保護用）。"""
+    import struct
+    try:
+        with open(glb_path, "rb") as f:
+            hdr = f.read(12)
+            if len(hdr) < 12 or hdr[:4] != b"glTF":
+                return False
+            clen, ctype = struct.unpack("<II", f.read(8))
+            if ctype != 0x4E4F534A:
+                return False
+            gltf = json.loads(f.read(clen).decode("utf-8"))
+            blen, btype = struct.unpack("<II", f.read(8))
+            if btype != 0x004E4942:
+                return False
+            blob = f.read(blen)
+        bvs = gltf.get("bufferViews", [])
+        for img in gltf.get("images", []):
+            bv = bvs[img["bufferView"]]
+            off = bv.get("byteOffset", 0)
+            raw = blob[off:off + bv["byteLength"]]
+            with Image.open(io.BytesIO(raw)) as im:
+                if max(im.size) >= min_dim:
+                    return True
+    except Exception:
+        return False
+    return False
+
+
 def build_one(entry: dict, out_models_dir: str, out_portraits_dir: str, overwrite: bool = False):
     t0 = time.time()
     sid = entry["id"]
@@ -889,17 +915,18 @@ def build_one(entry: dict, out_models_dir: str, out_portraits_dir: str, overwrit
         kb = os.path.getsize(out_glb) // 1024
         return (sid, "SKIP", 0, 0, kb, time.time() - t0)
 
-    rgb_f, mask_f, sdf_f = smooth_upscale_sprite(entry["frontSprite"], size=256)
-    rgb_b, mask_b, _ = smooth_upscale_sprite(entry["backSprite"], size=256)
+    rgb_f, mask_f, sdf_f = smooth_upscale_sprite(entry["frontSprite"], size=512)
+    rgb_b, mask_b, _ = smooth_upscale_sprite(entry["backSprite"], size=512)
     rgb_b, mask_b = align_back_to_front(rgb_b, mask_b, mask_f)
 
-    max_tris = 6800
+    sz = entry.get("size", "M")
+    max_tris = 10600 if sz in ("XL", "XXL") else (9200 if sz == "L" else 7600)
     verts, faces = build_volumetric_mesh(
         mask_f, sdf_f, entry["shape"], entry["rig_arch"], float(entry["height_m"]), max_tris=max_tris
     )
 
     verts_uv, faces_uv, uv, png_bytes = build_dual_hemisphere_uv_and_texture(
-        verts, faces, rgb_f, mask_f, rgb_b, mask_b, tex_size=512
+        verts, faces, rgb_f, mask_f, rgb_b, mask_b, tex_size=1024
     )
 
     joints_spec, W = build_base_rig_and_weights(verts_uv, entry["shape"], entry["rig_arch"])
@@ -933,13 +960,14 @@ def build_one(entry: dict, out_models_dir: str, out_portraits_dir: str, overwrit
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Phase 2 全 233 種 3D モンスター高速量産エンジン")
+    ap = argparse.ArgumentParser(description="Phase 2 全 233 種 3D モンスター高速量産エンジン (v3 1024px)")
     ap.add_argument("--catalog", default=os.path.join(REPO_ROOT, "art/src/phase2/catalog_233.json"))
     ap.add_argument("--ids", nargs="*", help="特定 ID のみ生成（省略時は全件または --start/--count）")
     ap.add_argument("--start", type=int, default=0)
     ap.add_argument("--count", type=int, default=999)
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--overwrite", action="store_true")
+    ap.add_argument("--only-sdf", action="store_true", help="既存の Hunyuan3D 1024px モデルおよび SPECIES_SPEC 掲載種を絶対に上書きしない")
     a = ap.parse_args()
 
     catalog = json.load(open(a.catalog, encoding="utf-8"))
@@ -951,6 +979,22 @@ def main():
 
     out_models = os.path.join(REPO_ROOT, "public/models/monster")
     out_ports = os.path.join(REPO_ROOT, "public/textures/portrait")
+
+    if a.only_sdf:
+        import run_phase2_highdef as rph
+        protected = set(rph.SPECIES_SPEC.keys())
+        kept = []
+        skipped = 0
+        for e in targets:
+            sid = e["id"]
+            gp = os.path.join(out_models, f"{sid}.glb")
+            if sid in protected or (os.path.exists(gp) and _glb_has_highdef_tex(gp, 1024)):
+                skipped += 1
+            else:
+                kept.append(e)
+        print(f"[Phase2 --only-sdf] Protected {skipped} Hunyuan3D/1024px species; rebuilding {len(kept)} SDF species...", flush=True)
+        targets = kept
+
     t_all = time.time()
     print(f"[Phase2] Building {len(targets)} monsters with {a.workers} workers...", flush=True)
 
