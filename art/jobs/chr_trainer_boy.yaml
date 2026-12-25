@@ -23,6 +23,7 @@ notes: |
   - 顔は、目（黒い だ円）と まゆ・口を、表面から 2〜5mm 浮かせた薄い板で作る。鼻は作らない。
   - 2026-12-22 Antigravity: 三面図（art/concept/chr_trainer_boy/chr_trainer_boy_turnaround.png）を生成後、art/src/chr_trainer_boy/build_chr_trainer_boy.py（Blender 4.0.2・art_common 共用）で public/models/character/chr_trainer_boy.glb を造形・納品しました（初版から黒髪毛束の長さと流れを自然に整える 1 回調整を実施）。2,492 三角形（上限 3,000）、64KB、高さ 1.400m（約 3 頭身）、部位 6 種・目印 2 種、npm run art:check 合格（注意 0・不合格 0）。5 視点比較画像 art/concept/chr_trainer_boy/chr_trainer_boy_compare.png 目視確認済み。
   - 2026-12-22 Antigravity（PR #12 高精細パイプライン適用）: ローカル CPU の Hunyuan3D-2mv（steps=4, res=256）＋ 1024px アルファ考慮投影＋骨リグにより public/models/character/chr_trainer_boy.glb を高精細化しました（7,820 三角形、1,071KB、1024×1024 テクスチャ、高さ 1.400m、骨 6 本 body/head/arm_L/arm_R/leg_L/leg_R、目印 2 種 overhead/ground、未割当頂点 0）。5 方向比較画像 art/concept/chr_trainer_boy/chr_trainer_boy_compare.png で全視点を目視確認済み。なおユーザー方針により見た目品質優先（8,000 三角形）で納品しているため、Claude 側で人物モデルの三角形上限引き上げをご検討ください。
+  - 2026-12-25 Antigravity（世界観の高頭身化 5.3 頭身刷新 ＋ 14 関節ディープリグ ＋ ライド／隠密クリップ追加）: 主人公（1.58m）や大人 NPC（1.68〜1.75m）に対して年少トレーナーらしい自然な身長差が出る 5.3 頭身・高さ 1.44m（height_m: 1.4 の ±10% 規格内）で三面図・透過顔絵（public/textures/portrait/chr_trainer_boy.png）・3D モデルを一括刷新しました。体積保持 Taubin 平滑化＋アニメ顔面球面法線＋鮮明ベイクにより瞳・白い運動靴・手先まで破綻なく再現し（art/concept/chr_trainer_boy/chr_trainer_boy_compare.png 目視確認済み）、14 関節ディープリグと計 21 クリップ（ride_sit / ride_lean / ride_stand / crouch_idle / crouch_move 含む）を焼き込み済みです。
 accept:
   - 正面・横・後ろのどこから見ても、元画像と同じ人物に見える
   - 6 つの部位が別のオブジェクトで、付け根で回せる（歩く動きを付けられる）
