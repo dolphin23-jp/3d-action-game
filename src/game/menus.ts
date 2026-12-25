@@ -549,11 +549,12 @@ function optsTab(g: Game, p: HTMLElement): void {
   row('カメラ感度', [['低', 0.6], ['標準', 1], ['高', 1.5]], () => o.camSens, (v) => { o.camSens = v; });
   row('カメラ上下', [['標準', false], ['反転', true]], () => o.invertY, (v) => { o.invertY = v; });
   row('カメラの 補助', [['あり', true], ['なし', false]], () => o.camAssist, (v) => { o.camAssist = v; });
+  row('戦闘カメラ', [['迫力（近め）', 'close'], ['標準', 'standard']] as [string, typeof o.battleCam][], () => o.battleCam, (v) => { o.battleCam = v; });
   row('ボタンサイズ', [['小さめ', 0.85], ['標準', 1], ['大きめ', 1.18]], () => g.hud.opts.hudScale, (v) => { g.hud.opts.hudScale = v; g.hud.layout(); });
   row('交代の ヒント', [['あり', true], ['なし', false]], () => g.hud.opts.swapHint, (v) => { g.hud.opts.swapHint = v; });
   row('性能の 表示', [['あり', true], ['なし', false]], () => g.hud.opts.perf, (v) => { g.hud.opts.perf = v; });
   row('BGM 音量', [['消音', 0], ['小', 0.35], ['中', 0.7], ['大', 1]], () => g.bgmVol, (v) => { g.bgmVol = v; g.bgm.setEnabled(v > 0); g.bgm.setVolume(v); });
-  row('効果音 音量', [['消音', 0], ['小', 0.35], ['中', 0.7], ['大', 1]], () => g.sfxVol, (v) => { g.sfxVol = v; g.sfx.enabled = v > 0; g.sfx.setVolume(v); });
+  row('効果音 音量', [['消音', 0], ['小', 0.35], ['中', 0.7], ['大', 1]], () => g.sfxVol, (v) => { g.sfxVol = v; g.sfx.setEnabled(v > 0); g.sfx.setVolume(v); });
 
   // ── セーブ管理（3 スロット切替 ＋ JSON 書き出し／復元） ──
   const curSlot = getActiveSlot();

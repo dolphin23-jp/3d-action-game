@@ -134,11 +134,23 @@ export class Hud {
   private perf: HTMLDivElement;
   private menu: HTMLDivElement;
   private menuBody: HTMLDivElement;
+  private fxDmg: HTMLDivElement;
+  private fxLowHp: HTMLDivElement;
+  private fxFocus: HTMLDivElement;
+  private dmgFxT = 0;
+  private dmgFxDur = 0.24;
+  private focusFxT = 0;
+  private focusFxDur = 0.65;
+  private fxPulse = 0;
   private pt = { x: 0, y: 0 };
   private perfT = 0;
 
   constructor(root: HTMLElement, input: Input) {
     this.root = root;
+    const fxWrap = el('immersion-fx', root);
+    this.fxDmg = el('fx-dmg', fxWrap);
+    this.fxLowHp = el('fx-lowhp', fxWrap);
+    this.fxFocus = el('fx-focus', fxWrap);
     const mk = (x: number, y: number, r: number, bit: number, label: string, cls = '', w?: number, h?: number, onTap?: () => void): Btn => {
       const e = el(`btn ${cls}`, root);
       const ic = el('ic', e);
@@ -306,11 +318,27 @@ export class Hud {
     n.el.style.display = 'block';
   }
 
+  pulseDamage(heavy = false): void {
+    this.dmgFxDur = heavy ? 0.34 : 0.22;
+    this.dmgFxT = this.dmgFxDur;
+  }
+
+  pulseFocus(dur = 0.65): void {
+    this.focusFxDur = Math.max(0.2, dur);
+    this.focusFxT = Math.max(this.focusFxT, dur);
+  }
+
   onEvents(world: World, scene: SceneView, events: readonly SimEvent[]): void {
     for (const e of events) {
       switch (e.t) {
+        case 'attack': {
+          const a = world.actors[e.id];
+          if (a?.side === 0 && (a.attack?.move.power ?? 0) >= 80) this.pulseFocus(0.62);
+          break;
+        }
         case 'hit': {
           const to = world.actors[e.to];
+          if (to.side === 0) this.pulseDamage(e.crit || e.eff > 1);
           const cls = to.side === 0 ? 'me-hit' : e.eff > 1 ? 'se' : e.eff < 1 ? 'nve' : '';
           this.num(e.x, scene.headY(to) - 0.2, e.z, `${e.dmg}${e.crit ? '!' : ''}`, cls);
           if (e.combo) this.num(e.x, scene.headY(to) + 0.55, e.z, e.combo, 'se', 1.25);
@@ -318,7 +346,7 @@ export class Hud {
         }
         case 'immune': { const a = world.actors[e.to]; this.num(a.x, scene.headY(a), a.z, 'こうかなし', 'nve'); break; }
         case 'dodge': if (e.just) { const a = world.actors[e.id]; this.num(a.x, scene.headY(a) + 0.3, a.z, 'ジャスト回避！', 'good', 0.9); } break;
-        case 'break': { const a = world.actors[e.id]; this.num(a.x, scene.headY(a) + 0.5, a.z, 'ブレイク！', 'se', 1.2); break; }
+        case 'break': { const a = world.actors[e.id]; this.num(a.x, scene.headY(a) + 0.5, a.z, 'ブレイク！', 'se', 1.2); this.pulseFocus(0.7); break; }
         case 'sash': { const a = world.actors[e.id]; this.say(`${a.species.name}は きあいのタスキで 持ちこたえた！`, 1.8, true); break; }
         case 'bond': {
           const a = world.actors[e.id];
@@ -354,10 +382,14 @@ export class Hud {
         case 'ballRefuse':
           this.say(e.reason === 'trainer' ? '人の モンスターには 投げられない' : e.reason === 'boss' ? 'ヌシは、体勢を くずさないと 入らない' : e.reason === 'far' ? '遠すぎる（もっと 近くで）' : 'カプセルを 投げる 相手が いない', 1.4, true);
           break;
-        case 'caught': this.say(`${e.shiny ? '★色違いの ' : ''}${SPECIES[e.species].name}を 捕まえた！${e.boxed ? '（預かり所へ 送った）' : ''}`, 2.8, true); break;
+        case 'caught':
+          this.say(`${e.shiny ? '★色違いの ' : ''}${SPECIES[e.species].name}を 捕まえた！${e.boxed ? '（預かり所へ 送った）' : ''}`, 2.8, true);
+          this.pulseFocus(0.7);
+          break;
         case 'enrage': {
           const a = world.actors[e.id];
           if (a) this.say(`${a.species.name}は 怒りで 力を 解放した！`, 2.4, true);
+          this.pulseFocus(0.7);
           break;
         }
         default: break;
@@ -373,6 +405,22 @@ export class Hud {
     const rp = world.rideProfile();
     const rideables = world.rideableSpecies();
     const tg = targetId >= 0 ? world.actors[targetId] ?? null : null;
+
+    // 画面端ビネット＆戦闘中 UI フェード
+    this.root.classList.toggle('in-battle', battle);
+    this.fxPulse += dt;
+    if (this.dmgFxT > 0) this.dmgFxT = Math.max(0, this.dmgFxT - dt);
+    if (this.focusFxT > 0) this.focusFxT = Math.max(0, this.focusFxT - dt);
+    const dmgOp = this.dmgFxT > 0 ? this.dmgFxT / this.dmgFxDur : 0;
+    this.fxDmg.style.opacity = dmgOp.toFixed(3);
+    const hpFrac = act && act.maxHp > 0 ? act.hp / act.maxHp : 1;
+    const lowHpOp = battle && act && act.hp > 0 && hpFrac < 0.28
+      ? Math.max(0, Math.min(1, (0.45 + 0.55 * (0.5 + 0.5 * Math.sin(this.fxPulse * 5.2))) * (1 - hpFrac / 0.28)))
+      : 0;
+    this.fxLowHp.style.opacity = lowHpOp.toFixed(3);
+    const focusK = this.focusFxT > 0 ? Math.sin((this.focusFxT / this.focusFxDur) * Math.PI) : 0;
+    const airborneFast = !battle && !!tr && (tr.flying || tr.gliding) && tr.moving > 0.65;
+    this.fxFocus.style.opacity = Math.max(focusK * 0.9, airborneFast ? 0.32 : 0).toFixed(3);
 
     // ── 自分 ──
     if (act) {

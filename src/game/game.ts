@@ -58,6 +58,7 @@ const COLOSSEUM_ROUNDS: { name: string; aiLevel: number; party: PartyMember[] }[
 
 interface Saved {
   quality: 'auto' | 'high' | 'mid' | 'low'; grass: number; shadows: boolean; camAssist: boolean;
+  battleCam: 'close' | 'standard';
   camSens: number; invertY: boolean; hudScale: number;
   perf: boolean; swapHint: boolean; sound: boolean; music: boolean;
   bgmVol: number; sfxVol: number;
@@ -112,6 +113,8 @@ export class Game {
   private gateToastCd = 0;
   private demoT = 0;
   private hitstopT = 0;
+  private slowMoT = 0;
+  private slowMoScale = 0.25;
   private padFlight: { sx: number; sz: number; tx: number; tz: number; t: number; dur: number } | null = null;
   private padCd = 0;
   private thermalCd = 0;
@@ -140,6 +143,9 @@ export class Game {
       this.save.items.capsule = 20;
     }
     this.scene = new SceneView(canvas);
+    this.scene.onFootstep = (heavy, dist) => {
+      if (dist < 22) this.sfx.step(heavy * Math.max(0.25, 1 - dist / 22));
+    };
     this.input.attach(ui);
     this.hud = new Hud(ui, this.input);
     this.dlg = new Dialog(ui);
@@ -267,6 +273,7 @@ export class Game {
     o.grass = s.grass === 0 || s.grass === 1 || s.grass === 2 ? s.grass : 1;
     o.shadows = s.shadows ?? true;
     o.camAssist = s.camAssist ?? true;
+    o.battleCam = s.battleCam === 'standard' ? 'standard' : 'close';
     o.camSens = typeof s.camSens === 'number' && s.camSens >= 0.4 && s.camSens <= 2 ? s.camSens : 1;
     o.invertY = s.invertY ?? false;
     this.hud.opts.hudScale = typeof s.hudScale === 'number' && s.hudScale >= 0.7 && s.hudScale <= 1.4 ? s.hudScale : 1;
@@ -274,7 +281,7 @@ export class Game {
     this.hud.opts.swapHint = s.swapHint ?? true;
     this.bgmVol = typeof s.bgmVol === 'number' ? Math.max(0, Math.min(1, s.bgmVol)) : (s.music === false ? 0 : 0.7);
     this.sfxVol = typeof s.sfxVol === 'number' ? Math.max(0, Math.min(1, s.sfxVol)) : (s.sound === false ? 0 : 1);
-    this.sfx.enabled = this.sfxVol > 0;
+    this.sfx.setEnabled(this.sfxVol > 0);
     this.sfx.setVolume(this.sfxVol);
     this.bgm.enabled = this.bgmVol > 0;
     this.bgm.setVolume(this.bgmVol);
@@ -286,6 +293,7 @@ export class Game {
     const o = this.scene.opts;
     const s: Saved = {
       quality: o.quality, grass: o.grass, shadows: o.shadows, camAssist: o.camAssist,
+      battleCam: o.battleCam,
       camSens: o.camSens, invertY: o.invertY, hudScale: this.hud.opts.hudScale,
       perf: this.hud.opts.perf, swapHint: this.hud.opts.swapHint,
       sound: this.sfxVol > 0, music: this.bgmVol > 0,
@@ -388,6 +396,7 @@ export class Game {
     this.colosseumNpcId = -1;
     this.capture();
     this.scene.setZone(zone, this.world);
+    this.sfx.setAmbience(zone.def.biome ?? 'meadow');
     this.scene.syncGathers(s.flags);
     this.scene.syncGates(s.flags);
   }
@@ -586,6 +595,7 @@ export class Game {
   /** つづきから（セーブが なければ、はじめから と 同じ） */
   start(fresh: boolean): void {
     this.sfx.unlock();
+    this.sfx.setAmbience(this.zone.def.biome ?? 'meadow');
     this.bgm.attach(this.sfx.context());
     if (this.ephemeral) { this.begin(); return; }
     if (!fresh && loadSave()) { this.begin(); return; }
@@ -885,14 +895,23 @@ export class Game {
         switch (e.t) {
           case 'attack': {
             const a = w.actors[e.id];
-            if (a && Math.abs(a.x - this.scene.camera.position.x) < 40) this.sfx.swing(a.attack?.move.type);
+            if (a && Math.abs(a.x - this.scene.camera.position.x) < 40) {
+              this.sfx.swing(a.attack?.move.type);
+              if (a.attack && (a.attack.move.power >= 55 || a.attack.move.startup >= 18)) {
+                this.sfx.charge(a.attack.move.type);
+              }
+            }
             break;
           }
           case 'hit':
             if (w.actors[e.to].side === 0) this.sfx.hurt();
             else {
               this.sfx.hit(e.eff, e.crit, e.type);
-              if (e.crit || e.eff > 1) this.hitstopT = Math.max(this.hitstopT, e.crit ? 0.055 : 0.032);
+              const fromA = w.actors[e.from];
+              const mv = fromA?.attack?.move;
+              if (e.crit) this.hitstopT = Math.max(this.hitstopT, 0.062);
+              else if (e.eff > 1) this.hitstopT = Math.max(this.hitstopT, 0.038);
+              else if (mv && (mv.power >= 65 || mv.combo === 3)) this.hitstopT = Math.max(this.hitstopT, 0.024);
             }
             break;
           case 'dodge': if (w.actors[e.id].side === 0) this.sfx.dodge(e.just); break;
@@ -900,20 +919,36 @@ export class Game {
           case 'break':
             this.sfx.breakPoise();
             this.hitstopT = Math.max(this.hitstopT, 0.085);
+            this.slowMoT = Math.max(this.slowMoT, 0.26);
+            this.slowMoScale = 0.28;
             break;
-          case 'enrage':
+          case 'enrage': {
+            const ea = w.actors[e.id];
             this.sfx.enrage();
+            if (ea) this.sfx.cry(ea.species.size, ea.types[0], true);
             this.hitstopT = Math.max(this.hitstopT, 0.09);
+            this.slowMoT = Math.max(this.slowMoT, 0.28);
+            this.slowMoScale = 0.3;
             break;
+          }
           case 'rideJump':
             if (e.kind === 'water') this.sfx.rideSplash();
             else if (e.kind === 'glide' || e.kind === 'fly') this.sfx.rideGlide();
             else this.sfx.jump();
             break;
-          case 'faint': this.sfx.faint(); break;
+          case 'faint': {
+            this.sfx.faint();
+            const fa = w.actors[e.id];
+            if (fa && (fa.boss || (fa.side !== 0 && w.engagedCount() === 0))) {
+              this.slowMoT = Math.max(this.slowMoT, 0.34);
+              this.slowMoScale = 0.22;
+            }
+            break;
+          }
           case 'engage': {
             this.sfx.engage();
             const ea = w.actors[e.id];
+            if (ea) this.sfx.cry(ea.species.size, ea.types[0], ea.boss);
             this.see(ea.species.id, 1);
             this.bgmT = 0;
             if (ea?.boss) {
@@ -961,6 +996,8 @@ export class Game {
           case 'ballRefuse': this.sfx.deny(); break;
           case 'caught': {
             this.sfx.caught();
+            this.slowMoT = Math.max(this.slowMoT, 0.24);
+            this.slowMoScale = 0.3;
             this.see(e.species, 2);
             if (e.shiny) this.save.flags[`shiny_${e.species}`] = 1;
             if (w.actors[e.id]?.boss) this.save.flags[`caught_${this.zone.def.id}_${e.species}`] = 1;
@@ -1264,12 +1301,17 @@ export class Game {
       this.findTalk();
       if (talkKey && this.world.mode === 'explore' && (this.talkTo || this.nearSwitch || this.nearTreasure || this.nearGather || this.nearSpring || this.nearCamp || this.nearWarp)) this.interact();
     }
+    let timeScale = 1;
+    if (running && this.slowMoT > 0) {
+      this.slowMoT = Math.max(0, this.slowMoT - dt);
+      timeScale = this.slowMoScale;
+    }
     if (running && this.busy === 0) {
       this.updateTarget(cycle);
       if (this.hitstopT > 0) {
         this.hitstopT = Math.max(0, this.hitstopT - dt);
       } else {
-        this.acc += dt;
+        this.acc += dt * timeScale;
         const t0 = performance.now();
         let n = 0;
         while (this.acc >= STEP) {
@@ -1294,7 +1336,8 @@ export class Game {
     const live = running && this.busy === 0 && this.hitstopT <= 0;
     const alpha = live ? this.acc / STEP : 1;
     // 止まって いる あいだも、空と 草は 動かす（会話の うしろが 固まって 見えない ように）
-    this.scene.render(this.world, this.prev, alpha, this.hud.menuOpen ? 0 : dt, this.targetId);
+    const renderDt = this.hud.menuOpen ? 0 : dt * Math.max(0.35, timeScale);
+    this.scene.render(this.world, this.prev, alpha, renderDt, this.targetId);
     this.ctx.zone = this.zone;
     this.ctx.objective = this.objective();
     this.ctx.flags = this.save.flags;

@@ -16,7 +16,8 @@ import { buildTerrain, mergeColored, type PropGeos, type TerrainView } from './t
 import { VfxManager } from './vfx';
 
 const DECAL_N = 9;
-const MAX_DECALS = 28;
+const MAX_DECALS = 36;
+const MAX_SCARS = 10;
 const MAX_SHOTS = 64;
 const MAX_SPARKS = 28;
 
@@ -39,6 +40,12 @@ void main(){
     if (d > 1.0) discard;
     if (uKind == 3) {
       a = smoothstep(uProg - 0.28, uProg, d) * (1.0 - smoothstep(uProg, uProg + 0.04, d)) * (1.0 - uProg);
+    } else if (uKind == 4) {
+      float ang = atan(vP.y, vP.x);
+      float edge = 0.72 + 0.16 * sin(ang * 5.0) + 0.10 * cos(ang * 11.0);
+      float core = 1.0 - smoothstep(0.15, edge, d);
+      float ring = smoothstep(edge - 0.18, edge - 0.04, d) * (1.0 - smoothstep(edge - 0.04, edge + 0.06, d));
+      a = max(core * 0.55, ring * 0.85) * (1.0 - uProg);
     } else {
       if (uKind == 1 && d > 0.12) { if (vP.y / d < uCos) discard; }
       float border = smoothstep(0.9, 0.99, d);
@@ -57,7 +64,43 @@ interface Decal {
 }
 
 interface Flash { x: number; z: number; r: number; color: THREE.Color; t: number; dur: number }
+interface Scar { x: number; z: number; r: number; color: THREE.Color; t: number; dur: number }
 interface Spark { mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial; t: number; dur: number; size: number }
+
+export interface BattleCamParams {
+  dist: number;
+  shoulder: number;
+  lookYOffset: number;
+  wantPitch: number;
+}
+
+/** 戦闘カメラの距離・肩越しオフセット・見上げ角を計算する純粋関数（テスト可能） */
+export function computeBattleCamera(
+  mode: 'close' | 'standard',
+  separation: number,
+  targetSize: 'S' | 'M' | 'L' | 'XL',
+  isBoss: boolean,
+  specialZoomFrac = 0,
+): BattleCamParams {
+  const zoomPull = Math.sin(Math.max(0, Math.min(1, specialZoomFrac)) * Math.PI) * 2.0;
+  if (mode === 'standard') {
+    const d = Math.min(19, 8.5 + separation * 0.45 + (isBoss ? 3.5 : 0)) - zoomPull * 0.6;
+    return {
+      dist: Math.max(4.8, d),
+      shoulder: 0,
+      lookYOffset: 1.3,
+      wantPitch: isBoss ? 0.34 : 0.42,
+    };
+  }
+  const sizeBonus = isBoss ? 2.1 : targetSize === 'XL' ? 1.5 : targetSize === 'L' ? 0.8 : targetSize === 'S' ? -0.35 : 0;
+  const d = Math.min(13.5, 5.4 + separation * 0.34 + sizeBonus) - zoomPull;
+  return {
+    dist: Math.max(3.6, d),
+    shoulder: 0.58,
+    lookYOffset: 1.1 + (isBoss ? 0.55 : targetSize === 'XL' ? 0.35 : 0.08),
+    wantPitch: isBoss ? 0.24 : targetSize === 'XL' ? 0.28 : 0.33,
+  };
+}
 
 export interface ViewOptions {
   /** 解像度の 上限（端末の 画素比に かける） */
@@ -66,6 +109,8 @@ export interface ViewOptions {
   grass: number;
   shadows: boolean;
   camAssist: boolean;
+  /** 戦闘カメラ距離（迫力の近め／標準） */
+  battleCam: 'close' | 'standard';
   /** カメラ感度（0.6 / 1.0 / 1.5） */
   camSens: number;
   /** カメラ上下反転 */
@@ -84,10 +129,12 @@ export class SceneView {
   dist = 7.5;
   /** 解像度の 倍率（自動で 上下する） */
   scale = 1;
-  opts: ViewOptions = { quality: 'auto', grass: 1, shadows: true, camAssist: true, camSens: 1, invertY: false };
+  opts: ViewOptions = { quality: 'auto', grass: 1, shadows: true, camAssist: true, battleCam: 'close', camSens: 1, invertY: false };
   lost = false;
   env: Environment;
   vfx: VfxManager;
+  /** 大型モンスター等の接地足音コールバック（heavy 0〜1, カメラからの距離 m） */
+  onFootstep?: (heavy: number, dist: number) => void;
 
   private zone!: Zone;
   private terrain: TerrainView | null = null;
@@ -115,6 +162,7 @@ export class SceneView {
   private blobs: THREE.InstancedMesh;
   private decals: Decal[] = [];
   private flashes: Flash[] = [];
+  private scars: Scar[] = [];
   private shots: THREE.InstancedMesh;
   private sparks: Spark[] = [];
   /** 体の 一部から 出る 粒（火の粉・火花・湯気・天候 など） */
@@ -122,6 +170,16 @@ export class SceneView {
   private flame: THREE.Mesh;
   private campfire: THREE.Mesh;
   private campLight = new THREE.PointLight(0xffa040, 0, 16, 1.6);
+  /** 戦闘用の動的ポイントライト（1 灯のみ再利用しモバイル性能を確保） */
+  private fxLight = new THREE.PointLight(0xffffff, 0, 18, 1.5);
+  private fxLightT = 1;
+  private fxLightDur = 0.3;
+  private fxLightPeak = 0;
+  private grassWave = { x: 0, z: 0, t: 1, dur: 0.55, maxR: 8, strength: 0 };
+  private specialZoomT = 0;
+  private specialZoomDur = 0.62;
+  private shoulderSmooth = 0;
+  private speedFov = 0;
   private marker: THREE.Mesh;
   private typeColor = new Map<TypeId, THREE.Color>();
   private time = 0;
@@ -135,6 +193,7 @@ export class SceneView {
   private m4 = new THREE.Matrix4();
   private q = new THREE.Quaternion();
   private v = new THREE.Vector3();
+  private tmpSock = new THREE.Vector3();
   private s = new THREE.Vector3();
   private up = new THREE.Vector3(0, 1, 0);
   private nrm = new THREE.Vector3();
@@ -153,6 +212,7 @@ export class SceneView {
     this.env = new Environment(this.scene, this.opts.shadows);
     this.vfx = new VfxManager(this.scene);
     this.scene.add(this.zoneGroup);
+    this.scene.add(this.fxLight);
 
     // たき火（フィールドに ある ときだけ 出す）
     const fire = new THREE.Mesh(
@@ -266,6 +326,11 @@ export class SceneView {
     this.views.clear(); this.speciesOf.clear();
     if (this.rideView) { this.scene.remove(this.rideView.group); this.rideView = null; this.rideSpeciesId = ''; }
     this.flashes.length = 0;
+    this.scars.length = 0;
+    this.fxLightT = this.fxLightDur;
+    this.fxLight.intensity = 0;
+    this.grassWave.t = this.grassWave.dur;
+    this.specialZoomT = 0;
     for (const s of this.sparks) { s.t = s.dur; s.mesh.visible = false; }
     this.particles.clear();
     this.vfx.clear();
@@ -527,6 +592,46 @@ export class SceneView {
     this.peopleViews[index]?.triggerHumanClip(clip, dur);
   }
 
+  /** モンスターの単発感情・咆哮クリップ（roar / happy / eat など）を再生する */
+  triggerMonsterClip(actorId: number, clip: string, dur = 1.0): void {
+    this.views.get(actorId)?.triggerMonsterClip(clip, dur);
+  }
+
+  /** 単一の動的ポイントライトを属性色で一瞬光らせる */
+  pulseLight(x: number, y: number, z: number, colorHex: number, intensity: number, dur = 0.32, distance = 18): void {
+    this.fxLight.position.set(x, y, z);
+    this.fxLight.color.setHex(colorHex);
+    this.fxLight.distance = distance;
+    this.fxLightPeak = intensity;
+    this.fxLightDur = Math.max(0.08, dur);
+    this.fxLightT = 0;
+    this.fxLight.intensity = intensity;
+  }
+
+  /** 地面に残る焦げ・クレーター・氷痕デカール（最大 MAX_SCARS 個をプール循環） */
+  addScar(x: number, z: number, r: number, colorHex: number, dur = 6.0): void {
+    if (this.scars.length >= MAX_SCARS) {
+      let oldest = 0;
+      for (let i = 1; i < this.scars.length; i++) {
+        if (this.scars[i].t / this.scars[i].dur > this.scars[oldest].t / this.scars[oldest].dur) oldest = i;
+      }
+      const s = this.scars[oldest];
+      s.x = x; s.z = z; s.r = r; s.color.setHex(colorHex); s.t = 0; s.dur = dur;
+    } else {
+      this.scars.push({ x, z, r, color: new THREE.Color(colorHex), t: 0, dur });
+    }
+  }
+
+  /** 衝撃波で草むらを放射状になびかせる */
+  triggerGrassWave(x: number, z: number, maxR = 8.5, strength = 0.9): void {
+    this.grassWave.x = x;
+    this.grassWave.z = z;
+    this.grassWave.maxR = maxR;
+    this.grassWave.strength = strength;
+    this.grassWave.dur = 0.55;
+    this.grassWave.t = 0;
+  }
+
   /** 納品された 小物・建物の 形を 渡す（木・岩・たき火・建物・手置きの 小物に 使う） */
   setProps(geos: PropGeos): void {
     this.geos = geos;
@@ -557,50 +662,115 @@ export class SceneView {
         case 'attack': {
           const a = world.actors[e.id];
           if (a?.attack) {
+            const mv = a.attack.move;
             const ay = this.zone.heightAt(a.x, a.z);
-            const h = this.views.get(a.id)?.height ?? 1.2;
-            this.vfx.onAttack(a.attack.move, a.x, ay, a.z, a.attack.dx, a.attack.dz, a.attack.ax, a.attack.az, h);
+            const av = this.views.get(a.id);
+            const h = av?.height ?? 1.2;
+            const needMouth = mv.shape.kind === 'beam' || mv.shape.kind === 'shot';
+            let origin: { x: number; y: number; z: number } | undefined;
+            if (av && needMouth) {
+              av.socketWorldPos('mouth', this.tmpSock);
+              origin = { x: this.tmpSock.x, y: this.tmpSock.y, z: this.tmpSock.z };
+            }
+            if (mv.power >= 55 || mv.startup >= 18) {
+              this.vfx.onCharge(mv.type, a.x, ay, a.z, mv.power);
+              this.pulseLight(a.x, ay + h * 0.7, a.z, this.typeColor.get(mv.type)!.getHex(), mv.power >= 80 ? 28 : 16, 0.36, 16);
+            }
+            this.vfx.onAttack(mv, a.x, ay, a.z, a.attack.dx, a.attack.dz, a.attack.ax, a.attack.az, h, origin);
+            if (mv.power >= 70 && (mv.shape.kind === 'ring' || mv.shape.kind === 'dash')) {
+              this.triggerGrassWave(a.x, a.z, mv.shape.kind === 'ring' ? mv.shape.radius + 3.5 : 7.5, mv.power >= 80 ? 1.0 : 0.7);
+            }
             if (a.side === 0 && e.slot >= 0) this.trainerView.triggerHumanClip('command', 0.65);
+            if (a.side === 0 && mv.power >= 80) {
+              this.specialZoomT = this.specialZoomDur;
+              this.fovKick = Math.min(this.fovKick, -3.5);
+            }
           }
           break;
         }
         case 'hit': {
           const to = world.actors[e.to];
-          this.view(to).flash = e.eff > 1 ? 1 : 0.6;
-          const h = this.zone.heightAt(e.x, e.z) + 0.6 * (this.views.get(to.id)?.height ?? 1);
-          this.spark(e.x, h, e.z, this.typeColor.get(e.type)!, e.eff > 1 ? 1.5 : e.eff < 1 ? 0.6 : 1.0, e.crit);
-          typeBurst(e.type, e.x, h, e.z, e.crit ? 16 : e.eff > 1 ? 13 : 9, e.eff > 1 ? 1.3 : e.eff < 1 ? 0.7 : 1);
-          this.vfx.onHit(e.type, e.x, h, e.z, e.eff, e.crit);
-          if (to.side === 0) this.shake = Math.max(this.shake, e.eff > 1 ? 0.28 : 0.14);
-          else if (e.crit || e.eff > 1) {
-            this.shake = Math.max(this.shake, e.crit ? 0.22 : 0.12);
-            this.fovKick = Math.min(this.fovKick, e.crit ? -4.2 : -2.2);
+          const from = world.actors[e.from];
+          const toView = this.view(to);
+          toView.flash = e.eff > 1 ? 1 : e.crit ? 1 : 0.65;
+          if (from) {
+            toView.applyHitImpulse(to.x - from.x, to.z - from.z, e.crit ? 0.38 : e.eff > 1 ? 0.28 : 0.16);
+          }
+          toView.socketWorldPos('hit_center', this.tmpSock);
+          const hx = this.tmpSock.x, hy = this.tmpSock.y, hz = this.tmpSock.z;
+          const tc = this.typeColor.get(e.type)!;
+          this.spark(hx, hy, hz, tc, e.eff > 1 ? 1.55 : e.eff < 1 ? 0.65 : 1.05, e.crit);
+          typeBurst(e.type, hx, hy, hz, e.crit ? 18 : e.eff > 1 ? 14 : 10, e.eff > 1 ? 1.35 : e.eff < 1 ? 0.7 : 1);
+          this.vfx.onHit(e.type, hx, hy, hz, e.eff, e.crit);
+          if (e.crit || e.eff > 1) {
+            this.pulseLight(hx, hy, hz, tc.getHex(), e.crit ? 30 : 20, 0.28, 18);
+            const scarCol = e.type === 'ice' || e.type === 'water' ? 0x628ea8 : e.type === 'fire' ? 0x26140c : 0x2e261c;
+            this.addScar(to.x, to.z, e.crit ? 1.9 : 1.35, scarCol, 6.2);
+          } else {
+            this.pulseLight(hx, hy, hz, tc.getHex(), 10, 0.18, 12);
+          }
+          if (to.side === 0) {
+            this.shake = Math.max(this.shake, e.crit ? 0.32 : e.eff > 1 ? 0.28 : 0.16);
+          } else if (e.crit || e.eff > 1) {
+            this.shake = Math.max(this.shake, e.crit ? 0.26 : 0.14);
+            this.fovKick = Math.min(this.fovKick, e.crit ? -4.8 : -2.6);
           }
           break;
         }
         case 'dodge': {
           const a = world.actors[e.id];
-          if (a) this.vfx.onDodge(a.x, this.zone.heightAt(a.x, a.z), a.z, e.just);
+          if (a) {
+            this.vfx.onDodge(a.x, this.zone.heightAt(a.x, a.z), a.z, e.just);
+            if (a.side === 0) this.fovKick = Math.max(this.fovKick, e.just ? 4.2 : 2.6);
+          }
           break;
         }
-        case 'spot': case 'ring':
-          this.flashes.push({ x: e.x, z: e.z, r: e.radius * 1.15, color: this.typeColor.get(e.type)!, t: 0, dur: 0.35 });
+        case 'spot': case 'ring': {
+          const tc = this.typeColor.get(e.type)!;
+          this.flashes.push({ x: e.x, z: e.z, r: e.radius * 1.15, color: tc, t: 0, dur: 0.35 });
+          this.pulseLight(e.x, this.zone.heightAt(e.x, e.z) + 1.0, e.z, tc.getHex(), 22, 0.36, Math.max(16, e.radius * 2.5));
+          const scarCol = e.type === 'ice' || e.type === 'water' ? 0x6c9cb8 : e.type === 'fire' ? 0x26120a : e.type === 'electric' ? 0x3b3616 : 0x30281e;
+          this.addScar(e.x, e.z, Math.min(3.8, e.radius * 0.72), scarCol, 6.8);
+          this.triggerGrassWave(e.x, e.z, Math.max(5.5, e.radius + 3.2), 0.9);
           break;
+        }
         case 'break': {
           const a = world.actors[e.id];
+          const ay = this.zone.heightAt(a.x, a.z);
           this.flashes.push({ x: a.x, z: a.z, r: 4.5, color: this.col.set(0xffe060).clone(), t: 0, dur: 0.5 });
-          this.vfx.onBreak(a.x, this.zone.heightAt(a.x, a.z), a.z);
-          this.shake = Math.max(this.shake, 0.26);
-          this.fovKick = Math.min(this.fovKick, -4.8);
+          this.vfx.onBreak(a.x, ay, a.z);
+          this.pulseLight(a.x, ay + 1.3, a.z, 0xffe060, 28, 0.55, 20);
+          this.addScar(a.x, a.z, 2.3, 0x4a3b1c, 7.2);
+          this.triggerGrassWave(a.x, a.z, 9.0, 0.85);
+          this.shake = Math.max(this.shake, 0.3);
+          this.fovKick = Math.min(this.fovKick, -5.2);
+          break;
+        }
+        case 'engage': {
+          const a = world.actors[e.id];
+          if (a && (a.boss || a.behavior === 'territorial')) {
+            this.views.get(a.id)?.triggerMonsterClip('roar', 1.15);
+            if (a.boss) {
+              const ay = this.zone.heightAt(a.x, a.z);
+              this.vfx.onRoar(a.x, ay, a.z, Math.atan2(a.fx, a.fz), 0xff8232);
+              this.pulseLight(a.x, ay + 1.8, a.z, 0xff7028, 22, 0.5, 20);
+              this.triggerGrassWave(a.x, a.z, 9.5, 0.75);
+            }
+          }
           break;
         }
         case 'enrage': {
           const a = world.actors[e.id];
           if (a) {
+            const ay = this.zone.heightAt(a.x, a.z);
+            this.views.get(a.id)?.triggerMonsterClip('roar', 1.3);
             this.flashes.push({ x: a.x, z: a.z, r: 6.5, color: this.col.set(0xff3b28).clone(), t: 0, dur: 0.75 });
-            this.vfx.onEnrage(a.x, this.zone.heightAt(a.x, a.z), a.z);
-            this.shake = Math.max(this.shake, 0.4);
-            this.fovKick = Math.min(this.fovKick, -5.5);
+            this.vfx.onEnrage(a.x, ay, a.z);
+            this.pulseLight(a.x, ay + 1.8, a.z, 0xff3b28, 34, 0.75, 22);
+            this.addScar(a.x, a.z, 3.2, 0x3a120c, 7.5);
+            this.triggerGrassWave(a.x, a.z, 11.0, 1.0);
+            this.shake = Math.max(this.shake, 0.42);
+            this.fovKick = Math.min(this.fovKick, -5.8);
           }
           break;
         }
@@ -622,11 +792,13 @@ export class SceneView {
           const a = world.actors[e.to];
           this.flashes.push({ x: a.x, z: a.z, r: e.just ? 5 : 2.4, color: this.col.set(e.just ? 0x70f0ff : 0xffffff).clone(), t: 0, dur: e.just ? 0.5 : 0.3 });
           this.vfx.onSwap(a.x, this.zone.heightAt(a.x, a.z), a.z, e.just);
+          if (e.just) this.pulseLight(a.x, this.zone.heightAt(a.x, a.z) + 1.1, a.z, 0x70f0ff, 22, 0.42, 16);
           break;
         }
         case 'faint': {
           const a = world.actors[e.id];
           this.spark(a.x, this.zone.heightAt(a.x, a.z) + 0.6, a.z, this.col.set(0xffffff), 1.4, false);
+          if (a.boss) this.triggerGrassWave(a.x, a.z, 10, 0.85);
           break;
         }
         case 'ballThrow': {
@@ -649,17 +821,32 @@ export class SceneView {
         }
         case 'caught': {
           const b = this.lastBall;
+          const by = this.zone.heightAt(b.x, b.z);
           this.flashes.push({ x: b.x, z: b.z, r: 4.5, color: this.col.set(0xfff2a0).clone(), t: 0, dur: 0.7 });
-          for (let k = 0; k < 5; k++) this.spark(b.x + Math.cos(k * 1.26) * 0.7, this.zone.heightAt(b.x, b.z) + 0.5 + (k % 2) * 0.5, b.z + Math.sin(k * 1.26) * 0.7, this.col.set(0xfff2a0), 0.9, true);
-          this.vfx.onCaught(b.x, this.zone.heightAt(b.x, b.z), b.z);
+          for (let k = 0; k < 5; k++) this.spark(b.x + Math.cos(k * 1.26) * 0.7, by + 0.5 + (k % 2) * 0.5, b.z + Math.sin(k * 1.26) * 0.7, this.col.set(0xfff2a0), 0.9, true);
+          this.vfx.onCaught(b.x, by, b.z);
+          this.pulseLight(b.x, by + 1.0, b.z, 0xfff2a0, 24, 0.65, 18);
           this.trainerView.triggerHumanClip('cheer', 1.1);
+          const lead = world.playerActive();
+          if (lead?.onField) this.views.get(lead.id)?.triggerMonsterClip('happy', 1.2);
+          break;
+        }
+        case 'bond': {
+          const a = world.actors[e.id];
+          if (a?.onField) {
+            this.views.get(a.id)?.triggerMonsterClip('happy', 1.0);
+            this.pulseLight(a.x, this.zone.heightAt(a.x, a.z) + 1.0, a.z, 0xff9ec4, 16, 0.45, 14);
+          }
           break;
         }
         case 'levelup': {
           const a = world.actors[e.id];
           if (a.onField) {
+            const ay = this.zone.heightAt(a.x, a.z);
             this.flashes.push({ x: a.x, z: a.z, r: 2.6, color: this.col.set(0xa8ff9a).clone(), t: 0, dur: 0.6 });
-            this.vfx.onHeal(a.x, this.zone.heightAt(a.x, a.z), a.z);
+            this.vfx.onHeal(a.x, ay, a.z);
+            this.pulseLight(a.x, ay + 1.1, a.z, 0xa8ff9a, 18, 0.5, 14);
+            this.views.get(a.id)?.triggerMonsterClip('happy', 1.1);
           }
           break;
         }
@@ -668,9 +855,11 @@ export class SceneView {
           const v = this.views.get(a.id);
           if (v) { this.scene.remove(v.group); this.views.delete(a.id); }
           if (a.onField) {
+            const ay = this.zone.heightAt(a.x, a.z);
             this.flashes.push({ x: a.x, z: a.z, r: 6, color: this.col.set(0xffffff).clone(), t: 0, dur: 0.9 });
-            for (let k = 0; k < 6; k++) this.spark(a.x + Math.cos(k * 1.05) * 0.9, this.zone.heightAt(a.x, a.z) + 0.4 + k * 0.25, a.z + Math.sin(k * 1.05) * 0.9, this.col.set(0xfff8d0), 1.3, true);
-            this.vfx.onEvolve(a.x, this.zone.heightAt(a.x, a.z), a.z);
+            for (let k = 0; k < 6; k++) this.spark(a.x + Math.cos(k * 1.05) * 0.9, ay + 0.4 + k * 0.25, a.z + Math.sin(k * 1.05) * 0.9, this.col.set(0xfff8d0), 1.3, true);
+            this.vfx.onEvolve(a.x, ay, a.z);
+            this.pulseLight(a.x, ay + 1.6, a.z, 0xfff8d0, 36, 0.9, 24);
           }
           break;
         }
@@ -774,6 +963,11 @@ export class SceneView {
     };
     const cam = this.camera.position;
     const hideLead = world.mode === 'explore' && !!world.rideSpecies ? world.playerActive() : null;
+    const tr = world.trainer;
+    const rp = world.rideProfile();
+    const act = world.playerActive();
+    const tgLook = targetId >= 0 ? world.actors[targetId] : null;
+    const isSnowBiome = zone.def.biome === 'snow';
     for (const a of world.actors) {
       const shown = a.onField && !(hideLead && a === hideLead && a.species.id === world.rideSpecies);
       const existing = this.views.get(a.id);
@@ -785,17 +979,50 @@ export class SceneView {
       if (existing && this.speciesOf.get(a.id) !== a.species.id) { this.scene.remove(existing.group); this.views.delete(a.id); }
       const v = this.view(a);
       v.group.visible = true;
-      v.setFar((x - cam.x) * (x - cam.x) + (z - cam.z) * (z - cam.z) > LOD_DIST * LOD_DIST);
+      const distSq = (x - cam.x) * (x - cam.x) + (z - cam.z) * (z - cam.z);
+      v.setFar(distSq > LOD_DIST * LOD_DIST);
       const y = zone.heightAt(x, z);
-      v.place(x, y, z, a.fx, a.fz, dt);
-      v.animate(a, time, dt);
+      v.place(x, y, z, a.fx, a.fz, dt, a.boss);
+      let lookTarget: { x: number; y: number; z: number } | null = null;
+      if (a.side === 0 && tgLook && tgLook.onField) {
+        lookTarget = { x: tgLook.x, y: zone.heightAt(tgLook.x, tgLook.z) + 1.0, z: tgLook.z };
+      } else if (a.side !== 0 && world.isEngaged(a) && act && act.onField) {
+        lookTarget = { x: act.x, y: zone.heightAt(act.x, act.z) + 0.9, z: act.z };
+      } else if (a.side !== 0 && tr && (a.x - tr.x) * (a.x - tr.x) + (a.z - tr.z) * (a.z - tr.z) < 81) {
+        lookTarget = { x: tr.x, y: zone.heightAt(tr.x, tr.z) + tr.alt + 1.2, z: tr.z };
+      }
+      v.animate(a, time, dt, { night: this.env.night, lookAt: lookTarget });
+      if (v.justStepped && distSq < 484) {
+        const dist = Math.sqrt(distSq);
+        const heavy = a.boss ? 1.0 : a.species.size === 'XL' ? 0.85 : a.species.size === 'L' ? 0.58 : a.species.size === 'M' ? 0.3 : 0.14;
+        const dustN = a.boss || a.species.size === 'XL' ? 3 : a.species.size === 'L' ? 2 : 1;
+        for (let k = 0; k < dustN; k++) {
+          this.particles.spawn({
+            shape: 2,
+            x: x + (Math.random() - 0.5) * a.radius * 1.2,
+            y: y + 0.14,
+            z: z + (Math.random() - 0.5) * a.radius * 1.2,
+            vx: (Math.random() - 0.5) * 1.1,
+            vy: 0.45 + Math.random() * 0.45,
+            vz: (Math.random() - 0.5) * 1.1,
+            life: 0.42,
+            size: (a.boss ? 0.62 : 0.36) * (0.7 + heavy * 0.55),
+            r: isSnowBiome ? 0.92 : 0.84,
+            g: isSnowBiome ? 0.96 : 0.78,
+            b: isSnowBiome ? 1 : 0.66,
+            grow: 1.7,
+          });
+        }
+        if (heavy >= 0.58) {
+          this.shake = Math.max(this.shake, heavy * 0.048 * Math.max(0.2, 1 - dist / 22));
+          this.onFootstep?.(heavy, dist);
+        }
+      }
       if (a.state !== 'faint') blob(x, y, z, a.radius * 1.15);
       if (a.state === 'attack' && a.attack) this.telegraph(a);
     }
 
     // ── 人 & ライドモンスター ──
-    const tr = world.trainer;
-    const rp = world.rideProfile();
     if (tr) {
       const ti = world.actors.length;
       const px = prev[ti * 2], pz = prev[ti * 2 + 1];
@@ -817,7 +1044,7 @@ export class SceneView {
         this.rideView.animateRide(tr.moving, tr.alt, tr.vy, tr.gliding, tr.flying, tr.onWater, tr.bank, time, dt);
         const airborne = tr.flying || tr.gliding || tr.alt > 0.35;
         this.trainerView.place(x + tr.fx * rp.seatZ, y + rp.seatY, z + tr.fz * rp.seatZ, tr.fx, tr.fz, dt);
-        this.trainerView.animateHuman(tr.moving, time, dt, { bank: tr.bank, airborne });
+        this.trainerView.animateHuman(tr.moving, time, dt, { bank: tr.bank, airborne, rideKind: rp.kind });
         blob(x, Math.max(groundY, zone.sea), z, Math.max(0.45, (1.15 - Math.min(0.65, tr.alt * 0.04))));
         // ライド走行・水上・滑空/飛行の 連続パーティクル
         this.rideFxAcc += dt * (tr.moving > 0.1 || airborne ? 26 : 4);
@@ -838,18 +1065,17 @@ export class SceneView {
               life: 0.5, size: 0.26, r: 0.84, g: 0.96, b: 1, grow: 0.3,
             });
           } else if (tr.moving > 0.25) {
-            const snow = zone.def.biome === 'snow';
             this.particles.spawn({
               shape: 2, x: x - tr.fx * 0.5 + (Math.random() - 0.5) * 0.5, y: groundY + 0.18, z: z - tr.fz * 0.5 + (Math.random() - 0.5) * 0.5,
               vx: -tr.fx * 1.2 + (Math.random() - 0.5) * 0.7, vy: 0.6 + Math.random() * 0.5, vz: -tr.fz * 1.2 + (Math.random() - 0.5) * 0.7,
-              life: 0.42, size: 0.42, r: snow ? 0.92 : 0.86, g: snow ? 0.96 : 0.8, b: snow ? 1 : 0.68, grow: 1.9,
+              life: 0.42, size: 0.42, r: isSnowBiome ? 0.92 : 0.86, g: isSnowBiome ? 0.96 : 0.8, b: isSnowBiome ? 1 : 0.68, grow: 1.9,
             });
           }
         }
       } else {
         if (this.rideView) this.rideView.group.visible = false;
         this.trainerView.place(x, y, z, tr.fx, tr.fz, dt);
-        this.trainerView.animateHuman(tr.moving, time, dt);
+        this.trainerView.animateHuman(tr.moving, time, dt, { crouching: tr.crouching });
         blob(x, groundY, z, 0.45);
       }
     }
@@ -926,12 +1152,25 @@ export class SceneView {
       if (this.shots.instanceColor) this.shots.instanceColor.needsUpdate = true;
     }
 
-    // ── 光と 波 ──
+    // ── 光と 波・地面の 傷痕・動的戦闘ライト ──
     for (let i = this.flashes.length - 1; i >= 0; i--) {
       const f = this.flashes[i];
       f.t += dt;
       if (f.t >= f.dur) { this.flashes.splice(i, 1); continue; }
       this.decal(3, f.x, f.z, 0, 1, f.r, f.r, f.t / f.dur, 0, f.color, 1.6);
+    }
+    for (let i = this.scars.length - 1; i >= 0; i--) {
+      const sc = this.scars[i];
+      sc.t += dt;
+      if (sc.t >= sc.dur) { this.scars.splice(i, 1); continue; }
+      this.decal(4, sc.x, sc.z, 0, 1, sc.r, sc.r, sc.t / sc.dur, 0, sc.color, 0.72);
+    }
+    if (this.fxLightT < this.fxLightDur) {
+      this.fxLightT += dt;
+      const k = Math.min(1, this.fxLightT / this.fxLightDur);
+      this.fxLight.intensity = this.fxLightPeak * (1 - k) * (1 - k);
+    } else if (this.fxLight.intensity !== 0) {
+      this.fxLight.intensity = 0;
     }
     for (const s of this.sparks) {
       if (s.t >= s.dur) { s.mesh.visible = false; continue; }
@@ -947,7 +1186,7 @@ export class SceneView {
     this.campLight.intensity = this.campfire.visible ? (6 + this.env.night * 26) * fl : 0;
 
     // ── 狙いの しるし ──
-    const tg = targetId >= 0 ? world.actors[targetId] : null;
+    const tg = tgLook;
     if (tg && tg.onField && world.mode === 'battle') {
       const v = this.views.get(tg.id);
       this.marker.visible = true;
@@ -957,34 +1196,43 @@ export class SceneView {
 
     // ── カメラ ──
     this.dragIdle += dt;
-    const act = world.playerActive();
+    if (this.specialZoomT > 0) this.specialZoomT = Math.max(0, this.specialZoomT - dt);
+    const specialFrac = this.specialZoomT > 0 ? 1 - this.specialZoomT / this.specialZoomDur : 0;
     const battle = world.mode === 'battle' && act && act.onField;
     let fx: number, fz: number, wantDist: number, wantY = 0;
+    let wantShoulder = 0;
+    let lookYOffset = 1.3;
     if (this.cinematicCam) {
       fx = this.cinematicCam.x; fz = this.cinematicCam.z; wantY = this.cinematicCam.y;
       wantDist = this.cinematicCam.dist;
       this.yaw = this.cinematicCam.yaw;
       this.pitch = this.cinematicCam.pitch;
+      lookYOffset = 1.3;
     } else if (battle) {
       const v = this.views.get(act.id);
       fx = v ? v.group.position.x : act.x; fz = v ? v.group.position.z : act.z;
       wantY = zone.heightAt(fx, fz);
-      wantDist = 9.5;
       if (tg && tg.onField) {
-        // 相手との まんなかへ 少し 寄せる
         const dx = tg.x - fx, dz = tg.z - fz, d = Math.hypot(dx, dz);
-        const k = Math.min(0.32, 4 / Math.max(d, 0.01));
+        const k = Math.min(this.opts.battleCam === 'close' ? 0.38 : 0.32, 4.2 / Math.max(d, 0.01));
         fx += dx * k; fz += dz * k;
         wantY = zone.heightAt(fx, fz);
-        wantDist = Math.min(19, 8.5 + d * 0.45 + (tg.boss ? 3.5 : 0));
-        if (this.opts.camAssist && this.dragIdle > 1.2 && d > 1.5) {
-          // 相手が 画面の 前に 来る ように、ゆっくり 回す
+        const bp = computeBattleCamera(this.opts.battleCam, d, tg.species.size, tg.boss, specialFrac);
+        wantDist = bp.dist;
+        wantShoulder = bp.shoulder;
+        lookYOffset = bp.lookYOffset;
+        if (this.opts.camAssist && this.dragIdle > 1.2 && d > 1.2) {
           let diff = Math.atan2(dx, dz) - this.yaw;
           while (diff > Math.PI) diff -= Math.PI * 2;
           while (diff < -Math.PI) diff += Math.PI * 2;
-          const dead = 0.6;
-          if (Math.abs(diff) > dead) this.yaw += Math.sign(diff) * Math.min(Math.abs(diff) - dead, 1.6) * dt * 1.4;
+          const dead = this.opts.battleCam === 'close' ? 0.45 : 0.6;
+          if (Math.abs(diff) > dead) this.yaw += Math.sign(diff) * Math.min(Math.abs(diff) - dead, 1.8) * dt * 1.6;
+          this.pitch += (bp.wantPitch - this.pitch) * Math.min(1, dt * 1.5);
         }
+      } else {
+        const bp = computeBattleCamera(this.opts.battleCam, 4, 'M', false, specialFrac);
+        wantDist = bp.dist;
+        lookYOffset = bp.lookYOffset;
       }
     } else if (tr) {
       fx = this.trainerView.group.position.x; fz = this.trainerView.group.position.z;
@@ -1035,31 +1283,51 @@ export class SceneView {
     const k = Math.min(1, dt * 9);
     this.focus.x += (fx - this.focus.x) * k; this.focus.z += (fz - this.focus.z) * k;
     this.focus.y += (wantY - this.focus.y) * Math.min(1, dt * 6);
-    this.dist += (wantDist - this.dist) * Math.min(1, dt * 3);
+    this.dist += (wantDist - this.dist) * Math.min(1, dt * (this.specialZoomT > 0 ? 7.5 : 3.6));
+    this.shoulderSmooth += (wantShoulder - this.shoulderSmooth) * Math.min(1, dt * 5);
+
+    const sinY = Math.sin(this.yaw), cosY = Math.cos(this.yaw);
+    const rx = -cosY, rz = sinY;
     const cp = Math.cos(this.pitch), sp = Math.sin(this.pitch);
-    let cx = this.focus.x - Math.sin(this.yaw) * cp * this.dist, cz = this.focus.z - Math.cos(this.yaw) * cp * this.dist;
-    let cy = this.focus.y + 1.3 + sp * this.dist;
-    cy = Math.max(cy, zone.heightAt(cx, cz) + 1.1, zone.sea + 0.8);
+    let cx = this.focus.x - sinY * cp * this.dist + rx * this.shoulderSmooth;
+    let cz = this.focus.z - cosY * cp * this.dist + rz * this.shoulderSmooth;
+    let cy = this.focus.y + lookYOffset + sp * this.dist;
+    cy = Math.max(cy, zone.heightAt(cx, cz) + 0.85, zone.sea + 0.75);
     if (this.shake > 0) {
-      this.shake = Math.max(0, this.shake - dt * 1.2);
+      this.shake = Math.max(0, this.shake - dt * 1.25);
       cx += Math.sin(time * 71) * this.shake * 0.5; cy += Math.sin(time * 93) * this.shake * 0.5; cz += Math.cos(time * 83) * this.shake * 0.5;
     }
+
+    // 速度・ライド・回避に応じたダイナミック FOV
+    const wantSpeedFov = tr && !battle && rp
+      ? (tr.flying || tr.gliding ? 4.8 * Math.min(1, tr.moving) : 3.2 * Math.min(1, tr.moving))
+      : battle && act && act.state === 'dodge' ? 3.5 : 0;
+    this.speedFov += (wantSpeedFov - this.speedFov) * Math.min(1, dt * 6);
     if (Math.abs(this.fovKick) > 0.05) {
       this.fovKick += (0 - this.fovKick) * Math.min(1, dt * 9);
-      this.camera.fov = this.baseFov + this.fovKick;
-      this.camera.updateProjectionMatrix();
-    } else if (this.fovKick !== 0) {
+    } else {
       this.fovKick = 0;
-      this.camera.fov = this.baseFov;
+    }
+    const wantFov = this.baseFov + this.fovKick + this.speedFov;
+    if (Math.abs(this.camera.fov - wantFov) > 0.04) {
+      this.camera.fov = wantFov;
       this.camera.updateProjectionMatrix();
     }
     cam.set(cx, cy, cz);
-    this.camera.lookAt(this.focus.x, this.focus.y + 1.3, this.focus.z);
+    this.camera.lookAt(this.focus.x + rx * this.shoulderSmooth * 0.45, this.focus.y + lookYOffset, this.focus.z + rz * this.shoulderSmooth * 0.45);
 
     this.emitWeather(dt, this.focus);
     this.env.update(dt, this.focus.x, this.focus.y, this.focus.z, zone.def.kind === 'town' ? 200 : 250);
     const pusher = battle ? act : tr;
     this.terrain?.update(this.focus.x, this.focus.z, time, this.env, pusher ? pusher.x : -999, pusher ? pusher.z : -999);
+    if (this.grassWave.t < this.grassWave.dur) {
+      this.grassWave.t += dt;
+      const gk = Math.min(1, this.grassWave.t / this.grassWave.dur);
+      this.terrain?.setGrassWave?.(this.grassWave.x, this.grassWave.z, gk * this.grassWave.maxR, (1 - gk) * this.grassWave.strength);
+    } else if (this.grassWave.strength > 0) {
+      this.grassWave.strength = 0;
+      this.terrain?.setGrassWave?.(0, 0, 0, 0);
+    }
     setFxFrame(time, this.camera, this.particles);
     this.particles.update(dt, time, this.renderer.domElement.height, this.camera.fov);
     this.vfx.update(dt, this.camera);

@@ -118,7 +118,11 @@ const geoCache = new Map<string, { geo: THREE.BufferGeometry; height: number; ho
 /** 納品された モデル（あれば 仮モデルの かわりに 使う）。種族の id → もとに なる 1 体 */
 const delivered = new Map<string, { root: THREE.Object3D; height: number; hover: number; clips: THREE.AnimationClip[] }>();
 
-const LOOP_CLIPS = new Set(['idle', 'move', 'fly_loop', 'break_loop', 'spirit_glide', 'puff_float', 'onsen_relax', 'swim_dash', 'talk']);
+export const LOOP_CLIPS = new Set([
+  'idle', 'move', 'fly_loop', 'break_loop', 'spirit_glide', 'puff_float',
+  'onsen_relax', 'swim_dash', 'talk',
+  'sleep_loop', 'eat', 'ride_sit', 'ride_lean', 'ride_stand', 'crouch_idle', 'crouch_move',
+]);
 
 /** 納品された モデルの 部位（発注書の parts の 名前）。付け根で 回して 動きを 付ける */
 interface Part {
@@ -136,6 +140,8 @@ interface Parts {
   wingL: Part[]; wingR: Part[]; tail: Part[]; tuft: Part[];
   any: boolean;
 }
+
+const SOCKET_NAMES = new Set(['mouth', 'hit_center', 'ground', 'overhead']);
 
 function findParts(root: THREE.Object3D): Parts {
   const P: Parts = { head: [], jaw: [], armL: [], armR: [], legA: [], legB: [], wingL: [], wingR: [], tail: [], tuft: [], any: false };
@@ -155,8 +161,8 @@ function findParts(root: THREE.Object3D): Parts {
     else if (n === 'leg_R' || n === 'leg_FR' || n === 'leg_BL') to = P.legB;
     else if (n === 'wing_L') to = P.wingL;
     else if (n === 'wing_R') to = P.wingR;
-    else if (/^tail_\d+$/.test(n)) to = P.tail;
-    else if (/^tuft(_[LR]|_\d+)?$/.test(n)) to = P.tuft;
+    else if (/^tail(_\d+|_[LR])?$/.test(n)) to = P.tail;
+    else if (/^(tuft|ear|fin|ribbon|cape|wing_tip)(_[LR]|_\d+)?$/i.test(n)) to = P.tuft;
     if (!to) return;
     const a = new THREE.Quaternion();
     if (o.parent && o.parent !== root) m.multiplyMatrices(inv, o.parent.matrixWorld).decompose(t, a, s);
@@ -172,6 +178,11 @@ const rot1 = (p: Part, x: number, y: number, z: number): void => {
   rotQ.setFromEuler(rotE.set(x, y, z));
   p.node.quaternion.copy(p.ai).multiply(rotQ).multiply(p.a).multiply(p.q0);
 };
+/** ミキサーの 姿勢に 上乗せして モデルの 軸で 少し 回す（SpringBone・視線追従用） */
+const rotAdd = (p: Part, x: number, y: number, z: number): void => {
+  rotQ.setFromEuler(rotE.set(x, y, z));
+  p.node.quaternion.multiply(p.ai).multiply(rotQ).multiply(p.a);
+};
 const rot = (ps: Part[], x: number, y = 0, z = 0): void => { for (const p of ps) rot1(p, x, y, z); };
 
 export class ModelView {
@@ -179,6 +190,8 @@ export class ModelView {
   body = new THREE.Group();
   /** 納品された モデルの 部位（仮モデルには ない） */
   private parts: Parts | null = null;
+  /** 納品された モデルの ソケット（mouth / hit_center / ground / overhead） */
+  private sockets = new Map<string, THREE.Object3D>();
   /** 納品された glTF の 骨格アニメーション */
   private mixer: THREE.AnimationMixer | null = null;
   private actions = new Map<string, THREE.AnimationAction>();
@@ -186,6 +199,8 @@ export class ModelView {
   private lastAttackId = -1;
   private lastState = '';
   private humanClipTimer = 0;
+  private monsterClip = '';
+  private monsterClipT = 0;
   /** 腕が 体から 離れて 浮いている（浮遊の 手）。回さずに、上下と 前後に 動かす */
   private looseArms = false;
   /** 納品された モデルが 浮いている（浮く 高さは モデルに 入っている。ふわふわ 上下だけ 足す） */
@@ -198,7 +213,25 @@ export class ModelView {
   height: number;
   hover: number;
   flash = 0;
+  /** 直近の フレームで 足が 地面に 付いたか（砂ぼこり・重低音足音用） */
+  justStepped = false;
+  sizeClass: 'S' | 'M' | 'L' | 'XL' = 'M';
   private yaw = 0;
+  private yawVel = 0;
+  private stridePhase = 0;
+  private prevStepSin = 0;
+  private prevY = 0;
+  private hasPrevY = false;
+  private recoilX = 0;
+  private recoilZ = 0;
+  private recoilTiltX = 0;
+  private recoilTiltZ = 0;
+  private springYaw = 0;
+  private springPitch = 0;
+  private headYaw = 0;
+  private headPitch = 0;
+  private savedQs: { node: THREE.Object3D; x: number; y: number; z: number; w: number }[] = [];
+  private savedQCount = 0;
   private shown = 1;
   /** 体の 一部の エフェクト（炎・光の 粒 など。表に ある 種族だけ） */
   private fx: PartFx | null = null;
@@ -221,6 +254,51 @@ export class ModelView {
     prepareSpeciesFx(speciesId, root, height);
   }
   static hasModel(id: string): boolean { return delivered.has(id); }
+
+  private cacheSockets(obj: THREE.Object3D): void {
+    this.sockets.clear();
+    obj.traverse((o) => {
+      if (o.name && SOCKET_NAMES.has(o.name) && !this.sockets.has(o.name)) {
+        this.sockets.set(o.name, o);
+      }
+    });
+  }
+
+  /** ソケットの 世界座標を out に 書き出す（無ければ 体格からの 近似位置を 入れて false） */
+  socketWorldPos(name: 'mouth' | 'hit_center' | 'ground' | 'overhead', out: THREE.Vector3): boolean {
+    const node = this.sockets.get(name);
+    if (node) {
+      this.group.updateMatrixWorld(true);
+      node.getWorldPosition(out);
+      return true;
+    }
+    const p = this.group.position;
+    if (name === 'ground') {
+      out.set(p.x, p.y, p.z);
+    } else if (name === 'overhead') {
+      out.set(p.x, p.y + this.height + this.hover + 0.35, p.z);
+    } else if (name === 'mouth') {
+      const fwd = this.height * 0.32;
+      out.set(p.x + Math.sin(this.yaw) * fwd, p.y + this.hover + this.height * 0.68, p.z + Math.cos(this.yaw) * fwd);
+    } else {
+      out.set(p.x, p.y + this.hover + this.height * 0.55, p.z);
+    }
+    return false;
+  }
+
+  /** 被弾方向の 物理反動インパルスを 与える（ボスや アーマー状態でも 効く） */
+  applyHitImpulse(dirX: number, dirZ: number, strength: number): void {
+    const len = Math.hypot(dirX, dirZ) || 1;
+    const wx = dirX / len, wz = dirZ / len;
+    const c = Math.cos(-this.yaw), s = Math.sin(-this.yaw);
+    const lx = wx * c - wz * s;
+    const lz = wx * s + wz * c;
+    const mag = Math.min(0.45, Math.max(0.06, strength));
+    this.recoilX = Math.max(-0.42, Math.min(0.42, this.recoilX + lx * mag));
+    this.recoilZ = Math.max(-0.42, Math.min(0.42, this.recoilZ + lz * mag));
+    this.recoilTiltX = Math.max(-0.34, Math.min(0.34, this.recoilTiltX + lz * mag * 0.8));
+    this.recoilTiltZ = Math.max(-0.34, Math.min(0.34, this.recoilTiltZ - lx * mag * 0.7));
+  }
 
   private bindClips(obj: THREE.Object3D, clips: THREE.AnimationClip[]): void {
     if (!clips || clips.length === 0) return;
@@ -274,6 +352,14 @@ export class ModelView {
     this.humanClipTimer = duration;
   }
 
+  /** モンスターの単発感情・咆哮クリップ（roar / happy / eat など）を再生する */
+  triggerMonsterClip(name: string, duration = 1.0): void {
+    if (!this.mixer || !this.actions.has(name)) return;
+    this.monsterClip = name;
+    this.monsterClipT = duration;
+    this.playClip(name, 1.0, 0.08, true);
+  }
+
   static forSpecies(sp: SpeciesDef): ModelView {
     const d = delivered.get(sp.id);
     if (d) {
@@ -282,11 +368,13 @@ export class ModelView {
       const H = SIZE_HEIGHT[sp.size];
       const k = H / Math.max(0.01, d.height - d.hover);
       const v = new ModelView(null, H + d.hover * k, 0);
+      v.sizeClass = sp.size;
       v.floats = d.hover > 0;
       const obj = cloneModel(d.root);
       obj.scale.multiplyScalar(k);
       v.adopt(obj, true);
       v.body.add(obj);
+      v.cacheSockets(obj);
       v.bindClips(obj, d.clips);
       const parts = findParts(obj);
       if (parts.any) {
@@ -298,7 +386,9 @@ export class ModelView {
     }
     let g = geoCache.get(sp.id);
     if (!g) { g = creatureGeometry(sp); geoCache.set(sp.id, g); }
-    return new ModelView(g.geo, g.height, g.hover);
+    const v = new ModelView(g.geo, g.height, g.hover);
+    v.sizeClass = sp.size;
+    return v;
   }
 
   /** 読みこんだ モデルの 材質を 自分用に 写し、近く用・遠く用の 形を 覚える */
@@ -334,24 +424,53 @@ export class ModelView {
     for (const o of this.low) o.visible = far;
   }
 
-  /** 位置と 向きを 置く（向きは なめらかに 追う） */
-  place(x: number, y: number, z: number, fx: number, fz: number, dt: number): void {
+  /** 位置と 向きを 置く（体格・ボス別の 重厚な 旋回慣性で なめらかに 追う） */
+  place(x: number, y: number, z: number, fx: number, fz: number, dt: number, boss = false): void {
     this.group.position.set(x, y, z);
     const want = Math.atan2(fx, fz);
     let d = want - this.yaw;
     while (d > Math.PI) d -= Math.PI * 2;
     while (d < -Math.PI) d += Math.PI * 2;
-    this.yaw += d * Math.min(1, dt * 18);
+    const turnRate = boss ? 5.5
+      : this.sizeClass === 'XL' ? 6.8
+      : this.sizeClass === 'L' ? 9.5
+      : this.sizeClass === 'S' ? 21
+      : 15;
+    const step = d * Math.min(1, dt * turnRate);
+    this.yaw += step;
+    const instVel = dt > 0.0001 ? Math.max(-6, Math.min(6, step / dt)) : 0;
+    this.yawVel += (instVel - this.yawVel) * Math.min(1, dt * 10);
     this.group.rotation.y = this.yaw;
   }
 
-  /** モンスターの 状態から 動きを 付ける */
-  animate(a: Actor, time: number, dt: number): void {
+  /** モンスターの 状態から 動きを 付ける（重厚な 慣性・反動・SpringBone・視線追従・生態クリップ） */
+  animate(
+    a: Actor, time: number, dt: number,
+    opts?: { night?: number; lookAt?: { x: number; y: number; z: number } | null },
+  ): void {
     const b = this.body;
     const rigged = !!this.mixer;
     const damp = rigged ? 0.35 : 1;
-    let sx = 1, sy = 1, sz = 1, py = this.hover + (this.hover > 0 || this.floats ? Math.sin(time * 2.2 + a.id) * 0.08 : 0), pz = 0, rx = 0, rz = 0;
+    let sx = 1, sy = 1, sz = 1;
+    let py = this.hover + (this.hover > 0 || this.floats ? Math.sin(time * 2.2 + a.id) * 0.08 : 0);
+    let pz = 0, rx = 0, rz = 0;
     let show = 1;
+    const bankMag = a.boss ? 0.09 : this.sizeClass === 'XL' ? 0.08 : this.sizeClass === 'L' ? 0.07 : 0.05;
+    rz -= Math.max(-0.22, Math.min(0.22, this.yawVel * bankMag * (rigged ? 0.5 : 1)));
+
+    // 歩調と 接地検出（砂ぼこり・重低音足音・微振動用）
+    this.justStepped = false;
+    if (!this.floats && this.hover <= 0 && a.state === 'idle' && a.moving > 0.18) {
+      this.stridePhase += dt * (7.5 + a.speed * 0.85);
+      const sNow = Math.sin(this.stridePhase);
+      if ((this.prevStepSin > 0 && sNow <= 0) || (this.prevStepSin < 0 && sNow >= 0)) {
+        this.justStepped = true;
+      }
+      this.prevStepSin = sNow;
+    } else {
+      this.prevStepSin = 0;
+    }
+
     if (!rigged) {
       const br = Math.sin(time * 2.4 + a.id * 1.7) * 0.02;
       sy += br; sx -= br * 0.5; sz -= br * 0.5;
@@ -383,13 +502,24 @@ export class ModelView {
       case 'faint': { const k = Math.min(1, a.t / 36); rz = 1.4 * k * damp; show = 1 - k; break; }
       default: break;
     }
+
+    // 被弾方向の 物理反動（減衰スプリング）
+    const decay = Math.exp(-dt * 11);
+    this.recoilX *= decay;
+    this.recoilZ *= decay;
+    this.recoilTiltX *= decay;
+    this.recoilTiltZ *= decay;
+    if (Math.abs(this.recoilX) < 0.001) this.recoilX = 0;
+    if (Math.abs(this.recoilZ) < 0.001) this.recoilZ = 0;
+
     this.shown += (show - this.shown) * Math.min(1, dt * 14);
     const s = Math.max(0.001, this.shown);
     b.scale.set(sx * s, sy * s, sz * s);
-    b.position.set(0, py, pz);
-    b.rotation.set(rx, 0, rz);
+    b.position.set(this.recoilX, py, pz + this.recoilZ);
+    b.rotation.set(rx + this.recoilTiltX, 0, rz + this.recoilTiltZ);
+
     // 当たった ときの 光
-    if (this.flash > 0) this.flash = Math.max(0, this.flash - dt * 5);
+    if (this.flash > 0) this.flash = Math.max(0, this.flash - dt * 6.5);
     const f = this.flash;
     let er = f, eg = f, eb = f * 0.9;
     if (a.state === 'break') { er = 0.35 + f; eg = 0.3 + f; eb = 0.05; }
@@ -406,12 +536,90 @@ export class ModelView {
     }
     for (const m of this.mats) m.emissive.setRGB(er, eg, eb);
 
+    // SpringBone 用 遅れ角の 更新
+    const targetSY = Math.max(-0.35, Math.min(0.35, -this.yawVel * 0.14));
+    const curY = this.group.position.y;
+    const dy = this.hasPrevY ? (curY - this.prevY) : 0;
+    this.prevY = curY;
+    this.hasPrevY = true;
+    const targetSP = Math.max(-0.2, Math.min(0.2, dy * 1.4));
+    const spK = Math.min(1, dt * 8);
+    this.springYaw += (targetSY - this.springYaw) * spK;
+    this.springPitch += (targetSP - this.springPitch) * spK;
+
     if (this.mixer) {
-      this.updateMixer(a, dt);
+      this.restoreSecondary();
+      this.updateMixer(a, dt, time, opts?.night ?? 0);
+      if (this.parts) this.applySecondaryMotion(a, time, dt, opts?.lookAt ?? null);
     } else if (this.parts) {
       this.animateParts(a, time);
+      this.applySecondaryMotion(a, time, dt, opts?.lookAt ?? null);
     }
     this.fx?.update(dt, time, this.far, this.shown < 0.3 || a.state === 'enter');
+  }
+
+  private restoreSecondary(): void {
+    for (let i = 0; i < this.savedQCount; i++) {
+      const s = this.savedQs[i];
+      s.node.quaternion.set(s.x, s.y, s.z, s.w);
+    }
+    this.savedQCount = 0;
+  }
+
+  private saveSecondary(node: THREE.Object3D): void {
+    const q = node.quaternion;
+    const i = this.savedQCount++;
+    if (i < this.savedQs.length) {
+      const s = this.savedQs[i];
+      s.node = node; s.x = q.x; s.y = q.y; s.z = q.z; s.w = q.w;
+    } else {
+      this.savedQs.push({ node, x: q.x, y: q.y, z: q.z, w: q.w });
+    }
+  }
+
+  /** ミキサー更新後の SpringBone 揺れ（尻尾・耳・ヒレ・羽先）と 滑らかな 視線追従 */
+  private applySecondaryMotion(a: Actor, time: number, dt: number, lookAt: { x: number; y: number; z: number } | null): void {
+    const P = this.parts!;
+    const alive = a.state !== 'faint' && a.state !== 'break';
+    if (P.tail.length > 0 && alive) {
+      const sway = Math.sin(time * 3.1 + a.id) * (0.04 + a.moving * 0.06);
+      for (let i = 0; i < P.tail.length; i++) {
+        const w = 1 + i * 0.32;
+        if (this.mixer) this.saveSecondary(P.tail[i].node);
+        rotAdd(P.tail[i], this.springPitch * 0.65 * w, (this.springYaw + sway) * 0.55 * w, 0);
+      }
+    }
+    if (P.tuft.length > 0 && alive) {
+      for (let i = 0; i < P.tuft.length; i++) {
+        const p = P.tuft[i];
+        const flutter = Math.sin(time * 4.2 + a.id + p.k * 1.1) * 0.035;
+        if (this.mixer) this.saveSecondary(p.node);
+        rotAdd(p, this.springPitch * 0.45 + flutter, this.springYaw * 0.35, flutter * 0.5);
+      }
+    }
+    if (P.head.length > 0) {
+      let wantY = 0, wantP = 0;
+      if (lookAt && (a.state === 'idle' || a.state === 'attack')) {
+        const dx = lookAt.x - this.group.position.x;
+        const dz = lookAt.z - this.group.position.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist > 0.6 && dist < 24) {
+          let relY = Math.atan2(dx, dz) - this.yaw;
+          while (relY > Math.PI) relY -= Math.PI * 2;
+          while (relY < -Math.PI) relY += Math.PI * 2;
+          wantY = Math.max(-0.42, Math.min(0.42, relY));
+          const eyeY = this.group.position.y + this.hover + this.height * 0.72;
+          wantP = Math.max(-0.22, Math.min(0.22, -Math.atan2(lookAt.y - eyeY, dist)));
+        }
+      }
+      const lk = Math.min(1, dt * 6.5);
+      this.headYaw += (wantY - this.headYaw) * lk;
+      this.headPitch += (wantP - this.headPitch) * lk;
+      if (Math.abs(this.headYaw) > 0.005 || Math.abs(this.headPitch) > 0.005) {
+        if (this.mixer) this.saveSecondary(P.head[0].node);
+        rotAdd(P.head[0], this.headPitch, this.headYaw, 0);
+      }
+    }
   }
 
   /** モンスターライド騎乗中の 生き生きとした 動き（走行・水上・滑空・飛行・バンク傾き） */
@@ -445,6 +653,7 @@ export class ModelView {
     for (const m of this.mats) m.emissive.setRGB(0, 0, 0);
 
     if (this.mixer) {
+      this.restoreSecondary();
       let clip: string | null = null;
       let speed = 1;
       if (airborne) {
@@ -461,6 +670,14 @@ export class ModelView {
       }
       if (clip) this.playClip(clip, speed, 0.14);
       this.mixer.update(Math.min(dt, 0.05));
+      if (this.parts) {
+        const spK = Math.min(1, dt * 8);
+        this.springYaw += (Math.max(-0.35, Math.min(0.35, -this.yawVel * 0.14)) - this.springYaw) * spK;
+        for (let i = 0; i < this.parts.tail.length; i++) {
+          this.saveSecondary(this.parts.tail[i].node);
+          rotAdd(this.parts.tail[i], 0, this.springYaw * 0.5 * (1 + i * 0.3), 0);
+        }
+      }
     } else if (this.parts) {
       const P = this.parts;
       const step = !airborne && moving > 0.06 ? Math.sin(time * 13) * Math.min(1.1, moving) : 0;
@@ -474,10 +691,11 @@ export class ModelView {
     this.fx?.update(dt, time, this.far, false);
   }
 
-  /** 1,332 種の glTF 骨格モーションを 状態・技の形・種族固有技に 合わせて 再生する */
-  private updateMixer(a: Actor, dt: number): void {
+  /** 1,332 種の glTF 骨格モーションを 状態・技の形・生態・種族固有技に 合わせて 再生する */
+  private updateMixer(a: Actor, dt: number, time: number, night: number): void {
     const stateChanged = a.state !== this.lastState;
     this.lastState = a.state;
+    if (a.state !== 'idle' && this.monsterClipT > 0) this.monsterClipT = 0;
     let clip: string | null = null;
     let speed = 1;
     let fade = 0.11;
@@ -544,10 +762,20 @@ export class ModelView {
         break;
       }
       default:
-        if (a.moving > 0.07) {
+        if (this.monsterClipT > 0 && this.monsterClip) {
+          this.monsterClipT = Math.max(0, this.monsterClipT - dt);
+          clip = this.monsterClip;
+          fade = 0.1;
+        } else if (a.moving > 0.07) {
           clip = this.pickClip('fly_loop', 'swim_dash', 'spirit_glide', 'move', 'idle');
           speed = 0.85 + Math.min(0.65, a.moving * 0.5);
           fade = 0.14;
+        } else if (a.side !== 0 && !a.engaged && !a.boss && night > 0.55 && this.hasClip('sleep_loop')) {
+          clip = 'sleep_loop';
+          fade = 0.25;
+        } else if (a.side !== 0 && !a.engaged && !a.boss && ((time + a.id * 7.3) % 18) < 3.6 && this.hasClip('eat')) {
+          clip = 'eat';
+          fade = 0.22;
         } else {
           clip = this.pickClip('idle');
           fade = 0.16;
@@ -613,32 +841,52 @@ export class ModelView {
     for (const p of P.tuft) rot1(p, Math.sin(time * 2.3 + p.k * 1.3) * 0.1 + step * 0.12, 0, Math.sin(time * 1.9 + p.k * 2.1) * 0.08);
   }
 
-  /** 人（主人公・トレーナー）の 動き（riding 時は 跨がり前傾＋バンク追従） */
-  animateHuman(moving: number, time: number, dt = 1 / 60, riding?: { bank: number; airborne: boolean }): void {
+  /** 人（主人公・トレーナー）の 動き（ライド種別・しゃがみ隠密・単発アクションに対応） */
+  animateHuman(
+    moving: number, time: number, dt = 1 / 60,
+    opts?: { bank?: number; airborne?: boolean; rideKind?: 'land' | 'water' | 'glide' | 'fly'; crouching?: boolean },
+  ): void {
+    const riding = !!opts?.rideKind || opts?.airborne !== undefined || opts?.bank !== undefined;
     if (riding) {
+      const bank = opts?.bank ?? 0;
+      const airborne = !!opts?.airborne;
+      const rk = opts?.rideKind ?? 'land';
       if (this.mixer) {
-        this.playClip('idle', 1, 0.15);
+        const want = (airborne || rk === 'fly' || rk === 'glide' || (rk === 'land' && moving > 0.6))
+          ? this.pickClip('ride_lean', 'ride_sit', 'idle')
+          : rk === 'water'
+          ? this.pickClip('ride_stand', 'ride_sit', 'idle')
+          : this.pickClip('ride_sit', 'idle');
+        if (want) this.playClip(want, moving > 0.05 ? 1.05 : 1, 0.16);
         this.mixer.update(Math.min(dt, 0.05));
       }
-      this.body.position.y = riding.airborne ? Math.sin(time * 5.2) * 0.08 : Math.abs(Math.sin(time * 13)) * 0.06 * Math.min(1, moving);
-      this.body.rotation.set(riding.airborne ? 0.24 : 0.16 + Math.min(1, moving) * 0.08, 0, -riding.bank * (riding.airborne ? 0.35 : 0.2));
+      this.body.position.y = airborne ? Math.sin(time * 5.2) * 0.08 : Math.abs(Math.sin(time * 13)) * 0.06 * Math.min(1, moving);
+      this.body.rotation.set(airborne ? 0.24 : 0.16 + Math.min(1, moving) * 0.08, 0, -bank * (airborne ? 0.35 : 0.2));
       return;
     }
     this.body.rotation.z = 0;
+    const crouching = !!opts?.crouching;
     if (this.mixer) {
       if (this.humanClipTimer > 0) {
         this.humanClipTimer = Math.max(0, this.humanClipTimer - dt);
+      } else if (crouching) {
+        const want = moving > 0.05
+          ? (this.pickClip('crouch_move', 'move', 'idle') ?? 'idle')
+          : (this.pickClip('crouch_idle', 'idle') ?? 'idle');
+        this.playClip(want, moving > 0.05 ? 0.9 : 1, 0.16);
       } else {
         const want = moving > 0.05 ? (this.pickClip('move', 'idle') ?? 'idle') : 'idle';
         this.playClip(want, moving > 0.05 ? 1.1 : 1, 0.14);
       }
-      this.body.position.y = moving > 0.05 ? Math.abs(Math.sin(time * 11)) * 0.03 : 0;
-      this.body.rotation.x = moving > 0.05 ? 0.05 : 0;
+      const hasCrouchClip = this.hasClip('crouch_idle') || this.hasClip('crouch_move');
+      const crouchDip = crouching && !hasCrouchClip ? -0.14 : 0;
+      this.body.position.y = (moving > 0.05 ? Math.abs(Math.sin(time * 11)) * 0.03 : 0) + crouchDip;
+      this.body.rotation.x = crouching ? 0.14 : (moving > 0.05 ? 0.05 : 0);
       this.mixer.update(Math.min(dt, 0.05));
       return;
     }
-    this.body.position.y = moving > 0.05 ? Math.abs(Math.sin(time * 11)) * 0.07 : Math.sin(time * 2) * 0.01;
-    this.body.rotation.x = moving > 0.05 ? 0.12 : 0;
+    this.body.position.y = (moving > 0.05 ? Math.abs(Math.sin(time * 11)) * 0.07 : Math.sin(time * 2) * 0.01) + (crouching ? -0.14 : 0);
+    this.body.rotation.x = crouching ? 0.22 : (moving > 0.05 ? 0.12 : 0);
     const P = this.parts;
     if (!P) return;
     const step = moving > 0.05 ? Math.sin(time * 11) * Math.min(1, moving) : 0;
@@ -655,6 +903,7 @@ export class ModelView {
     const obj = cloneModel(d.root);
     v.adopt(obj, false, tint);
     v.body.add(obj);
+    v.cacheSockets(obj);
     v.bindClips(obj, d.clips);
     const parts = findParts(obj);
     if (parts.any) v.parts = parts;

@@ -9,7 +9,7 @@ import { TYPE_COLORS, type TypeId } from '../sim/types';
 
 const BASE = import.meta.env.BASE_URL;
 const MAX_FLIPBOOKS = 32;
-const MAX_MESH_FX = 24;
+const MAX_MESH_FX = 32;
 const MAX_3D_SHOTS = 24;
 
 const flipVert = /* glsl */ `
@@ -254,20 +254,51 @@ export class VfxManager {
     slot.holder.visible = true;
   }
 
-  /** 攻撃開始時のモーション同期 3D + 2D VFX */
-  onAttack(move: ActionMove, x: number, y: number, z: number, dx: number, dz: number, ax: number, az: number, actorH: number): void {
+  /** 溜め・予備動作の チャージオーラ（power >= 55 や長めの発生フレーム用） */
+  onCharge(type: TypeId, x: number, y: number, z: number, power: number): void {
+    const tint = this.tmpColor.set(TYPE_COLORS[type]).getHex();
+    if (power >= 80 && this.fxModels.has('fx_aura_enrage')) {
+      this.playMesh('fx_aura_enrage', x, y + 0.08, z, 0, { dur: 0.52, s0: 0.72, s1: 1.55, spinY: 6.5, tint });
+    } else {
+      this.playMesh('fx_charge_aura', x, y + 0.1, z, 0, { dur: 0.44, s0: 0.75, s1: 1.45, spinY: 5, tint });
+    }
+    this.playFlipbook('fx_buff_aura', x, y + 0.7, z, 1.3, 2.2, 0.36, tint, 0.45);
+  }
+
+  /** 咆哮・遭遇時の 音圧リング */
+  onRoar(x: number, y: number, z: number, yaw = 0, tint = 0xffa842): void {
+    if (this.fxModels.has('fx_roar_rings')) {
+      this.playMesh('fx_roar_rings', x, y + 0.35, z, yaw, { dur: 0.55, s0: 0.65, s1: 2.35, tint });
+    } else {
+      this.playMesh('fx_shockwave_ring', x, y + 0.3, z, yaw, { dur: 0.48, s0: 0.7, s1: 2.8, tint });
+    }
+  }
+
+  /** 攻撃開始時のモーション同期 3D + 2D VFX（origin が あれば 口元ソケット座標を 使う） */
+  onAttack(
+    move: ActionMove, x: number, y: number, z: number, dx: number, dz: number, ax: number, az: number, actorH: number,
+    origin?: { x: number; y: number; z: number },
+  ): void {
     const yaw = Math.atan2(dx, dz);
-    const tint = new THREE.Color(TYPE_COLORS[move.type]).getHex();
+    const tint = this.tmpColor.set(TYPE_COLORS[move.type]).getHex();
     const sk = move.shape.kind;
+    const ox = origin ? origin.x : x + dx * 0.5;
+    const oy = origin ? origin.y : y + actorH * 0.58;
+    const oz = origin ? origin.z : z + dz * 0.5;
 
     if (move.power >= 80) {
-      this.playMesh('fx_charge_aura', x, y + 0.1, z, yaw, { dur: 0.45, s0: 0.8, s1: 1.6, spinY: 5, tint });
+      this.playMesh(this.fxModels.has('fx_aura_enrage') ? 'fx_aura_enrage' : 'fx_charge_aura', x, y + 0.1, z, yaw, { dur: 0.48, s0: 0.8, s1: 1.65, spinY: 5.5, tint });
     }
     switch (sk) {
       case 'arc': {
         const heavy = (move.combo === 3) || move.power >= 55;
         const px = x + dx * (move.shape.range * 0.45);
         const pz = z + dz * (move.shape.range * 0.45);
+        if (heavy && this.fxModels.has('fx_slash_wave')) {
+          this.playMesh('fx_slash_wave', px, y + actorH * 0.48, pz, yaw, {
+            dur: 0.38, s0: move.shape.range * 0.38, s1: move.shape.range * 0.82, vx: dx * 3.5, vz: dz * 3.5, tint,
+          });
+        }
         this.playMesh(heavy ? 'fx_slash_twin' : 'fx_slash_crescent', px, y + actorH * 0.52, pz, yaw, {
           dur: 0.34, s0: move.shape.range * 0.35, s1: move.shape.range * 0.65, spinY: heavy ? 7 : 5, tint,
         });
@@ -281,12 +312,18 @@ export class VfxManager {
         this.playFlipbook('fx_dash_dust', x, y + 0.5, z, 1.4, 2.2, 0.38, undefined, 0.25);
         break;
       }
+      case 'shot': {
+        // 発射ソケット（口元）の マズルフラッシュ
+        this.playFlipbook(TYPE_FLIPBOOK[move.type], ox, oy, oz, 0.85, 1.55, 0.24, tint, 0.05);
+        break;
+      }
       case 'beam': {
         const len = move.shape.length;
-        this.playMesh('fx_beam_cannon', x + dx * 0.8, y + actorH * 0.55, z + dz * 0.8, yaw, {
+        this.playMesh('fx_beam_cannon', ox, oy, oz, yaw, {
           dur: 0.52, s0: [0.8, 0.8, len * 0.35], s1: [1.3, 1.3, len * 0.55], spinZ: 8, tint,
         });
-        this.playFlipbook(TYPE_FLIPBOOK[move.type], x + dx * (len * 0.45), y + actorH * 0.55, z + dz * (len * 0.45), 2.0, 3.2, 0.46, tint, 0.1);
+        this.playFlipbook(TYPE_FLIPBOOK[move.type], ox, oy, oz, 1.4, 2.4, 0.32, tint, 0.05);
+        this.playFlipbook(TYPE_FLIPBOOK[move.type], x + dx * (len * 0.45), oy, z + dz * (len * 0.45), 2.0, 3.2, 0.46, tint, 0.1);
         break;
       }
       case 'ring': {
@@ -294,6 +331,12 @@ export class VfxManager {
         this.playMesh(move.type === 'flying' ? 'fx_tornado_funnel' : 'fx_shockwave_ring', x, y + 0.25, z, yaw, {
           dur: 0.48, s0: r * 0.2, s1: r * 0.72, spinY: 6, tint,
         });
+        if (this.fxModels.has('fx_ground_crater') && (move.type === 'ground' || move.type === 'rock' || move.type === 'fighting' || move.power >= 75)) {
+          this.playMesh('fx_ground_crater', x, y + 0.06, z, yaw, { dur: 0.72, s0: r * 0.28, s1: r * 0.62, tint });
+        }
+        if (this.fxModels.has('fx_roar_rings') && (move.type === 'dragon' || move.type === 'dark' || move.type === 'ghost' || move.type === 'fairy' || move.type === 'psychic' || move.power >= 70)) {
+          this.playMesh('fx_roar_rings', x, y + 0.35, z, yaw, { dur: 0.52, s0: r * 0.22, s1: r * 0.6, tint });
+        }
         if (move.power >= 80) {
           this.playMesh('fx_ult_pillar', x, y + 0.1, z, yaw, { dur: 0.55, s0: [0.8, 0.5, 0.8], s1: [1.5, 1.4, 1.5], spinY: 4, tint });
         }
@@ -302,6 +345,9 @@ export class VfxManager {
       }
       case 'spot': {
         const r = move.shape.radius;
+        if (this.fxModels.has('fx_ground_crater') && move.power >= 65) {
+          this.playMesh('fx_ground_crater', ax, y + 0.06, az, yaw, { dur: 0.78, s0: r * 0.3, s1: r * 0.68, tint });
+        }
         this.playMesh(move.type === 'rock' || move.type === 'ground' || move.type === 'ice' ? 'fx_trap_spikes' : 'fx_meteor_core', ax, y + 0.2, az, yaw, {
           dur: 0.54, s0: r * 0.28, s1: r * 0.65, spinY: 4, rise: 0.15, tint,
         });
@@ -322,7 +368,7 @@ export class VfxManager {
   }
 
   onHit(type: TypeId, x: number, y: number, z: number, eff: number, crit: boolean): void {
-    const tint = new THREE.Color(TYPE_COLORS[type]).getHex();
+    const tint = this.tmpColor.set(TYPE_COLORS[type]).getHex();
     const s = crit ? 2.4 : eff > 1 ? 2.0 : eff < 1 ? 1.0 : 1.5;
     this.playFlipbook(TYPE_FLIPBOOK[type], x, y, z, s * 0.7, s * 1.3, 0.38, tint, 0.25);
     if (crit || eff > 1) {
@@ -331,6 +377,9 @@ export class VfxManager {
   }
 
   onBreak(x: number, y: number, z: number): void {
+    if (this.fxModels.has('fx_ground_crater')) {
+      this.playMesh('fx_ground_crater', x, y + 0.08, z, 0, { dur: 0.85, s0: 0.8, s1: 2.3, tint: 0xffd258 });
+    }
     this.playMesh('fx_shockwave_ring', x, y + 0.2, z, 0, { dur: 0.55, s0: 0.7, s1: 3.4, spinY: 6, tint: 0xffe060 });
     this.playFlipbook('fx_break_stars', x, y + 1.1, z, 2.0, 3.2, 0.58, undefined, 0.4);
   }
@@ -365,6 +414,12 @@ export class VfxManager {
   }
 
   onEnrage(x: number, y: number, z: number): void {
+    if (this.fxModels.has('fx_aura_enrage')) {
+      this.playMesh('fx_aura_enrage', x, y + 0.08, z, 0, { dur: 0.95, s0: 0.95, s1: 2.55, spinY: 7, tint: 0xff3b28 });
+    }
+    if (this.fxModels.has('fx_roar_rings')) {
+      this.playMesh('fx_roar_rings', x, y + 0.45, z, 0, { dur: 0.72, s0: 0.85, s1: 3.1, tint: 0xff5a2c });
+    }
     this.playMesh('fx_ult_pillar', x, y + 0.1, z, 0, { dur: 0.9, s0: [1.1, 0.6, 1.1], s1: [2.8, 2.4, 2.8], spinY: 7, tint: 0xff3b28 });
     this.playMesh('fx_shockwave_ring', x, y + 0.25, z, 0, { dur: 0.65, s0: 0.9, s1: 4.4, spinY: 5, tint: 0xff6830 });
     this.playFlipbook('fx_ult_nova', x, y + 1.4, z, 2.5, 4.4, 0.7, 0xff4422, 0.35);
