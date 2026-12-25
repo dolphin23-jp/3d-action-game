@@ -28,4 +28,8 @@
 - 三面図の 3 視点分割（`split_views_pocket_free`）では、`binary_closing` + `binary_fill_holes` を使わず外周 BFS 後に暗色輪郭で囲まれた閉じた背景色ポケット（指とコートの隙間や鞄ストラップ下）を背景として抜き、外周 2px のアンチエイリアス混色を削ってから RGB を外側へ EDT 拡張すると白縁ハローが完全に消える。
 - トゥーン陰影の明暗境界（ターミネータ）と背面押し出し輪郭線のガタつきを抑えるには、UV シームを 3D 座標で一時溶接した隣接グラフ上で足裏・スウォッチ・FX ボーンをロックした体積保持 Taubin 平滑化（`λ=0.36, μ=-0.375`）と角度×面積重み付き溶接法線を適用するのが有効（`art/src/gen3d/polish_all_monsters.py`）。
 - 全 307 モデルのディープリグ＆モーション一括焼き込みは `art/src/gen3d/upgrade_all_deep_rigs_and_motions.py` で冪等に再実行でき、`catalog_233.json` と `SPECIES_SPEC` から全 294 モンスターの真の解剖学アーキタイプ・種族値連動パラメータ・生態／感情クリップ（`sleep_loop`, `eat`, `roar`, `happy`）および人間 13 種の騎乗／隠密クリップ（`ride_sit`, `ride_lean`, `ride_stand`, `crouch_idle`, `crouch_move`）を生成して `MOTION_CATALOG.json`（v4）を更新する。
+- シームレス 1024×1024 地形テクスチャは周期的 Voronoi・剰余ラップ配置（例: `c_mod = c % cols`）で境界誤差を抑え、生成直後に 2×2 タイルプレビューで縦横の継ぎ目を目視確認する（`art/src/terrain/gen_terrain_textures.py`）。
+- 複数の生成スクリプト（`p3_props` 等）が `art/jobs/*.yaml` 管理済みの小物（`prop_tent.glb` 等）を上書きしないよう、非管理 ID のみをビルダー配列に残す。
+- 尾が体下で非対称に巻く浮遊種（`tonboryu`）は `finish_highdef.py` の下端 14% 基準 X 中心が偏るため、全体幅中心 `cx_full` の ±8% 以内へクランプ（乖離 10% 超時は全体幅中心採用）して原点ずれを防ぐ。
+- Phase 2 SDF v3（`art/src/phase2/build_phase2_monster.py --only-sdf`）では 512px 鮮鋭化＋1024×1024 アトラス＋最外縁 `w_side -> 1.0` の完全体色収束により前後半球の継ぎ目を解消しつつ、既存 Hunyuan3D 1024px 種（`SPECIES_SPEC` 掲載種を含む）を保護する。
 

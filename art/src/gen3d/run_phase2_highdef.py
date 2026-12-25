@@ -115,6 +115,16 @@ SPECIES_SPEC = {
     "tsukumobina":  dict(height=1.60, tris=8000, arch="biped_cute",      rig_style="biped_tail",   rebake="front_back",         hover=0.0, uniques=["joy_twirl", "spirit_glide"]),
     "gokousou":     dict(height=1.75, tris=8200, arch="spirit_floater",  rig_style="floater_arms", rebake="front_back",         hover=0.0, uniques=["spirit_glide", "pulse_rise"]),
     "gouriki":      dict(height=1.90, tris=8400, arch="biped_heavy",     rig_style="biped_tail",   rebake="front_back",         hover=0.0, uniques=["chest_drum", "earth_stomp"]),
+    # ── Batch 4 Wave 7: 最終ゾーン・ストーリー・レース参照 9 種 (全主要種 100% Hunyuan3D 化) ──
+    "tsurugiuo":    dict(height=2.46, tris=8600, arch="biped_heavy",     rig_style="biped_tail",   rebake="front_back",         hover=0.0, uniques=["blade_combo", "swim_dash"]),
+    "bugakuhime":   dict(height=1.50, tris=8200, arch="biped_agile",     rig_style="biped_tail",   rebake="front_back",         hover=0.0, uniques=["joy_twirl", "spirit_glide"]),
+    "gangaze":      dict(height=1.50, tris=8200, arch="hopper_blob",     rig_style="floater_tuft", rebake="front_back",         hover=0.0, uniques=["pulse_rise", "earth_stomp"]),
+    "tonboryu":     dict(height=1.80, tris=8400, arch="winged_dragon",   rig_style="winged_dragon",rebake="front_back",         hover=0.0, uniques=["takeoff", "fly_loop", "land", "dive_attack"]),
+    "sangohime":    dict(height=1.50, tris=8200, arch="hopper_blob",     rig_style="floater_tuft", rebake="front_back",         hover=0.0, uniques=["swim_dash", "joy_twirl"]),
+    "zeppeki":      dict(height=1.50, tris=8400, arch="quadruped_heavy", rig_style="quadruped",    rebake="body_side_head_fb",  hover=0.0, uniques=["earth_stomp", "pounce"]),
+    "hanasakainu":  dict(height=1.00, tris=8000, arch="quadruped_heavy", rig_style="quadruped",    rebake="body_side_head_fb",  hover=0.0, uniques=["pounce", "joy_twirl"]),
+    "gakeko":       dict(height=0.60, tris=7600, arch="quadruped_agile", rig_style="quadruped",    rebake="body_side_head_fb",  hover=0.0, uniques=["pounce", "joy_twirl"]),
+    "umimou":       dict(height=0.55, tris=7600, arch="quadruped_agile", rig_style="quadruped",    rebake="front_back",         hover=0.0, uniques=["swim_dash", "joy_twirl"]),
 }
 
 

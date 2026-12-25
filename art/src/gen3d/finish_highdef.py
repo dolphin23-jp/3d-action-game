@@ -260,7 +260,13 @@ def main():
     body_h = TARGET_H
     s = body_h / max(1e-6, (zmax - zmin))
     low = co[co[:, 2] < zmin + (zmax - zmin) * 0.14]
+    cx_full = float((co[:, 0].min() + co[:, 0].max()) / 2.0)
+    w_full = float(co[:, 0].max() - co[:, 0].min())
     cx = float((low[:, 0].min() + low[:, 0].max()) / 2.0)
+    if (rig and rig.get("center_x_full")) or abs(cx - cx_full) > w_full * 0.10:
+        cx = cx_full
+    else:
+        cx = max(cx_full - w_full * 0.08, min(cx_full + w_full * 0.08, cx))
     cy = float((co[:, 1].min() + co[:, 1].max()) / 2.0)
     for v in ob.data.vertices:
         v.co = Vector(((v.co.x - cx) * s, (v.co.y - cy) * s, (v.co.z - zmin) * s + hover_m))
@@ -347,7 +353,13 @@ def main():
         co = np.array([v.co[:] for v in ob.data.vertices])
         zmin2 = float(co[:, 2].min())
         low2 = co[co[:, 2] < zmin2 + body_h * 0.14]
+        cx2_full = float((co[:, 0].min() + co[:, 0].max()) / 2.0)
+        w2_full = float(co[:, 0].max() - co[:, 0].min())
         cx2 = float((low2[:, 0].min() + low2[:, 0].max()) / 2.0)
+        if (rig and rig.get("center_x_full")) or abs(cx2 - cx2_full) > w2_full * 0.10:
+            cx2 = cx2_full
+        else:
+            cx2 = max(cx2_full - w2_full * 0.08, min(cx2_full + w2_full * 0.08, cx2))
         cy2 = float((co[:, 1].min() + co[:, 1].max()) / 2.0)
         for v in ob.data.vertices:
             v.co = Vector((v.co.x - cx2, v.co.y - cy2, v.co.z - zmin2 + hover_m))
