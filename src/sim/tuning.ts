@@ -6,7 +6,7 @@ export const HZ = 60;
 
 export const TUNE = {
   /** 体力係数 k（最大 HP に 掛ける。DESIGN §4.8） */
-  hpK: 3,
+  hpK: 2.65,
   /** 野生（群れで 出る）の HP に さらに 掛ける。数で 来るので、1 体は 早く 倒せる */
   wildHpK: 0.6,
   /** ヌシの HP に さらに 掛ける */
@@ -27,6 +27,7 @@ export const TUNE = {
   dodgeCharges: 2,
   dodgeRegen: 150,
   justDodgeCdCut: 60,
+  justDodgeCounterFrames: 210,
 
   // 交代
   swapCd: 360,

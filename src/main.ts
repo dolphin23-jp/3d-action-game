@@ -42,7 +42,16 @@ try {
           const sp = SPECIES[lead?.species]?.name ?? '相棒';
           const zn = ZONES[sv.zone]?.name ?? sv.zone;
           const got = Object.values(sv.dex).filter((v) => v >= 2).length;
-          b.innerHTML = `<b>枠 ${idx + 1}${active ? ' ★' : ''}</b> ${sp} Lv${lead?.level ?? 1}<br><small style="opacity:.8">${zn} ／ 捕獲 ${got}</small>`;
+          const badges = ['badge_wakaba', 'badge_hyousetsu', 'badge_kokuen'].filter((k) => !!sv.flags[k]).length;
+          const mins = Math.floor((sv.time ?? 0) / 60);
+          const hh = Math.floor(mins / 60);
+          const mm = String(mins % 60).padStart(2, '0');
+          const crowns = [
+            sv.flags.game_cleared ? '👑' : '',
+            sv.flags.npc_sky_spire_master ? '⭐' : '',
+            sv.flags.colosseum_clear ? '⚔' : '',
+          ].join('');
+          b.innerHTML = `<b>枠 ${idx + 1}${active ? ' ★' : ''}${crowns ? ` <span class="slot-crowns">${crowns}</span>` : ''}</b> ${sp} Lv${lead?.level ?? 1}<br><small style="opacity:.82">${zn} ／ 証${badges} ／ ${got}/294 ／ ${hh}:${mm}</small>`;
         } else {
           b.innerHTML = `<b>枠 ${idx + 1}${active ? ' ★' : ''}</b><br><small style="opacity:.7">あきスロット</small>`;
         }

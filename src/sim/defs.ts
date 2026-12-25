@@ -145,13 +145,13 @@ const M = (m: ActionMove): ActionMove => m;
 export const MOVES: Record<string, ActionMove> = {
   // ── くさ ──
   happa_tobashi: M({
-    id: 'happa_tobashi', name: 'はっぱとばし', type: 'grass', category: 'special', power: 40,
-    startup: 12, active: 1, recovery: 16, cancelFrom: 8, cooldown: 240,
-    shape: { kind: 'shot', speed: 21, radius: 0.35, range: 18, count: 3, spreadDeg: 13 }, poise: 6,
+    id: 'happa_tobashi', name: 'はっぱとばし', type: 'grass', category: 'special', power: 44,
+    startup: 11, active: 1, recovery: 15, cancelFrom: 8, cooldown: 195,
+    shape: { kind: 'shot', speed: 22, radius: 0.38, range: 18, count: 3, spreadDeg: 8 }, poise: 7,
   }),
   tsuru_nagi: M({
     id: 'tsuru_nagi', name: 'つるなぎ', type: 'grass', category: 'physical', power: 60,
-    startup: 14, active: 5, recovery: 22, cancelFrom: 12, cooldown: 300,
+    startup: 12, active: 5, recovery: 20, cancelFrom: 11, cooldown: 240,
     shape: { kind: 'arc', range: 3.4, halfDeg: 75 }, stepIn: 1.2, poise: 16,
   }),
   nekko_tsuki: M({
@@ -161,8 +161,8 @@ export const MOVES: Record<string, ActionMove> = {
   }),
   komorebi: M({
     id: 'komorebi', name: 'こもれび', type: 'grass', category: 'status', power: 0,
-    startup: 30, active: 1, recovery: 20, cooldown: 1500,
-    shape: { kind: 'self' }, poise: 0, effects: [{ kind: 'heal', frac: 0.25 }],
+    startup: 26, active: 1, recovery: 16, cooldown: 1080,
+    shape: { kind: 'self' }, poise: 0, effects: [{ kind: 'heal', frac: 0.3 }, { kind: 'boost', who: 'self', stat: 'spa', stages: 1 }],
   }),
   tsuno_tsuki: M({
     id: 'tsuno_tsuki', name: 'つのつき', type: 'grass', category: 'physical', power: 50,
@@ -593,7 +593,7 @@ type Learn = readonly (readonly [number, string])[];
 
 /** 進化の 系統ごとの「レベルで 覚える 技」 */
 const L: Record<string, Learn> = {
-  ponha: [[1, 'happa_tobashi'], [7, 'tsuru_nagi'], [13, 'komorebi'], [18, 'nekko_tsuki'], [26, 'gabutto_hitokami'], [36, 'yami_uchi'], [42, 'donguri_hou']],
+  ponha: [[1, 'happa_tobashi'], [7, 'tsuru_nagi'], [13, 'komorebi'], [16, 'gabutto_hitokami'], [20, 'nekko_tsuki'], [32, 'yami_uchi'], [40, 'donguri_hou']],
   hokuchi: [[1, 'hinoko_bashiri'], [7, 'moeru_kakeashi'], [13, 'isami_mai'], [18, 'hidaruma_tackle'], [24, 'honoo_no_wa'], [36, 'hagane_issen'], [42, 'kaen_kobushi']],
   pachahashi: [[1, 'awa_dama'], [7, 'mizukiri_yaiba'], [13, 'shibuki_dash'], [18, 'oonami_zabun'], [26, 'suiryuu_hou'], [36, 'rakurai'], [42, 'uzumaki_hadou']],
   kororin: [[1, 'zutsuki_dash'], [8, 'subashiko_attack'], [14, 'gabutto_hitokami'], [18, 'mamori_kamae'], [24, 'moushin'], [32, 'doshin_doshin']],
@@ -672,7 +672,7 @@ type Row = [id: string, name: string, types: TypeId[], base: SpeciesDef['base'],
 const ROWS: Row[] = [
   // 最初の 3 匹
   ['ponha', 'ポンハ', ['grass'], [50, 52, 48, 60, 55, 45], 'S', 'biped', 'melee', 'ponha', 45, 62, 'medium_slow', ['bakedanu', 16]],
-  ['bakedanu', 'バケダヌ', ['grass'], [65, 72, 63, 75, 70, 60], 'M', 'biped', 'melee', 'ponha', 45, 142, 'medium_slow', ['oobake', 36]],
+  ['bakedanu', 'バケダヌ', ['grass'], [66, 78, 64, 78, 70, 66], 'M', 'biped', 'melee', 'ponha', 45, 142, 'medium_slow', ['oobake', 36]],
   ['oobake', 'オオバケ', ['grass', 'dark'], [82, 114, 76, 104, 76, 78], 'L', 'biped', 'melee', 'ponha', 45, 265, 'medium_slow'],
   ['hokuchi', 'ホクチ', ['fire'], [44, 58, 42, 55, 45, 65], 'S', 'biped', 'melee', 'hokuchi', 45, 62, 'medium_slow', ['hiitachi', 16]],
   ['hiitachi', 'ヒイタチ', ['fire'], [58, 80, 55, 68, 58, 86], 'M', 'quadruped', 'melee', 'hokuchi', 45, 142, 'medium_slow', ['hibanagiri', 36]],

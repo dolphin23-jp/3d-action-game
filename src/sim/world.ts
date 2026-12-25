@@ -186,7 +186,7 @@ export class World {
       maxHp, hp: maxHp, maxPoise, poise: maxPoise, poiseDelay: 0, breakResist: 0,
       x: 0, z: 0, fx: 0, fz: 1, moving: 0,
       onField: false, fainted: false, state: 'bench', t: 0, attack: null, combo: 0,
-      cd: [0, 0, 0, 0], dodges: TUNE.dodgeCharges, dodgeRegen: 0, ddx: 0, ddz: 1, invul: 0, staggerImmune: 0,
+      cd: [0, 0, 0, 0], dodges: TUNE.dodgeCharges, dodgeRegen: 0, ddx: 0, ddz: 1, invul: 0, staggerImmune: 0, counterT: 0,
       boosts: { atk: 0, def: 0, spa: 0, spd: 0, spe: 0 },
       boostT: { atk: 0, def: 0, spa: 0, spd: 0, spe: 0 },
       status: null, statusT: 0, statusResist: 0, buildup: { brn: 0, psn: 0, par: 0 },
@@ -442,6 +442,7 @@ export class World {
     }
     if (a.invul > 0) a.invul--;
     if (a.staggerImmune > 0) a.staggerImmune--;
+    if (a.counterT > 0) a.counterT--;
     if (a.breakResist > 0) a.breakResist--;
     if (a.bufT > 0 && --a.bufT === 0) a.buf = 0;
     if (a.statusResist > 0) a.statusResist--;
@@ -742,8 +743,9 @@ export class World {
     inst.hit.push(def.id);
     if (def.invul > 0) {
       if (def.state === 'dodge') {
-        // ジャスト回避：クールダウンが 少し 縮む（DESIGN §4.7）
+        // ジャスト回避：クールダウンが 少し 縮み、カウンター受付時間が 発生する（DESIGN §4.7）
         for (let i = 0; i < def.cd.length; i++) def.cd[i] = Math.max(0, def.cd[i] - TUNE.justDodgeCdCut);
+        def.counterT = TUNE.justDodgeCounterFrames;
         this.events.push({ t: 'dodge', id: def.id, just: true });
       }
       return;
@@ -766,11 +768,32 @@ export class World {
     if (crit) mul *= TUNE.critMul;
     if (att.types.includes(m.type)) mul *= TUNE.stab;
     let combo: string | undefined;
+    let comboPoiseBonus = 0;
     mul *= eff * weatherMul(this.weather, m.type);
-    // 天候＆状態異常コンボ（原作技ベースのまま戦術性を深化）
-    if (this.weather === 'rain' && m.type === 'electric') { mul *= 1.15; combo = '感電コンボ！'; }
-    else if (def.status === 'brn' && (m.type === 'fire' || m.type === 'flying')) { mul *= 1.18; combo = '炎風コンボ！'; }
-    else if (def.status === 'par' && m.type === 'water') { mul *= 1.15; combo = '通電コンボ！'; }
+    // 天候＆状態異常コンボ（8 種の決定論的コンボ）
+    if (def.status === 'brn' && m.type === 'water') {
+      mul *= 1.3; combo = '蒸発コンボ！'; def.status = null; def.statusResist = TUNE.statusResistFrames;
+    } else if (def.status === 'brn' && (m.type === 'grass' || m.type === 'flying')) {
+      mul *= 1.25; combo = '烈風炎上！';
+    } else if (def.status === 'par' && m.type === 'fire') {
+      mul *= 1.3; combo = '過負荷爆発！'; def.status = null; def.statusResist = TUNE.statusResistFrames; comboPoiseBonus += 12;
+    } else if (def.status === 'par' && m.type === 'water') {
+      mul *= 1.25; combo = '通電水流！';
+    } else if (def.status === 'psn' && m.type === 'fire') {
+      mul *= 1.3; combo = '毒霧爆燃！'; def.status = null; def.statusResist = TUNE.statusResistFrames;
+    } else if (this.weather === 'snow' && (m.type === 'fighting' || m.type === 'rock' || m.type === 'steel')) {
+      mul *= 1.18; combo = '氷雪粉砕！'; comboPoiseBonus += 10;
+    } else if (this.weather === 'rain' && m.type === 'electric') {
+      mul *= 1.18; combo = '豪雨雷撃！'; comboPoiseBonus += 8;
+    } else if (this.weather === 'sandstorm' && (m.type === 'rock' || m.type === 'ground')) {
+      mul *= 1.18; combo = '砂塵粉砕！'; comboPoiseBonus += 8;
+    }
+    const isCounter = att.counterT > 0 && m.category !== 'status';
+    if (isCounter) {
+      att.counterT = 0;
+      mul *= 1.22;
+      combo = combo ? `カウンター＋${combo}` : 'カウンター！';
+    }
     if (this.weather === 'snow' && def.types.includes('ice')) mul *= 0.84;
     if (this.weather === 'sandstorm' && def.types.includes('rock') && !phys) mul *= 0.84;
     if (phys && att.heldItem === 'power_band') mul *= 1.15;
@@ -822,10 +845,11 @@ export class World {
       else if (ef.kind === 'boost') this.boost(ef.who === 'self' ? att : def, ef.stat, ef.stages);
     }
 
-    // 体勢（弱点ブレイクボーナス：ばつぐん時は ×1.35、雨＋電気コンボも追加削り）
+    // 体勢（弱点ブレイクボーナス：ばつぐん時は ×1.35、雨＋電気コンボ・カウンターも追加削り）
     if (def.state !== 'break') {
-      let cut = m.poise * eff * (eff > 1 ? 1.35 : 1);
+      let cut = (m.poise + comboPoiseBonus) * eff * (eff > 1 ? 1.35 : 1);
       if (this.weather === 'rain' && m.type === 'electric') cut *= 1.3;
+      if (isCounter) cut *= 1.35;
       if (def.breakResist > 0) cut *= TUNE.breakResistMul;
       if (def.heldItem === 'focus_charm') cut *= 0.75;
       def.poise -= cut;

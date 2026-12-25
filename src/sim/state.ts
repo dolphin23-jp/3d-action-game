@@ -139,6 +139,8 @@ export interface Actor {
   ddz: number;
   invul: number;
   staggerImmune: number;
+  /** ジャスト回避後の カウンター受付フレーム（> 0 で 次の攻撃 +22% / 体勢削り +35%） */
+  counterT: number;
 
   boosts: Record<BoostKey, number>;
   boostT: Record<BoostKey, number>;

@@ -1,5 +1,5 @@
 /**
- * サブクエスト・ミッション（14 種）。
+ * サブクエスト・ミッション（22 種）。
  * セーブデータから 進行度を 自動で 計算し、達成済みの 報酬を メニューから 受け取れる。
  */
 import { SPECIES } from '../sim/defs';
@@ -173,6 +173,63 @@ export const QUESTS: QuestDef[] = [
     },
     reward: { item: 'stealth_capsule', count: 5, money: 3000, label: 'しのびカプセル 5こ ＋ 3000円' },
   },
+  // ── 最終完成拡張クエスト（絆・レース・再戦・天空頂・色違い） ──
+  {
+    id: 'q_bond_3',
+    title: '心通う パートナー',
+    desc: '手持ち・預かり所の 仲間 1 匹の なかよし度を 50 以上に 上げよう（キャンプや勝利で上昇）。',
+    check: (s) => {
+      const best = Math.max(0, ...s.party.map((m) => m.bond ?? 0), ...s.box.map((m) => m.bond ?? 0));
+      return { cur: Math.min(50, best), max: 50, done: best >= 50 };
+    },
+    reward: { item: 'mat_berry', count: 5, money: 1500, label: 'あまい木の実 5こ ＋ 1500円' },
+  },
+  {
+    id: 'q_bond_5',
+    title: 'かけがえのない 絆',
+    desc: '手持ち・預かり所の 仲間 1 匹の なかよし度を 85 以上に 上げよう。',
+    check: (s) => {
+      const best = Math.max(0, ...s.party.map((m) => m.bond ?? 0), ...s.box.map((m) => m.bond ?? 0));
+      return { cur: Math.min(85, best), max: 85, done: best >= 85 };
+    },
+    reward: { item: 'leftovers', count: 1, money: 4000, label: 'たべのこし ＋ 4000円' },
+  },
+  {
+    id: 'q_race_1',
+    title: '疾風の ライドレーサー',
+    desc: 'ライドチャレンジ（リングくぐり）を 1 コース以上 クリアしよう。',
+    check: (s) => {
+      const c = ['race_meadow', 'race_ocean', 'race_sky'].some((id) => !!s.flags[`race_clear_${id}`] || (s.flags[`race_best_${id}`] ?? 0) > 0) ? 1 : 0;
+      return { cur: c, max: 1, done: c >= 1 };
+    },
+    reward: { item: 'swift_feather', count: 1, money: 2500, label: 'はやてのはね ＋ 2500円' },
+  },
+  {
+    id: 'q_ruins_kurogane',
+    title: '星晶遺跡の 決着',
+    desc: 'こだい せいしょういせき で 本気の「星晶の統帥 クロガネ」に 勝利しよう。',
+    check: (s) => { const c = s.flags.npc_ruins_kurogane_rematch ? 1 : 0; return { cur: c, max: 1, done: c >= 1 }; },
+    reward: { item: 'life_orb', count: 1, money: 6000, label: 'いのちのしずく ＋ 6000円' },
+  },
+  {
+    id: 'q_sky_amatsu',
+    title: '天空螺旋塔の 制覇者',
+    desc: 'てんくうの そらとう の頂上で「天空塔主 アマツ」に 勝利しよう。',
+    check: (s) => { const c = s.flags.npc_sky_spire_master ? 1 : 0; return { cur: c, max: 1, done: c >= 1 }; },
+    reward: { item: 'ultra_capsule', count: 8, money: 12000, label: 'ウルトラカプセル 8こ ＋ 12000円' },
+  },
+  {
+    id: 'q_shiny_1',
+    title: '奇跡の 輝き',
+    desc: '★色違いモンスターを 1 匹以上 見つけよう（捕獲または発見）。',
+    check: (s) => {
+      const foundFlag = Object.keys(s.flags).some((k) => k.startsWith('shiny_') && s.flags[k]);
+      const foundMon = [...s.party, ...s.box].some((m) => !!m.shiny);
+      const c = foundFlag || foundMon ? 1 : 0;
+      return { cur: c, max: 1, done: c >= 1 };
+    },
+    reward: { item: 'elixir', count: 5, money: 8000, label: 'まんたんのくすり 5こ ＋ 8000円' },
+  },
 ];
 
 export function isClaimed(s: SaveData, q: QuestDef): boolean {
@@ -184,6 +241,8 @@ export function claimableCount(s: SaveData): number {
   for (const q of QUESTS) if (!isClaimed(s, q) && q.check(s).done) n++;
   return n;
 }
+
+export const countClaimableQuests = claimableCount;
 
 export function claimQuest(s: SaveData, q: QuestDef): boolean {
   if (isClaimed(s, q) || !q.check(s).done) return false;

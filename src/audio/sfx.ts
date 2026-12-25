@@ -274,4 +274,21 @@ export class Sfx {
   select(): void { this.tone('sine', 880, 1100, 0.06, 0.08); }
   buy(): void { this.tone('triangle', 988, 988, 0.07, 0.12); this.tone('triangle', 1319, 1319, 0.14, 0.12, 0.07); }
   deny(): void { this.tone('square', 200, 150, 0.12, 0.07); }
+  questReady(): void {
+    this.tone('triangle', 587, 587, 0.1, 0.14, 0);
+    this.tone('triangle', 784, 784, 0.1, 0.14, 0.09);
+    this.tone('triangle', 1046, 1175, 0.24, 0.16, 0.18);
+  }
+  vsIntro(): void {
+    this.burst(0.28, 0.36, 300);
+    this.tone('sawtooth', 160, 72, 0.32, 0.22);
+    this.tone('triangle', 294, 440, 0.26, 0.15, 0.08);
+    this.tone('triangle', 440, 587, 0.22, 0.13, 0.22);
+  }
+  badgeFanfare(): void {
+    [523, 659, 784, 1046, 1319].forEach((f, i) => {
+      this.tone('triangle', f, f, i === 4 ? 0.55 : 0.16, 0.16, i * 0.11);
+      if (i >= 2) this.tone('sine', f * 0.5, f * 0.5, 0.22, 0.1, i * 0.11);
+    });
+  }
 }
