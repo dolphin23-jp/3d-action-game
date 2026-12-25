@@ -115,6 +115,34 @@ SPECIES_SPEC = {
     "tsukumobina":  dict(height=1.60, tris=8000, arch="biped_cute",      rig_style="biped_tail",   rebake="front_back",         hover=0.0, uniques=["joy_twirl", "spirit_glide"]),
     "gokousou":     dict(height=1.75, tris=8200, arch="spirit_floater",  rig_style="floater_arms", rebake="front_back",         hover=0.0, uniques=["spirit_glide", "pulse_rise"]),
     "gouriki":      dict(height=1.90, tris=8400, arch="biped_heavy",     rig_style="biped_tail",   rebake="front_back",         hover=0.0, uniques=["chest_drum", "earth_stomp"]),
+    # ── Batch 4 Wave 7A: Tier 2 陸上ライド上位 (6) ──
+    "hibanryu":     dict(height=2.25, tris=8500, arch="quadruped_heavy", rig_style="quadruped",    rebake="body_side_head_fb",  hover=0.0, uniques=["earth_stomp", "pounce"]),
+    "kirizou":      dict(height=1.50, tris=8200, arch="quadruped_heavy", rig_style="quadruped",    rebake="body_side_head_fb",  hover=0.0, uniques=["pounce", "earth_stomp"]),
+    "kodairyu":     dict(height=2.40, tris=8600, arch="quadruped_heavy", rig_style="quadruped",    rebake="body_side_head_fb",  hover=0.0, uniques=["earth_stomp"]),
+    "ayatori":      dict(height=1.50, tris=8400, arch="quadruped_agile", rig_style="quadruped",    rebake="front_back",         hover=0.0, uniques=["pounce"]),
+    "kanabou":      dict(height=2.00, tris=8400, arch="biped_heavy",     rig_style="biped_tail",   rebake="front_back",         hover=0.0, uniques=["earth_stomp", "chest_drum"]),
+    "renbuki":      dict(height=1.50, tris=8200, arch="biped_agile",     rig_style="biped_tail",   rebake="front_back",         hover=0.0, uniques=["blade_combo", "pounce"]),
+    # ── Batch 4 Wave 7B: Tier 2 陸上ライド中堅 (6) ──
+    "torokkon":     dict(height=1.50, tris=8200, arch="quadruped_heavy", rig_style="quadruped",    rebake="front_back",         hover=0.0, uniques=["earth_stomp", "pounce"]),
+    "tsukimidango": dict(height=1.50, tris=8000, arch="spirit_floater",  rig_style="floater_tuft", rebake="front_back",         hover=0.0, uniques=["joy_twirl", "pulse_rise"]),
+    "henoheno":     dict(height=1.60, tris=8200, arch="biped_cute",      rig_style="biped_tail",   rebake="front_back",         hover=0.0, uniques=["spirit_glide", "joy_twirl"]),
+    "hikeri":       dict(height=1.80, tris=8200, arch="bird",            rig_style="biped_tail",   rebake="front_back",         hover=0.0, uniques=["pounce", "blade_combo"]),
+    "tonboryu":     dict(height=1.80, tris=8400, arch="winged_dragon",   rig_style="winged_dragon",rebake="front_back",         hover=0.0, uniques=["takeoff", "fly_loop", "land", "dive_attack"]),
+    "hibasami":     dict(height=1.55, tris=8400, arch="biped_heavy",     rig_style="biped_tail",   rebake="front_back",         hover=0.0, uniques=["earth_stomp", "chest_drum"]),
+    # ── Batch 4 Wave 8A: Tier 2 陸上ライド多様種 (6) ──
+    "houkiboshi":   dict(height=1.55, tris=8200, arch="spirit_floater",  rig_style="floater_tail", rebake="front_back",         hover=0.0, uniques=["spirit_glide", "pulse_rise"]),
+    "kineusa":      dict(height=1.60, tris=8200, arch="biped_agile",     rig_style="biped_tail",   rebake="front_back",         hover=0.0, uniques=["blade_combo", "pounce"]),
+    "kiraboshi":    dict(height=1.50, tris=8000, arch="spirit_floater",  rig_style="floater_arms", rebake="front_back",         hover=0.0, uniques=["spirit_glide", "joy_twirl", "pulse_rise"]),
+    "kohakubane":   dict(height=1.65, tris=8400, arch="bird",            rig_style="manta_wing",   rebake="front_back",         hover=0.0, uniques=["takeoff", "fly_loop", "land", "dive_attack"]),
+    "okibi":        dict(height=1.75, tris=8400, arch="biped_heavy",     rig_style="biped_tail",   rebake="front_back",         hover=0.0, uniques=["earth_stomp", "chest_drum"]),
+    "uwabami":      dict(height=1.80, tris=8400, arch="spirit_floater",  rig_style="floater_tail", rebake="front_back",         hover=0.0, uniques=["pounce", "earth_stomp"]),
+    # ── Batch 4 Wave 8B: Tier 2 陸上ライド完遂＋上位510+ (6) ──
+    "maruuroko":    dict(height=1.50, tris=8200, arch="quadruped_heavy", rig_style="quadruped",    rebake="body_side_head_fb",  hover=0.0, uniques=["earth_stomp", "pounce"]),
+    "hanasakainu":  dict(height=1.15, tris=8000, arch="quadruped_agile", rig_style="quadruped",    rebake="body_side_head_fb",  hover=0.0, uniques=["pounce", "joy_twirl"]),
+    "nagakubi":     dict(height=1.20, tris=7800, arch="quadruped_agile", rig_style="quadruped",    rebake="body_side_head_fb",  hover=0.0, uniques=["joy_twirl", "pounce"]),
+    "matsuryu":     dict(height=1.60, tris=8400, arch="spirit_floater",  rig_style="floater_tail", rebake="front_back",         hover=0.0, uniques=["earth_stomp", "pulse_rise"]),
+    "tsurugiuo":    dict(height=1.95, tris=8200, arch="biped_agile",     rig_style="biped_tail",   rebake="front_back",         hover=0.0, uniques=["blade_combo", "swim_dash"]),
+    "karakurimaru": dict(height=1.65, tris=8400, arch="biped_heavy",     rig_style="biped_tail",   rebake="front_back",         hover=0.0, uniques=["blade_combo", "earth_stomp"]),
 }
 
 
