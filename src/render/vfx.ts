@@ -188,7 +188,20 @@ export class VfxManager {
 
   clear(): void {
     for (const f of this.flipbooks) { f.active = false; f.mesh.visible = false; }
-    for (const m of this.meshFx) { m.active = false; m.holder.visible = false; }
+    for (const m of this.meshFx) {
+      if (m.model) {
+        m.model.traverse((o) => {
+          const mesh = o as THREE.Mesh;
+          if (mesh.isMesh && mesh.material instanceof THREE.MeshBasicMaterial) {
+            mesh.material.dispose();
+          }
+        });
+        m.holder.remove(m.model);
+        m.model = null;
+      }
+      m.active = false;
+      m.holder.visible = false;
+    }
     for (const s of this.shotPool) s.group.visible = false;
   }
 
@@ -221,19 +234,26 @@ export class VfxManager {
     if (!src) return;
     let slot = this.meshFx.find((m) => !m.active);
     if (!slot) slot = this.meshFx.reduce((a, b) => (a.t / a.dur > b.t / b.dur ? a : b));
-    if (slot.model) slot.holder.remove(slot.model);
-    const clone = src.clone(true);
-    if (opts.tint !== undefined) {
-      const c = this.tmpColor.set(opts.tint);
-      clone.traverse((o) => {
+    if (slot.model) {
+      slot.model.traverse((o) => {
         const mesh = o as THREE.Mesh;
         if (mesh.isMesh && mesh.material instanceof THREE.MeshBasicMaterial) {
-          const mat = mesh.material.clone();
-          mat.color.lerp(c, 0.45);
-          mesh.material = mat;
+          mesh.material.dispose();
         }
       });
+      slot.holder.remove(slot.model);
+      slot.model = null;
     }
+    const clone = src.clone(true);
+    const tintColor = opts.tint !== undefined ? this.tmpColor.set(opts.tint) : null;
+    clone.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (mesh.isMesh && mesh.material instanceof THREE.MeshBasicMaterial) {
+        const mat = mesh.material.clone();
+        if (tintColor) mat.color.lerp(tintColor, 0.45);
+        mesh.material = mat;
+      }
+    });
     slot.model = clone;
     slot.holder.add(clone);
     slot.active = true;

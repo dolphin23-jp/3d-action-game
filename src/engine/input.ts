@@ -9,7 +9,7 @@ const KEY_BTN: Record<string, number> = {
   KeyJ: BTN.ATTACK, KeyK: BTN.DODGE, Space: BTN.DODGE | BTN.JUMP,
   KeyU: BTN.M1, KeyI: BTN.M2, KeyO: BTN.M3, KeyP: BTN.M4,
   Digit1: BTN.M1, Digit2: BTN.M2, Digit3: BTN.M3, Digit4: BTN.M4,
-  KeyC: BTN.DESCEND, KeyX: BTN.DESCEND,
+  KeyC: BTN.DESCEND,
   KeyQ: BTN.SWAP1, KeyE: BTN.SWAP2, KeyF: BTN.STANCE, KeyR: BTN.BALL, KeyB: BTN.BALL,
 };
 const PAD_BTN: [number, number][] = [
@@ -101,13 +101,30 @@ export class Input {
     };
     root.addEventListener('pointerup', up);
     root.addEventListener('pointercancel', up);
-    // 長押しの メニューや 拡大を 止める
+    // 長押しの メニューや 拡大を 止める（入力欄内の文字選択は許可する）
     for (const ev of ['contextmenu', 'gesturestart', 'gesturechange', 'dblclick', 'selectstart']) {
-      document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
+      document.addEventListener(ev, (e) => {
+        if (ev === 'selectstart' || ev === 'contextmenu') {
+          const tag = (e.target as HTMLElement | null)?.tagName;
+          if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+        }
+        e.preventDefault();
+      }, { passive: false });
     }
     document.addEventListener('touchmove', (e) => { if (!(e.target as HTMLElement).closest?.('.menu, #title')) e.preventDefault(); }, { passive: false });
 
+    const isTextField = (el: EventTarget | null): boolean => {
+      const tag = (el as HTMLElement | null)?.tagName;
+      return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+    };
+
     window.addEventListener('keydown', (e) => {
+      if (isTextField(e.target) || isTextField(document.activeElement)) {
+        if (e.code === 'Escape') {
+          (document.activeElement as HTMLElement | null)?.blur?.();
+        }
+        return;
+      }
       if (e.repeat) return;
       this.keys.add(e.code);
       this.usingTouch = false;

@@ -1,5 +1,5 @@
 {
-  "version": 4,
+  "version": 5,
   "rig_spec": {
     "spine_chain": [
       "body",
@@ -116,9 +116,10 @@
         "ride_lean",
         "ride_stand",
         "crouch_idle",
-        "crouch_move"
+        "crouch_move",
+        "victory_cheer"
       ],
-      "kb": 1256
+      "kb": 1265
     },
     "chr_fisher": {
       "archetype": "human",
@@ -166,9 +167,10 @@
         "ride_lean",
         "ride_stand",
         "crouch_idle",
-        "crouch_move"
+        "crouch_move",
+        "victory_cheer"
       ],
-      "kb": 1203
+      "kb": 1211
     },
     "chr_healer": {
       "archetype": "human",
@@ -220,9 +222,10 @@
         "ride_lean",
         "ride_stand",
         "crouch_idle",
-        "crouch_move"
+        "crouch_move",
+        "victory_cheer"
       ],
-      "kb": 1209
+      "kb": 1218
     },
     "chr_hiker": {
       "archetype": "human",
@@ -274,9 +277,10 @@
         "ride_lean",
         "ride_stand",
         "crouch_idle",
-        "crouch_move"
+        "crouch_move",
+        "victory_cheer"
       ],
-      "kb": 1328
+      "kb": 1337
     },
     "chr_keeper": {
       "archetype": "human",
@@ -328,9 +332,10 @@
         "ride_lean",
         "ride_stand",
         "crouch_idle",
-        "crouch_move"
+        "crouch_move",
+        "victory_cheer"
       ],
-      "kb": 1206
+      "kb": 1215
     },
     "chr_player": {
       "archetype": "human",
@@ -382,9 +387,10 @@
         "ride_lean",
         "ride_stand",
         "crouch_idle",
-        "crouch_move"
+        "crouch_move",
+        "victory_cheer"
       ],
-      "kb": 1171
+      "kb": 1180
     },
     "chr_professor": {
       "archetype": "human",
@@ -436,9 +442,10 @@
         "ride_lean",
         "ride_stand",
         "crouch_idle",
-        "crouch_move"
+        "crouch_move",
+        "victory_cheer"
       ],
-      "kb": 1150
+      "kb": 1160
     },
     "chr_rival": {
       "archetype": "human",
@@ -490,9 +497,10 @@
         "ride_lean",
         "ride_stand",
         "crouch_idle",
-        "crouch_move"
+        "crouch_move",
+        "victory_cheer"
       ],
-      "kb": 1175
+      "kb": 1185
     },
     "chr_sailor": {
       "archetype": "human",
@@ -544,9 +552,10 @@
         "ride_lean",
         "ride_stand",
         "crouch_idle",
-        "crouch_move"
+        "crouch_move",
+        "victory_cheer"
       ],
-      "kb": 1132
+      "kb": 1142
     },
     "chr_shopkeeper": {
       "archetype": "human",
@@ -598,9 +607,10 @@
         "ride_lean",
         "ride_stand",
         "crouch_idle",
-        "crouch_move"
+        "crouch_move",
+        "victory_cheer"
       ],
-      "kb": 1186
+      "kb": 1195
     },
     "chr_trainer_boy": {
       "archetype": "human",
@@ -652,9 +662,10 @@
         "ride_lean",
         "ride_stand",
         "crouch_idle",
-        "crouch_move"
+        "crouch_move",
+        "victory_cheer"
       ],
-      "kb": 1125
+      "kb": 1134
     },
     "chr_trial_ice": {
       "archetype": "human",
@@ -706,9 +717,10 @@
         "ride_lean",
         "ride_stand",
         "crouch_idle",
-        "crouch_move"
+        "crouch_move",
+        "victory_cheer"
       ],
-      "kb": 1303
+      "kb": 1313
     },
     "chr_trial_leader": {
       "archetype": "human",
@@ -760,9 +772,10 @@
         "ride_lean",
         "ride_stand",
         "crouch_idle",
-        "crouch_move"
+        "crouch_move",
+        "victory_cheer"
       ],
-      "kb": 1214
+      "kb": 1224
     },
     "amakakeru": {
       "archetype": "winged_dragon",
@@ -827,9 +840,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1470
+      "kb": 1500
     },
     "bakedanu": {
       "archetype": "biped_cute",
@@ -882,9 +898,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1366
+      "kb": 1391
     },
     "birikura": {
       "archetype": "spirit_floater",
@@ -932,9 +951,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1120
+      "kb": 1139
     },
     "bonbori": {
       "archetype": "spirit_floater",
@@ -974,9 +996,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1188
+      "kb": 1200
     },
     "chikari": {
       "archetype": "insect_fairy",
@@ -1022,9 +1047,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1106
+      "kb": 1119
     },
     "chunpi": {
       "archetype": "bird",
@@ -1085,9 +1113,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1253
+      "kb": 1280
     },
     "dengasa": {
       "archetype": "spirit_floater",
@@ -1133,9 +1164,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1181
+      "kb": 1196
     },
     "dokugasa": {
       "archetype": "biped_cute",
@@ -1183,9 +1217,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1187
+      "kb": 1206
     },
     "dontsuku": {
       "archetype": "hopper_blob",
@@ -1230,9 +1267,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1349
+      "kb": 1362
     },
     "enzan": {
       "archetype": "quadruped_heavy",
@@ -1285,9 +1325,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1363
+      "kb": 1375
     },
     "fubukimashira": {
       "archetype": "biped_heavy",
@@ -1338,9 +1381,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1294
+      "kb": 1315
     },
     "furappe": {
       "archetype": "biped_cute",
@@ -1403,9 +1449,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1428
+      "kb": 1459
     },
     "ginsetsu": {
       "archetype": "quadruped_agile",
@@ -1457,9 +1506,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1253
+      "kb": 1265
     },
     "hibanagiri": {
       "archetype": "biped_agile",
@@ -1514,9 +1566,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1449
+      "kb": 1474
     },
     "hiitachi": {
       "archetype": "quadruped_agile",
@@ -1568,9 +1623,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1149
+      "kb": 1164
     },
     "hikarimai": {
       "archetype": "insect_fairy",
@@ -1633,9 +1691,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1189
+      "kb": 1214
     },
     "hokuchi": {
       "archetype": "biped_agile",
@@ -1688,9 +1749,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1231
+      "kb": 1256
     },
     "hoshiryu": {
       "archetype": "winged_dragon",
@@ -1759,9 +1823,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1406
+      "kb": 1442
     },
     "iouseki": {
       "archetype": "biped_heavy",
@@ -1812,9 +1879,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1394
+      "kb": 1414
     },
     "jariko": {
       "archetype": "hopper_blob",
@@ -1853,9 +1923,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1044
+      "kb": 1054
     },
     "kagamimori": {
       "archetype": "biped_heavy",
@@ -1908,9 +1981,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1554
+      "kb": 1575
     },
     "kageegitsune": {
       "archetype": "quadruped_agile",
@@ -1963,9 +2039,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1085
+      "kb": 1101
     },
     "kagegatana": {
       "archetype": "biped_agile",
@@ -2020,9 +2099,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1367
+      "kb": 1393
     },
     "kamakenpou": {
       "archetype": "biped_agile",
@@ -2076,9 +2158,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1202
+      "kb": 1222
     },
     "kamakko": {
       "archetype": "biped_agile",
@@ -2130,9 +2215,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1286
+      "kb": 1306
     },
     "kanoko": {
       "archetype": "quadruped_agile",
@@ -2182,9 +2270,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1140
+      "kb": 1152
     },
     "karamusha": {
       "archetype": "biped_agile",
@@ -2235,9 +2326,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1412
+      "kb": 1432
     },
     "kazamidori": {
       "archetype": "bird",
@@ -2298,9 +2392,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1422
+      "kb": 1449
     },
     "kintsugi": {
       "archetype": "hopper_blob",
@@ -2340,9 +2437,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1055
+      "kb": 1066
     },
     "kiraseki": {
       "archetype": "biped_heavy",
@@ -2393,9 +2493,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1370
+      "kb": 1390
     },
     "kororin": {
       "archetype": "biped_cute",
@@ -2445,9 +2548,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1217
+      "kb": 1235
     },
     "kumotatsu": {
       "archetype": "quadruped_agile",
@@ -2500,9 +2606,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1175
+      "kb": 1191
     },
     "moushishi": {
       "archetype": "quadruped_heavy",
@@ -2555,9 +2664,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1292
+      "kb": 1308
     },
     "namihashi": {
       "archetype": "biped_cute",
@@ -2614,9 +2726,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1214
+      "kb": 1239
     },
     "naridaiko": {
       "archetype": "biped_heavy",
@@ -2670,9 +2785,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1410
+      "kb": 1434
     },
     "narukamo": {
       "archetype": "biped_agile",
@@ -2729,9 +2847,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1273
+      "kb": 1299
     },
     "nebukuro": {
       "archetype": "biped_cute",
@@ -2786,9 +2907,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1184
+      "kb": 1210
     },
     "nishikimori": {
       "archetype": "quadruped_agile",
@@ -2838,9 +2962,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1314
+      "kb": 1327
     },
     "numapyon": {
       "archetype": "hopper_blob",
@@ -2884,9 +3011,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1055
+      "kb": 1059
     },
     "oboromusha": {
       "archetype": "biped_agile",
@@ -2938,9 +3068,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1345
+      "kb": 1366
     },
     "oobake": {
       "archetype": "biped_heavy",
@@ -2991,9 +3124,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1367
+      "kb": 1392
     },
     "pachahashi": {
       "archetype": "biped_cute",
@@ -3049,9 +3185,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1142
+      "kb": 1166
     },
     "pokapii": {
       "archetype": "quadruped_heavy",
@@ -3101,9 +3240,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1209
+      "kb": 1220
     },
     "ponha": {
       "archetype": "biped_cute",
@@ -3154,9 +3296,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1196
+      "kb": 1220
     },
     "runemask": {
       "archetype": "spirit_floater",
@@ -3193,9 +3338,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1180
+      "kb": 1184
     },
     "ryuugane": {
       "archetype": "winged_dragon",
@@ -3264,9 +3412,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1531
+      "kb": 1567
     },
     "samidare": {
       "archetype": "biped_agile",
@@ -3317,9 +3468,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1310
+      "kb": 1330
     },
     "shiroganezuru": {
       "archetype": "bird",
@@ -3378,9 +3532,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1354
+      "kb": 1379
     },
     "sumougaeru": {
       "archetype": "biped_heavy",
@@ -3429,9 +3586,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1292
+      "kb": 1311
     },
     "tekage": {
       "archetype": "quadruped_agile",
@@ -3482,9 +3642,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1063
+      "kb": 1077
     },
     "tsukigane": {
       "archetype": "spirit_floater",
@@ -3524,9 +3687,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1264
+      "kb": 1275
     },
     "tsumujidori": {
       "archetype": "bird",
@@ -3586,9 +3752,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1407
+      "kb": 1434
     },
     "tsuraragi": {
       "archetype": "biped_agile",
@@ -3640,9 +3809,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1358
+      "kb": 1378
     },
     "unryu": {
       "archetype": "serpent_dragon",
@@ -3702,9 +3874,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1252
+      "kb": 1266
     },
     "urinbo": {
       "archetype": "quadruped_heavy",
@@ -3755,9 +3930,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1213
+      "kb": 1227
     },
     "watabo": {
       "archetype": "hopper_blob",
@@ -3801,9 +3979,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1016
+      "kb": 1025
     },
     "watagumo": {
       "archetype": "insect_fairy",
@@ -3853,9 +4034,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1092
+      "kb": 1101
     },
     "watahime": {
       "archetype": "biped_cute",
@@ -3901,9 +4085,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1303
+      "kb": 1315
     },
     "yomiakari": {
       "archetype": "spirit_floater",
@@ -3941,9 +4128,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1023
+      "kb": 1031
     },
     "yuagari": {
       "archetype": "quadruped_heavy",
@@ -3995,9 +4185,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1258
+      "kb": 1270
     },
     "yunohana": {
       "archetype": "biped_cute",
@@ -4047,9 +4240,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1346
+      "kb": 1366
     },
     "abekobe": {
       "archetype": "biped_cute",
@@ -4105,9 +4301,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 870
+      "kb": 941
     },
     "agehibari": {
       "archetype": "biped_agile",
@@ -4163,9 +4362,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 872
+      "kb": 926
     },
     "akatsuchi": {
       "archetype": "hopper_blob",
@@ -4208,9 +4410,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 768
+      "kb": 782
     },
     "akemiko": {
       "archetype": "biped_cute",
@@ -4265,9 +4470,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1419
+      "kb": 1445
     },
     "amanoseki": {
       "archetype": "quadruped_heavy",
@@ -4322,9 +4530,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1419
+      "kb": 1436
     },
     "ankoro": {
       "archetype": "spirit_floater",
@@ -4375,9 +4586,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 726
+      "kb": 744
     },
     "aogane": {
       "archetype": "biped_heavy",
@@ -4432,9 +4646,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1458
+      "kb": 1481
     },
     "arashiwashi": {
       "archetype": "bird",
@@ -4495,9 +4712,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1391
+      "kb": 1419
     },
     "ashinami": {
       "archetype": "quadruped_heavy",
@@ -4551,9 +4771,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 803
+      "kb": 819
     },
     "ayatori": {
       "archetype": "quadruped_heavy",
@@ -4607,9 +4830,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 781
+      "kb": 798
     },
     "ayatori_mihate": {
       "archetype": "quadruped_heavy",
@@ -4669,9 +4895,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 888
+      "kb": 904
     },
     "bakugan": {
       "archetype": "biped_heavy",
@@ -4728,9 +4957,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1415
+      "kb": 1441
     },
     "banjaku": {
       "archetype": "biped_heavy",
@@ -4787,9 +5019,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1407
+      "kb": 1432
     },
     "birisuzume": {
       "archetype": "bird",
@@ -4849,9 +5084,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1265
+      "kb": 1291
     },
     "bonbori_mihate": {
       "archetype": "spirit_floater",
@@ -4902,9 +5140,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 727
+      "kb": 746
     },
     "borudogu": {
       "archetype": "biped_heavy",
@@ -4960,9 +5201,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1390
+      "kb": 1414
     },
     "bugakuhime": {
       "archetype": "biped_agile",
@@ -5019,9 +5263,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1393
+      "kb": 1418
     },
     "chibihebi": {
       "archetype": "serpent_dragon",
@@ -5063,9 +5310,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 695
+      "kb": 710
     },
     "chikaboshi": {
       "archetype": "insect_fairy",
@@ -5121,9 +5371,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 815
+      "kb": 838
     },
     "chisouryuu": {
       "archetype": "quadruped_heavy",
@@ -5176,9 +5429,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1442
+      "kb": 1458
     },
     "daikichi": {
       "archetype": "spirit_floater",
@@ -5229,9 +5485,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 818
+      "kb": 837
     },
     "daikyou": {
       "archetype": "spirit_floater",
@@ -5282,9 +5541,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 665
+      "kb": 683
     },
     "dokugasa_mihate": {
       "archetype": "spirit_floater",
@@ -5335,9 +5597,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 829
+      "kb": 847
     },
     "dokumi": {
       "archetype": "bird",
@@ -5397,9 +5662,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 825
+      "kb": 850
     },
     "dokumidori": {
       "archetype": "spirit_floater",
@@ -5450,9 +5718,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 737
+      "kb": 755
     },
     "donmushi": {
       "archetype": "hopper_blob",
@@ -5489,9 +5760,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 725
+      "kb": 733
     },
     "fukumaneki": {
       "archetype": "quadruped_agile",
@@ -5544,9 +5818,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 923
+      "kb": 938
     },
     "fukumochi": {
       "archetype": "hopper_blob",
@@ -5589,9 +5866,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 826
+      "kb": 840
     },
     "fuuriri": {
       "archetype": "spirit_floater",
@@ -5634,22 +5914,23 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1151
+      "kb": 1163
     },
     "fuusha": {
       "archetype": "biped_agile",
-      "bones": 24,
+      "bones": 19,
       "joint_names": [
-        "root",
         "body",
         "head",
         "arm_L",
         "arm_R",
         "leg_L",
         "leg_R",
-        "tail_01",
         "spine",
         "chest",
         "neck",
@@ -5662,10 +5943,7 @@
         "shin_L",
         "foot_L",
         "shin_R",
-        "foot_R",
-        "tail_02",
-        "tail_03",
-        "tail_04"
+        "foot_R"
       ],
       "unique_clips": [
         "blade_combo"
@@ -5692,9 +5970,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 980
+      "kb": 1414
     },
     "fuwaishi": {
       "archetype": "spirit_floater",
@@ -5745,9 +6026,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 847
+      "kb": 865
     },
     "gaikouo": {
       "archetype": "spirit_floater",
@@ -5798,9 +6082,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 775
+      "kb": 794
     },
     "gakeko": {
       "archetype": "quadruped_agile",
@@ -5854,9 +6141,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1169
+      "kb": 1184
     },
     "gangaze": {
       "archetype": "hopper_blob",
@@ -5898,9 +6188,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1191
+      "kb": 1199
     },
     "ginyoku": {
       "archetype": "bird",
@@ -5962,9 +6255,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 901
+      "kb": 928
     },
     "gokousou": {
       "archetype": "spirit_floater",
@@ -6006,9 +6302,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1306
+      "kb": 1314
     },
     "gouriki": {
       "archetype": "biped_heavy",
@@ -6063,9 +6362,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1269
+      "kb": 1292
     },
     "gurenou": {
       "archetype": "winged_dragon",
@@ -6132,9 +6434,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1457
+      "kb": 1482
     },
     "hagoromo": {
       "archetype": "spirit_floater",
@@ -6185,9 +6490,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 849
+      "kb": 867
     },
     "hakeko": {
       "archetype": "biped_cute",
@@ -6243,9 +6551,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 688
+      "kb": 713
     },
     "hakuunseki": {
       "archetype": "spirit_floater",
@@ -6296,9 +6607,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 833
+      "kb": 851
     },
     "hanasakainu": {
       "archetype": "quadruped_heavy",
@@ -6353,9 +6667,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1295
+      "kb": 1311
     },
     "hanegai": {
       "archetype": "hopper_blob",
@@ -6398,9 +6715,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 834
+      "kb": 848
     },
     "hanekoma": {
       "archetype": "biped_cute",
@@ -6456,9 +6776,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 790
+      "kb": 913
     },
     "hanzaki": {
       "archetype": "quadruped_heavy",
@@ -6513,9 +6836,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1206
+      "kb": 1223
     },
     "hanzaki_mihate": {
       "archetype": "quadruped_heavy",
@@ -6571,9 +6897,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 687
+      "kb": 703
     },
     "hariko": {
       "archetype": "spirit_floater",
@@ -6624,9 +6953,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 694
+      "kb": 712
     },
     "hashiriko": {
       "archetype": "quadruped_agile",
@@ -6676,9 +7008,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 857
+      "kb": 873
     },
     "hauchiwa": {
       "archetype": "bird",
@@ -6740,9 +7075,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1372
+      "kb": 1400
     },
     "henoheno": {
       "archetype": "spirit_floater",
@@ -6793,9 +7131,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 881
+      "kb": 942
     },
     "hibanryu": {
       "archetype": "biped_heavy",
@@ -6851,9 +7192,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 985
+      "kb": 1011
     },
     "hibasami": {
       "archetype": "quadruped_heavy",
@@ -6907,9 +7251,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 823
+      "kb": 839
     },
     "higeakari": {
       "archetype": "biped_heavy",
@@ -6965,9 +7312,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 823
+      "kb": 849
     },
     "hikeri": {
       "archetype": "bird",
@@ -7029,9 +7379,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 700
+      "kb": 797
     },
     "hikoro": {
       "archetype": "quadruped_agile",
@@ -7085,9 +7438,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 780
+      "kb": 797
     },
     "himeikazuchi": {
       "archetype": "biped_cute",
@@ -7142,9 +7498,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1214
+      "kb": 1238
     },
     "hiratsuno": {
       "archetype": "quadruped_heavy",
@@ -7198,9 +7557,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 637
+      "kb": 785
     },
     "hitoyojima": {
       "archetype": "spirit_floater",
@@ -7242,9 +7604,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1293
+      "kb": 1306
     },
     "hitsujigumo": {
       "archetype": "quadruped_agile",
@@ -7298,9 +7663,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 733
+      "kb": 749
     },
     "horafuki": {
       "archetype": "hopper_blob",
@@ -7343,9 +7711,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 769
+      "kb": 783
     },
     "horewan": {
       "archetype": "quadruped_agile",
@@ -7399,9 +7770,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1275
+      "kb": 1290
     },
     "hoshiyomi": {
       "archetype": "bird",
@@ -7461,9 +7835,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1298
+      "kb": 1324
     },
     "houkiboshi": {
       "archetype": "spirit_floater",
@@ -7514,9 +7891,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 951
+      "kb": 970
     },
     "hozumi": {
       "archetype": "biped_agile",
@@ -7572,15 +7952,17 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 794
+      "kb": 820
     },
     "hyougajika": {
       "archetype": "quadruped_heavy",
-      "bones": 22,
+      "bones": 19,
       "joint_names": [
-        "root",
         "body",
         "head",
         "leg_FL",
@@ -7599,9 +7981,7 @@
         "foot_BL",
         "shin_BR",
         "foot_BR",
-        "tail_02",
-        "tail_03",
-        "tail_04"
+        "tail_02"
       ],
       "unique_clips": [
         "earth_stomp"
@@ -7628,9 +8008,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 869
+      "kb": 1330
     },
     "ichimatsu": {
       "archetype": "spirit_floater",
@@ -7672,9 +8055,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1259
+      "kb": 1272
     },
     "ikariika": {
       "archetype": "spirit_floater",
@@ -7725,9 +8111,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1180
+      "kb": 1199
     },
     "irodori": {
       "archetype": "bird",
@@ -7789,9 +8178,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1362
+      "kb": 1390
     },
     "ishibumi": {
       "archetype": "quadruped_heavy",
@@ -7844,9 +8236,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1513
+      "kb": 1529
     },
     "itoboshi": {
       "archetype": "spirit_floater",
@@ -7897,9 +8292,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 563
+      "kb": 582
     },
     "itomaki": {
       "archetype": "quadruped_agile",
@@ -7953,9 +8351,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 919
+      "kb": 936
     },
     "itomaki_mihate": {
       "archetype": "spirit_floater",
@@ -8006,9 +8407,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 666
+      "kb": 740
     },
     "jaodori": {
       "archetype": "spirit_floater",
@@ -8050,9 +8454,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1255
+      "kb": 1268
     },
     "kagehakari": {
       "archetype": "biped_agile",
@@ -8108,9 +8515,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 831
+      "kb": 894
     },
     "kagiwake": {
       "archetype": "quadruped_heavy",
@@ -8164,9 +8574,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 682
+      "kb": 838
     },
     "kagurabi": {
       "archetype": "spirit_floater",
@@ -8208,9 +8621,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1122
+      "kb": 1136
     },
     "kaitou": {
       "archetype": "spirit_floater",
@@ -8261,9 +8677,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 699
+      "kb": 717
     },
     "kakehashi": {
       "archetype": "spirit_floater",
@@ -8305,9 +8724,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1338
+      "kb": 1346
     },
     "kamakuran": {
       "archetype": "hopper_blob",
@@ -8350,9 +8772,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 868
+      "kb": 882
     },
     "kamakuran_mihate": {
       "archetype": "spirit_floater",
@@ -8403,9 +8828,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 975
+      "kb": 993
     },
     "kanabou": {
       "archetype": "quadruped_heavy",
@@ -8459,9 +8887,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 914
+      "kb": 930
     },
     "kanabou_mihate": {
       "archetype": "biped_heavy",
@@ -8517,9 +8948,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1036
+      "kb": 1061
     },
     "kanatokage": {
       "archetype": "quadruped_heavy",
@@ -8573,9 +9007,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 722
+      "kb": 738
     },
     "karakurimaru": {
       "archetype": "biped_heavy",
@@ -8631,9 +9068,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1051
+      "kb": 1077
     },
     "karasuke": {
       "archetype": "bird",
@@ -8695,9 +9135,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 796
+      "kb": 824
     },
     "kawahori": {
       "archetype": "bird",
@@ -8759,9 +9202,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 748
+      "kb": 775
     },
     "kayane": {
       "archetype": "hopper_blob",
@@ -8804,9 +9250,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 751
+      "kb": 765
     },
     "kazaguru": {
       "archetype": "biped_cute",
@@ -8862,9 +9311,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 712
+      "kb": 895
     },
     "kazebukuro": {
       "archetype": "spirit_floater",
@@ -8908,9 +9360,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1233
+      "kb": 1241
     },
     "kazebukuro_mihate": {
       "archetype": "biped_agile",
@@ -8966,9 +9421,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 970
+      "kb": 996
     },
     "kenkadako": {
       "archetype": "bird",
@@ -9024,9 +9482,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1385
+      "kb": 1410
     },
     "kineusa": {
       "archetype": "spirit_floater",
@@ -9077,9 +9538,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 875
+      "kb": 894
     },
     "kiraboshi": {
       "archetype": "spirit_floater",
@@ -9130,9 +9594,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 809
+      "kb": 828
     },
     "kiriga": {
       "archetype": "insect_fairy",
@@ -9188,9 +9655,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 820
+      "kb": 843
     },
     "kirizou": {
       "archetype": "quadruped_heavy",
@@ -9240,9 +9710,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 766
+      "kb": 781
     },
     "kitaboshi": {
       "archetype": "spirit_floater",
@@ -9288,9 +9761,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1277
+      "kb": 1294
     },
     "kobuko": {
       "archetype": "quadruped_agile",
@@ -9344,9 +9820,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 691
+      "kb": 707
     },
     "kodairyu": {
       "archetype": "biped_heavy",
@@ -9402,9 +9881,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 919
+      "kb": 944
     },
     "kohakubane": {
       "archetype": "insect_fairy",
@@ -9458,9 +9940,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 606
+      "kb": 735
     },
     "kokeri": {
       "archetype": "bird",
@@ -9520,9 +10005,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 678
+      "kb": 703
     },
     "kokeshin": {
       "archetype": "spirit_floater",
@@ -9573,9 +10061,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 665
+      "kb": 683
     },
     "kokeyama": {
       "archetype": "quadruped_heavy",
@@ -9628,9 +10119,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1362
+      "kb": 1378
     },
     "kokiba": {
       "archetype": "quadruped_agile",
@@ -9684,9 +10178,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 799
+      "kb": 816
     },
     "kokuyou": {
       "archetype": "biped_heavy",
@@ -9743,13 +10240,16 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1362
+      "kb": 1388
     },
     "komai": {
       "archetype": "biped_agile",
-      "bones": 24,
+      "bones": 20,
       "joint_names": [
         "root",
         "body",
@@ -9770,10 +10270,6 @@
         "foot_R",
         "tail_02",
         "tail_03",
-        "forearm_L",
-        "hand_L",
-        "forearm_R",
-        "hand_R",
         "tail_04"
       ],
       "unique_clips": [
@@ -9801,9 +10297,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 772
+      "kb": 789
     },
     "komaneki": {
       "archetype": "spirit_floater",
@@ -9854,9 +10353,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 840
+      "kb": 858
     },
     "konpei": {
       "archetype": "biped_cute",
@@ -9912,9 +10414,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 886
+      "kb": 912
     },
     "korokara": {
       "archetype": "hopper_blob",
@@ -9957,9 +10462,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 703
+      "kb": 717
     },
     "kororin_mihate": {
       "archetype": "hopper_blob",
@@ -10002,9 +10510,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 834
+      "kb": 848
     },
     "kosodoro": {
       "archetype": "spirit_floater",
@@ -10055,9 +10566,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 803
+      "kb": 822
     },
     "koumorigasa": {
       "archetype": "bird",
@@ -10111,9 +10625,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1283
+      "kb": 1305
     },
     "kujiko": {
       "archetype": "spirit_floater",
@@ -10164,9 +10681,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 778
+      "kb": 797
     },
     "kumoei": {
       "archetype": "bird",
@@ -10221,9 +10741,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1268
+      "kb": 1293
     },
     "kurageno": {
       "archetype": "spirit_floater",
@@ -10272,9 +10795,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1353
+      "kb": 1369
     },
     "kuwamogu": {
       "archetype": "hopper_blob",
@@ -10317,9 +10843,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 700
+      "kb": 714
     },
     "kyokkou": {
       "archetype": "spirit_floater",
@@ -10370,9 +10899,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 845
+      "kb": 864
     },
     "mahoroba": {
       "archetype": "spirit_floater",
@@ -10422,9 +10954,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1343
+      "kb": 1361
     },
     "maruuroko": {
       "archetype": "hopper_blob",
@@ -10463,9 +10998,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 701
+      "kb": 711
     },
     "matsuryu": {
       "archetype": "hopper_blob",
@@ -10502,9 +11040,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 686
+      "kb": 694
     },
     "matsuryu_mihate": {
       "archetype": "biped_heavy",
@@ -10560,9 +11101,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 954
+      "kb": 979
     },
     "mebaku": {
       "archetype": "quadruped_agile",
@@ -10616,9 +11160,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 676
+      "kb": 693
     },
     "meiseki": {
       "archetype": "biped_heavy",
@@ -10674,9 +11221,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 979
+      "kb": 1005
     },
     "mihariko": {
       "archetype": "biped_cute",
@@ -10728,9 +11278,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 708
+      "kb": 801
     },
     "minasoko": {
       "archetype": "quadruped_heavy",
@@ -10785,9 +11338,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1298
+      "kb": 1314
     },
     "minawa": {
       "archetype": "hopper_blob",
@@ -10830,9 +11386,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 762
+      "kb": 776
     },
     "mineoroshi": {
       "archetype": "quadruped_heavy",
@@ -10886,9 +11445,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 875
+      "kb": 891
     },
     "mizoreko": {
       "archetype": "biped_cute",
@@ -10944,9 +11506,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 910
+      "kb": 936
     },
     "mizugomori": {
       "archetype": "hopper_blob",
@@ -10983,9 +11548,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 706
+      "kb": 714
     },
     "mizusashi": {
       "archetype": "bird",
@@ -11046,9 +11614,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1329
+      "kb": 1356
     },
     "mizutomoshi": {
       "archetype": "spirit_floater",
@@ -11099,9 +11670,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 771
+      "kb": 790
     },
     "mochihime": {
       "archetype": "biped_cute",
@@ -11156,9 +11730,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1149
+      "kb": 1175
     },
     "moguta": {
       "archetype": "spirit_floater",
@@ -11209,9 +11786,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 835
+      "kb": 853
     },
     "mokumoku": {
       "archetype": "spirit_floater",
@@ -11262,9 +11842,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 724
+      "kb": 742
     },
     "momoppa": {
       "archetype": "spirit_floater",
@@ -11315,9 +11898,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 767
+      "kb": 785
     },
     "mowatake": {
       "archetype": "hopper_blob",
@@ -11360,9 +11946,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 691
+      "kb": 705
     },
     "mowatake_mihate": {
       "archetype": "spirit_floater",
@@ -11413,9 +12002,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 833
+      "kb": 851
     },
     "moyamushi": {
       "archetype": "serpent_dragon",
@@ -11457,9 +12049,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 568
+      "kb": 583
     },
     "mukuroryu": {
       "archetype": "winged_dragon",
@@ -11524,9 +12119,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1461
+      "kb": 1494
     },
     "nagakiba": {
       "archetype": "quadruped_heavy",
@@ -11580,9 +12178,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 831
+      "kb": 847
     },
     "nagakubi": {
       "archetype": "hopper_blob",
@@ -11621,9 +12222,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 573
+      "kb": 583
     },
     "nagiuta": {
       "archetype": "bird",
@@ -11676,9 +12280,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1027
+      "kb": 1052
     },
     "namibari": {
       "archetype": "biped_agile",
@@ -11734,9 +12341,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 769
+      "kb": 795
     },
     "namitobi": {
       "archetype": "bird",
@@ -11793,9 +12403,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1386
+      "kb": 1412
     },
     "nebukuro_mihate": {
       "archetype": "hopper_blob",
@@ -11838,9 +12451,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 837
+      "kb": 851
     },
     "niegama": {
       "archetype": "quadruped_heavy",
@@ -11892,9 +12508,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1220
+      "kb": 1234
     },
     "nobusuma": {
       "archetype": "bird",
@@ -11956,9 +12575,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 845
+      "kb": 873
     },
     "noroshigami": {
       "archetype": "quadruped_heavy",
@@ -12013,9 +12635,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1237
+      "kb": 1253
     },
     "nuegami": {
       "archetype": "quadruped_agile",
@@ -12070,9 +12695,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1326
+      "kb": 1342
     },
     "nuritsubushi": {
       "archetype": "biped_agile",
@@ -12128,9 +12756,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 970
+      "kb": 996
     },
     "okibi": {
       "archetype": "spirit_floater",
@@ -12181,9 +12812,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 873
+      "kb": 892
     },
     "onikko": {
       "archetype": "quadruped_agile",
@@ -12237,9 +12871,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 678
+      "kb": 695
     },
     "onikko_mihate": {
       "archetype": "spirit_floater",
@@ -12290,9 +12927,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 785
+      "kb": 804
     },
     "orifune": {
       "archetype": "spirit_floater",
@@ -12339,9 +12979,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1247
+      "kb": 1264
     },
     "oriko": {
       "archetype": "bird",
@@ -12403,9 +13046,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 729
+      "kb": 756
     },
     "ougonki": {
       "archetype": "biped_heavy",
@@ -12460,9 +13106,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1446
+      "kb": 1469
     },
     "pachibi": {
       "archetype": "hopper_blob",
@@ -12499,9 +13148,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 451
+      "kb": 530
     },
     "pettan": {
       "archetype": "hopper_blob",
@@ -12544,9 +13196,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 776
+      "kb": 790
     },
     "piichiku": {
       "archetype": "bird",
@@ -12608,9 +13263,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 834
+      "kb": 862
     },
     "pirihige": {
       "archetype": "biped_cute",
@@ -12662,9 +13320,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 568
+      "kb": 591
     },
     "raiseki": {
       "archetype": "hopper_blob",
@@ -12707,9 +13368,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 873
+      "kb": 887
     },
     "raiun": {
       "archetype": "bird",
@@ -12763,9 +13427,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1297
+      "kb": 1319
     },
     "renbuki": {
       "archetype": "quadruped_heavy",
@@ -12819,9 +13486,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 839
+      "kb": 896
     },
     "reppuu": {
       "archetype": "winged_dragon",
@@ -12886,9 +13556,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1447
+      "kb": 1480
     },
     "runrun": {
       "archetype": "spirit_floater",
@@ -12939,9 +13612,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 762
+      "kb": 781
     },
     "ruribana": {
       "archetype": "biped_cute",
@@ -12996,9 +13672,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1403
+      "kb": 1426
     },
     "sakamaki": {
       "archetype": "spirit_floater",
@@ -13040,9 +13719,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1230
+      "kb": 1244
     },
     "sakigake": {
       "archetype": "quadruped_heavy",
@@ -13092,9 +13774,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 777
+      "kb": 792
     },
     "sangohime": {
       "archetype": "hopper_blob",
@@ -13145,9 +13830,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1235
+      "kb": 1253
     },
     "sansho": {
       "archetype": "quadruped_agile",
@@ -13201,9 +13889,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 638
+      "kb": 654
     },
     "sansho_mihate": {
       "archetype": "quadruped_agile",
@@ -13257,9 +13948,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 629
+      "kb": 645
     },
     "sasorion": {
       "archetype": "quadruped_heavy",
@@ -13314,9 +14008,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1349
+      "kb": 1365
     },
     "sazaeki": {
       "archetype": "biped_heavy",
@@ -13372,9 +14069,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1449
+      "kb": 1475
     },
     "sebira": {
       "archetype": "quadruped_agile",
@@ -13428,9 +14128,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 742
+      "kb": 758
     },
     "senbazuru": {
       "archetype": "bird",
@@ -13491,9 +14194,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1491
+      "kb": 1517
     },
     "shidabaku": {
       "archetype": "quadruped_heavy",
@@ -13547,9 +14253,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 743
+      "kb": 759
     },
     "shidenka": {
       "archetype": "quadruped_agile",
@@ -13601,9 +14310,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1295
+      "kb": 1310
     },
     "shikkui": {
       "archetype": "biped_heavy",
@@ -13658,9 +14370,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1488
+      "kb": 1511
     },
     "shimakujira": {
       "archetype": "spirit_floater",
@@ -13706,9 +14421,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1259
+      "kb": 1277
     },
     "shimozaru": {
       "archetype": "biped_cute",
@@ -13764,9 +14482,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 831
+      "kb": 857
     },
     "shinkaiou": {
       "archetype": "spirit_floater",
@@ -13812,9 +14533,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1295
+      "kb": 1313
     },
     "shinkirou": {
       "archetype": "quadruped_heavy",
@@ -13864,9 +14588,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 830
+      "kb": 845
     },
     "shiokaze": {
       "archetype": "winged_dragon",
@@ -13931,9 +14658,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1395
+      "kb": 1428
     },
     "shiomachi": {
       "archetype": "biped_agile",
@@ -13989,9 +14719,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 857
+      "kb": 883
     },
     "sorakko": {
       "archetype": "spirit_floater",
@@ -14042,9 +14775,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 793
+      "kb": 811
     },
     "sorautai": {
       "archetype": "biped_agile",
@@ -14096,9 +14832,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 739
+      "kb": 926
     },
     "soriko": {
       "archetype": "quadruped_agile",
@@ -14152,9 +14891,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 797
+      "kb": 814
     },
     "sougan": {
       "archetype": "quadruped_heavy",
@@ -14208,9 +14950,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 844
+      "kb": 860
     },
     "sumikoro": {
       "archetype": "hopper_blob",
@@ -14253,9 +14998,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 667
+      "kb": 681
     },
     "sunagumo": {
       "archetype": "spirit_floater",
@@ -14306,9 +15054,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 805
+      "kb": 824
     },
     "sunahayate": {
       "archetype": "bird",
@@ -14369,9 +15120,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1358
+      "kb": 1386
     },
     "sunaoyogi": {
       "archetype": "biped_agile",
@@ -14427,9 +15181,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 746
+      "kb": 772
     },
     "susurou": {
       "archetype": "quadruped_agile",
@@ -14483,9 +15240,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 636
+      "kb": 652
     },
     "takaneko": {
       "archetype": "quadruped_agile",
@@ -14539,9 +15299,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 920
+      "kb": 936
     },
     "tamahanabi": {
       "archetype": "hopper_blob",
@@ -14578,9 +15341,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 655
+      "kb": 663
     },
     "tamategame": {
       "archetype": "quadruped_heavy",
@@ -14634,9 +15400,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1408
+      "kb": 1423
     },
     "taniwatari": {
       "archetype": "bird",
@@ -14696,9 +15465,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1296
+      "kb": 1322
     },
     "tekkougyo": {
       "archetype": "spirit_floater",
@@ -14744,9 +15516,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1394
+      "kb": 1411
     },
     "tenkuuki": {
       "archetype": "bird",
@@ -14801,9 +15576,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1261
+      "kb": 1286
     },
     "tobiko": {
       "archetype": "bird",
@@ -14865,9 +15643,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 811
+      "kb": 839
     },
     "tonboryu": {
       "archetype": "winged_dragon",
@@ -14934,9 +15715,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1463
+      "kb": 1496
     },
     "tonboryu_mihate": {
       "archetype": "insect_fairy",
@@ -14992,9 +15776,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 767
+      "kb": 920
     },
     "torikabu": {
       "archetype": "quadruped_agile",
@@ -15047,9 +15834,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1171
+      "kb": 1188
     },
     "torokkon": {
       "archetype": "spirit_floater",
@@ -15100,35 +15890,36 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 853
+      "kb": 871
     },
     "toudaimori": {
       "archetype": "biped_heavy",
-      "bones": 21,
+      "bones": 19,
       "joint_names": [
-        "root",
         "body",
         "head",
         "arm_L",
         "arm_R",
         "leg_L",
         "leg_R",
-        "tail_01",
         "spine",
         "chest",
         "neck",
         "shoulder_L",
         "shoulder_R",
+        "forearm_L",
+        "hand_L",
+        "forearm_R",
+        "hand_R",
         "shin_L",
         "foot_L",
         "shin_R",
-        "foot_R",
-        "tail_02",
-        "tail_03",
-        "tail_04",
-        "forearm_R"
+        "foot_R"
       ],
       "unique_clips": [
         "earth_stomp"
@@ -15155,9 +15946,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 788
+      "kb": 1409
     },
     "tsuchihime": {
       "archetype": "biped_cute",
@@ -15210,9 +16004,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1204
+      "kb": 1227
     },
     "tsuchinomiya": {
       "archetype": "biped_heavy",
@@ -15269,9 +16066,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1469
+      "kb": 1495
     },
     "tsukimidango": {
       "archetype": "spirit_floater",
@@ -15322,9 +16122,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 762
+      "kb": 780
     },
     "tsukumobina": {
       "archetype": "biped_cute",
@@ -15381,9 +16184,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1365
+      "kb": 1391
     },
     "tsundora": {
       "archetype": "quadruped_heavy",
@@ -15435,9 +16241,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1315
+      "kb": 1330
     },
     "tsurugiuo": {
       "archetype": "biped_heavy",
@@ -15495,9 +16304,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1242
+      "kb": 1268
     },
     "tsuruhashigi": {
       "archetype": "bird",
@@ -15554,9 +16366,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1281
+      "kb": 1303
     },
     "umimou": {
       "archetype": "quadruped_agile",
@@ -15612,9 +16427,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1104
+      "kb": 1121
     },
     "urokoro": {
       "archetype": "hopper_blob",
@@ -15657,9 +16475,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 941
+      "kb": 955
     },
     "utsushimi": {
       "archetype": "spirit_floater",
@@ -15710,9 +16531,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 771
+      "kb": 790
     },
     "uwabami": {
       "archetype": "serpent_dragon",
@@ -15754,9 +16578,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 610
+      "kb": 624
     },
     "wadatsumi": {
       "archetype": "bird",
@@ -15817,9 +16644,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1404
+      "kb": 1432
     },
     "yabusame": {
       "archetype": "biped_agile",
@@ -15874,9 +16704,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1254
+      "kb": 1280
     },
     "yadomochi": {
       "archetype": "quadruped_agile",
@@ -15930,9 +16763,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 759
+      "kb": 775
     },
     "yagori": {
       "archetype": "hopper_blob",
@@ -15975,9 +16811,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 929
+      "kb": 943
     },
     "yagori_mihate": {
       "archetype": "insect_fairy",
@@ -16033,9 +16872,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 642
+      "kb": 664
     },
     "yakkodako": {
       "archetype": "biped_agile",
@@ -16091,9 +16933,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 841
+      "kb": 910
     },
     "yamianko": {
       "archetype": "spirit_floater",
@@ -16144,9 +16989,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 677
+      "kb": 696
     },
     "yatatori": {
       "archetype": "bird",
@@ -16207,9 +17055,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1321
+      "kb": 1349
     },
     "yoimachi": {
       "archetype": "spirit_floater",
@@ -16260,9 +17111,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 824
+      "kb": 842
     },
     "yomiakari_mihate": {
       "archetype": "spirit_floater",
@@ -16313,9 +17167,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 884
+      "kb": 902
     },
     "yoroiko": {
       "archetype": "spirit_floater",
@@ -16366,9 +17223,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 787
+      "kb": 805
     },
     "yukienaga": {
       "archetype": "biped_agile",
@@ -16416,9 +17276,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 835
+      "kb": 856
     },
     "yukimame": {
       "archetype": "bird",
@@ -16480,9 +17343,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 808
+      "kb": 836
     },
     "yukiwatari": {
       "archetype": "quadruped_heavy",
@@ -16536,9 +17402,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 765
+      "kb": 781
     },
     "yuukage": {
       "archetype": "biped_agile",
@@ -16594,9 +17463,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 841
+      "kb": 902
     },
     "zazenbo": {
       "archetype": "biped_cute",
@@ -16649,9 +17521,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 811
+      "kb": 834
     },
     "zenmaiko": {
       "archetype": "hopper_blob",
@@ -16688,9 +17563,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 653
+      "kb": 661
     },
     "zeppeki": {
       "archetype": "quadruped_heavy",
@@ -16743,9 +17621,12 @@
         "sleep_loop",
         "eat",
         "roar",
-        "happy"
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
       ],
-      "kb": 1301
+      "kb": 1315
     }
   },
   "totals": {
@@ -16757,13 +17638,19 @@
     "sleep_loop",
     "eat",
     "roar",
-    "happy"
+    "happy",
+    "victory",
+    "counter_ready",
+    "fidget"
   ],
   "human_ride_stealth_clips": [
     "ride_sit",
     "ride_lean",
     "ride_stand",
     "crouch_idle",
-    "crouch_move"
-  ]
+    "crouch_move",
+    "victory_cheer"
+  ],
+  "total_models": 307,
+  "models": 307
 }

@@ -172,7 +172,7 @@ export class Hud {
     this.moves = [
       mk(176, 122, 31, BTN.M1, ''), mk(128, 178, 31, BTN.M2, ''), mk(60, 182, 31, BTN.M3, ''), mk(238, 70, 31, BTN.M4, ''),
     ];
-    this.swaps = [mk(58, 262, 0, BTN.SWAP1, '', 'swap', 88, 54), mk(154, 262, 0, BTN.SWAP2, '', 'swap', 88, 54)];
+    this.swaps = [mk(70, 262, 0, BTN.SWAP1, '', 'swap', 112, 54), mk(190, 262, 0, BTN.SWAP2, '', 'swap', 112, 54)];
     for (const s of this.swaps) el('hp', s.el, '<i></i>');
     this.stance = mk(246, 152, 28, BTN.STANCE, 'いけ！');
     this.ball = mk(308, 92, 27, BTN.BALL, '', 'ball');
