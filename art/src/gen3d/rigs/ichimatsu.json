@@ -1,0 +1,87 @@
+{
+  "comment": "ichimatsu メッシュ実測ハイデフリグ (H=1.65m, style=floater_tail, arch=spirit_floater)",
+  "height": 1.65,
+  "tris": 8200,
+  "tex_size": 1024,
+  "hover": 0.0,
+  "keep_min_frac": 0.02,
+  "bones": [
+    {
+      "name": "body",
+      "head": [
+        0.0,
+        0.594,
+        0.0
+      ],
+      "tail": [
+        0.0,
+        1.188,
+        0.0
+      ]
+    },
+    {
+      "name": "head",
+      "parent": "body",
+      "head": [
+        0.0,
+        1.221,
+        0.0
+      ],
+      "tail": [
+        0.0,
+        1.584,
+        0.0492
+      ]
+    },
+    {
+      "name": "tail_01",
+      "parent": "body",
+      "head": [
+        0.0,
+        0.528,
+        0.0
+      ],
+      "tail": [
+        0.0,
+        0.231,
+        -0.1148
+      ]
+    },
+    {
+      "name": "tail_02",
+      "parent": "tail_01",
+      "head": [
+        0.0,
+        0.231,
+        -0.1148
+      ],
+      "tail": [
+        0.0,
+        0.066,
+        -0.2296
+      ]
+    }
+  ],
+  "sockets": {
+    "mouth": [
+      0.0,
+      1.122,
+      0.4593
+    ],
+    "overhead": [
+      0.0,
+      1.815,
+      0.0
+    ],
+    "hit_center": [
+      0.0,
+      0.792,
+      0.0
+    ],
+    "ground": [
+      0.0,
+      0.0,
+      0.0
+    ]
+  }
+}
