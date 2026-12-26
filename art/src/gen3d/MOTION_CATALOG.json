@@ -4721,9 +4721,8 @@
     },
     "ashinami": {
       "archetype": "quadruped_heavy",
-      "bones": 22,
+      "bones": 21,
       "joint_names": [
-        "root",
         "body",
         "head",
         "leg_FL",
@@ -4731,6 +4730,7 @@
         "leg_BL",
         "leg_BR",
         "tail_01",
+        "tail_02",
         "spine",
         "chest",
         "neck",
@@ -4742,7 +4742,6 @@
         "foot_BL",
         "shin_BR",
         "foot_BR",
-        "tail_02",
         "tail_03",
         "tail_04"
       ],
@@ -4776,13 +4775,12 @@
         "counter_ready",
         "fidget"
       ],
-      "kb": 819
+      "kb": 1272
     },
     "ayatori": {
       "archetype": "quadruped_heavy",
-      "bones": 22,
+      "bones": 21,
       "joint_names": [
-        "root",
         "body",
         "head",
         "leg_FL",
@@ -4790,6 +4788,7 @@
         "leg_BL",
         "leg_BR",
         "tail_01",
+        "tail_02",
         "spine",
         "chest",
         "neck",
@@ -4801,7 +4800,6 @@
         "foot_BL",
         "shin_BR",
         "foot_BR",
-        "tail_02",
         "tail_03",
         "tail_04"
       ],
@@ -4835,13 +4833,12 @@
         "counter_ready",
         "fidget"
       ],
-      "kb": 798
+      "kb": 1402
     },
     "ayatori_mihate": {
       "archetype": "quadruped_heavy",
-      "bones": 22,
+      "bones": 20,
       "joint_names": [
-        "root",
         "body",
         "head",
         "leg_FL",
@@ -4849,6 +4846,7 @@
         "leg_BL",
         "leg_BR",
         "tail_01",
+        "tail_02",
         "spine",
         "chest",
         "neck",
@@ -4860,9 +4858,7 @@
         "foot_BL",
         "shin_BR",
         "foot_BR",
-        "tail_02",
-        "tail_03",
-        "tail_04"
+        "tail_03"
       ],
       "unique_clips": [
         "takeoff",
@@ -4900,7 +4896,7 @@
         "counter_ready",
         "fidget"
       ],
-      "kb": 904
+      "kb": 1426
     },
     "bakugan": {
       "archetype": "biped_heavy",
@@ -5319,7 +5315,7 @@
     },
     "chikaboshi": {
       "archetype": "insect_fairy",
-      "bones": 21,
+      "bones": 23,
       "joint_names": [
         "body",
         "head",
@@ -5341,7 +5337,9 @@
         "wing_mid_R",
         "wing_tip_R",
         "wing_feather_R",
-        "tail_02"
+        "tail_02",
+        "tail_03",
+        "tail_04"
       ],
       "unique_clips": [
         "takeoff",
@@ -5379,7 +5377,7 @@
         "counter_ready",
         "fidget"
       ],
-      "kb": 1322
+      "kb": 1528
     },
     "chisouryuu": {
       "archetype": "quadruped_heavy",
@@ -6830,9 +6828,8 @@
     },
     "hanzaki_mihate": {
       "archetype": "quadruped_heavy",
-      "bones": 22,
+      "bones": 17,
       "joint_names": [
-        "root",
         "body",
         "head",
         "leg_FL",
@@ -6840,6 +6837,7 @@
         "leg_BL",
         "leg_BR",
         "tail_01",
+        "tail_02",
         "spine",
         "chest",
         "neck",
@@ -6847,11 +6845,6 @@
         "foot_FL",
         "shin_FR",
         "foot_FR",
-        "shin_BL",
-        "foot_BL",
-        "shin_BR",
-        "foot_BR",
-        "tail_02",
         "tail_03",
         "tail_04"
       ],
@@ -6887,7 +6880,7 @@
         "counter_ready",
         "fidget"
       ],
-      "kb": 703
+      "kb": 1293
     },
     "hariko": {
       "archetype": "spirit_floater",
@@ -7174,9 +7167,8 @@
     },
     "hibasami": {
       "archetype": "quadruped_heavy",
-      "bones": 22,
+      "bones": 21,
       "joint_names": [
-        "root",
         "body",
         "head",
         "leg_FL",
@@ -7184,6 +7176,7 @@
         "leg_BL",
         "leg_BR",
         "tail_01",
+        "tail_02",
         "spine",
         "chest",
         "neck",
@@ -7195,7 +7188,6 @@
         "foot_BL",
         "shin_BR",
         "foot_BR",
-        "tail_02",
         "tail_03",
         "tail_04"
       ],
@@ -7229,7 +7221,7 @@
         "counter_ready",
         "fidget"
       ],
-      "kb": 839
+      "kb": 1522
     },
     "higeakari": {
       "archetype": "biped_heavy",
@@ -7293,9 +7285,8 @@
     },
     "hikeri": {
       "archetype": "bird",
-      "bones": 24,
+      "bones": 21,
       "joint_names": [
-        "root",
         "body",
         "head",
         "wing_L",
@@ -7316,9 +7307,7 @@
         "wing_mid_R",
         "wing_tip_R",
         "wing_feather_R",
-        "tail_02",
-        "tail_03",
-        "tail_04"
+        "tail_02"
       ],
       "unique_clips": [
         "takeoff",
@@ -7356,7 +7345,7 @@
         "counter_ready",
         "fidget"
       ],
-      "kb": 797
+      "kb": 1293
     },
     "hikoro": {
       "archetype": "quadruped_agile",

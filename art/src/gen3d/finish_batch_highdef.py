@@ -54,6 +54,24 @@ STYLE_OVERRIDE = {
     "henoheno":         {"rig_style": "floater_arms", "rebake": "front_back"},
     "higeakari":        {"rig_style": "biped_tail",   "rebake": "front_back"},
     "hikeri":           {"rig_style": "bird",         "rebake": "body_side_head_fb"},
+    # Batch 2 L monsters
+    "houkiboshi":       {"rig_style": "floater_tail", "rebake": "body_side_head_fb"},
+    "kagehakari":       {"rig_style": "biped_tail",   "rebake": "front_back"},
+    "karakurimaru":     {"rig_style": "biped",        "rebake": "front_back"},
+    "kazebukuro_mihate":{"rig_style": "floater_arms", "rebake": "front_back"},
+    "kiraboshi":        {"rig_style": "floater_arms", "rebake": "front_back"},
+    "kiriga":           {"rig_style": "bird",         "rebake": "front_back"},
+    "kohakubane":       {"rig_style": "bird",         "rebake": "front_back"},
+    # Batch 3 L monsters
+    "matsuryu":         {"rig_style": "quadruped",    "rebake": "body_side_head_fb", "arch": "quadruped_heavy"},
+    "meiseki":          {"rig_style": "biped",        "rebake": "front_back",        "arch": "biped_heavy"},
+    "minawa":           {"rig_style": "floater_arms", "rebake": "front_back"},
+    "nuritsubushi":     {"rig_style": "biped_tail",   "rebake": "front_back"},
+    "okibi":            {"rig_style": "biped",        "rebake": "front_back",        "arch": "biped_heavy"},
+    "raiseki":          {"rig_style": "biped",        "rebake": "front_back",        "arch": "biped_heavy"},
+    "renbuki":          {"rig_style": "biped_tail",   "rebake": "front_back",        "arch": "biped_agile"},
+    "sakigake":         {"rig_style": "biped",        "rebake": "front_back",        "arch": "biped_heavy"},
+    "sorautai":         {"rig_style": "bird",         "rebake": "front_back"},
 }
 
 
