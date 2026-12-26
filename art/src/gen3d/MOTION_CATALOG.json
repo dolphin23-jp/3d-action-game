@@ -5970,23 +5970,12 @@
     },
     "fuwaishi": {
       "archetype": "spirit_floater",
-      "bones": 17,
+      "bones": 6,
       "joint_names": [
-        "root",
         "body",
         "head",
-        "tuft_1",
-        "tuft_2",
-        "tuft_3",
-        "tuft_4",
-        "tuft_1_mid",
-        "tuft_1_tip",
-        "tuft_2_mid",
-        "tuft_2_tip",
-        "tuft_3_mid",
-        "tuft_3_tip",
-        "tuft_4_mid",
-        "tuft_4_tip",
+        "tail_01",
+        "tail_02",
         "spine",
         "chest"
       ],
@@ -6022,7 +6011,7 @@
         "counter_ready",
         "fidget"
       ],
-      "kb": 865
+      "kb": 859
     },
     "gaikouo": {
       "archetype": "spirit_floater",
@@ -6647,14 +6636,16 @@
     },
     "hanegai": {
       "archetype": "hopper_blob",
-      "bones": 8,
+      "bones": 10,
       "joint_names": [
         "body",
         "head",
         "arm_L",
         "arm_R",
         "forearm_L",
+        "hand_L",
         "forearm_R",
+        "hand_R",
         "spine",
         "chest"
       ],
@@ -6688,7 +6679,7 @@
         "counter_ready",
         "fidget"
       ],
-      "kb": 739
+      "kb": 996
     },
     "hanekoma": {
       "archetype": "biped_cute",
@@ -11352,11 +11343,11 @@
         "shoulder_L",
         "shoulder_R",
         "forearm_L",
-        "hand_L",
         "forearm_R",
-        "hand_R",
         "shin_L",
-        "shin_R"
+        "foot_L",
+        "shin_R",
+        "foot_R"
       ],
       "unique_clips": [
         "joy_twirl"
@@ -11388,7 +11379,7 @@
         "counter_ready",
         "fidget"
       ],
-      "kb": 1035
+      "kb": 1130
     },
     "mizugomori": {
       "archetype": "hopper_blob",
@@ -11675,16 +11666,14 @@
     },
     "mokumoku": {
       "archetype": "spirit_floater",
-      "bones": 8,
+      "bones": 6,
       "joint_names": [
         "body",
         "head",
         "tail_01",
         "tail_02",
-        "tail_03",
         "spine",
-        "chest",
-        "tail_04"
+        "chest"
       ],
       "unique_clips": [
         "spirit_glide",
@@ -11718,11 +11707,11 @@
         "counter_ready",
         "fidget"
       ],
-      "kb": 792
+      "kb": 880
     },
     "momoppa": {
       "archetype": "spirit_floater",
-      "bones": 17,
+      "bones": 18,
       "joint_names": [
         "body",
         "head",
@@ -11739,6 +11728,7 @@
         "tail_03",
         "spine",
         "chest",
+        "tail_04",
         "forearm_L",
         "forearm_R"
       ],
@@ -11774,7 +11764,7 @@
         "counter_ready",
         "fidget"
       ],
-      "kb": 908
+      "kb": 1175
     },
     "mowatake": {
       "archetype": "hopper_blob",
@@ -14918,7 +14908,7 @@
         "counter_ready",
         "fidget"
       ],
-      "kb": 1218
+      "kb": 984
     },
     "sunahayate": {
       "archetype": "bird",
@@ -16964,7 +16954,7 @@
         "counter_ready",
         "fidget"
       ],
-      "kb": 1160
+      "kb": 1153
     },
     "yomiakari_mihate": {
       "archetype": "spirit_floater",
