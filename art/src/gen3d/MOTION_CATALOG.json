@@ -7633,17 +7633,22 @@
     },
     "horafuki": {
       "archetype": "hopper_blob",
-      "bones": 11,
+      "bones": 16,
       "joint_names": [
-        "root",
         "body",
         "head",
         "arm_L",
         "arm_R",
+        "leg_L",
+        "leg_R",
         "forearm_L",
         "hand_L",
         "forearm_R",
         "hand_R",
+        "shin_L",
+        "foot_L",
+        "shin_R",
+        "foot_R",
         "spine",
         "chest"
       ],
@@ -7677,7 +7682,7 @@
         "counter_ready",
         "fidget"
       ],
-      "kb": 783
+      "kb": 1387
     },
     "horewan": {
       "archetype": "quadruped_agile",
@@ -8424,9 +8429,8 @@
     },
     "kagehakari": {
       "archetype": "biped_agile",
-      "bones": 24,
+      "bones": 23,
       "joint_names": [
-        "root",
         "body",
         "head",
         "arm_L",
@@ -8434,6 +8438,7 @@
         "leg_L",
         "leg_R",
         "tail_01",
+        "tail_02",
         "spine",
         "chest",
         "neck",
@@ -8447,7 +8452,6 @@
         "foot_L",
         "shin_R",
         "foot_R",
-        "tail_02",
         "tail_03",
         "tail_04"
       ],
@@ -8481,7 +8485,7 @@
         "counter_ready",
         "fidget"
       ],
-      "kb": 894
+      "kb": 1409
     },
     "kagiwake": {
       "archetype": "quadruped_heavy",
@@ -8694,17 +8698,22 @@
     },
     "kamakuran": {
       "archetype": "hopper_blob",
-      "bones": 11,
+      "bones": 16,
       "joint_names": [
-        "root",
         "body",
         "head",
         "arm_L",
         "arm_R",
+        "leg_L",
+        "leg_R",
         "forearm_L",
         "hand_L",
         "forearm_R",
         "hand_R",
+        "shin_L",
+        "foot_L",
+        "shin_R",
+        "foot_R",
         "spine",
         "chest"
       ],
@@ -8738,29 +8747,26 @@
         "counter_ready",
         "fidget"
       ],
-      "kb": 882
+      "kb": 1197
     },
     "kamakuran_mihate": {
       "archetype": "spirit_floater",
-      "bones": 17,
+      "bones": 14,
       "joint_names": [
-        "root",
         "body",
         "head",
-        "tuft_1",
-        "tuft_2",
-        "tuft_3",
-        "tuft_4",
-        "tuft_1_mid",
-        "tuft_1_tip",
-        "tuft_2_mid",
-        "tuft_2_tip",
-        "tuft_3_mid",
-        "tuft_3_tip",
-        "tuft_4_mid",
-        "tuft_4_tip",
+        "arm_L",
+        "arm_R",
+        "leg_L",
+        "leg_R",
+        "shin_L",
+        "foot_L",
+        "shin_R",
+        "foot_R",
         "spine",
-        "chest"
+        "chest",
+        "forearm_L",
+        "forearm_R"
       ],
       "unique_clips": [
         "spirit_glide",
@@ -8794,79 +8800,18 @@
         "counter_ready",
         "fidget"
       ],
-      "kb": 993
+      "kb": 1286
     },
     "kanabou": {
       "archetype": "quadruped_heavy",
-      "bones": 22,
+      "bones": 19,
       "joint_names": [
-        "root",
-        "body",
-        "head",
-        "leg_FL",
-        "leg_FR",
-        "leg_BL",
-        "leg_BR",
-        "tail_01",
-        "spine",
-        "chest",
-        "neck",
-        "shin_FL",
-        "foot_FL",
-        "shin_FR",
-        "foot_FR",
-        "shin_BL",
-        "foot_BL",
-        "shin_BR",
-        "foot_BR",
-        "tail_02",
-        "tail_03",
-        "tail_04"
-      ],
-      "unique_clips": [
-        "earth_stomp"
-      ],
-      "clips": [
-        "idle",
-        "move",
-        "attack_a",
-        "attack_b",
-        "special",
-        "hit",
-        "faint",
-        "hit_heavy",
-        "break_loop",
-        "dodge",
-        "enter",
-        "skill_dash",
-        "skill_shot",
-        "skill_beam",
-        "skill_ring",
-        "skill_spot",
-        "skill_buff",
-        "earth_stomp",
-        "sleep_loop",
-        "eat",
-        "roar",
-        "happy",
-        "victory",
-        "counter_ready",
-        "fidget"
-      ],
-      "kb": 930
-    },
-    "kanabou_mihate": {
-      "archetype": "biped_heavy",
-      "bones": 24,
-      "joint_names": [
-        "root",
         "body",
         "head",
         "arm_L",
         "arm_R",
         "leg_L",
         "leg_R",
-        "tail_01",
         "spine",
         "chest",
         "neck",
@@ -8879,10 +8824,7 @@
         "shin_L",
         "foot_L",
         "shin_R",
-        "foot_R",
-        "tail_02",
-        "tail_03",
-        "tail_04"
+        "foot_R"
       ],
       "unique_clips": [
         "earth_stomp"
@@ -8914,7 +8856,63 @@
         "counter_ready",
         "fidget"
       ],
-      "kb": 1061
+      "kb": 1400
+    },
+    "kanabou_mihate": {
+      "archetype": "biped_heavy",
+      "bones": 19,
+      "joint_names": [
+        "body",
+        "head",
+        "arm_L",
+        "arm_R",
+        "leg_L",
+        "leg_R",
+        "spine",
+        "chest",
+        "neck",
+        "shoulder_L",
+        "shoulder_R",
+        "forearm_L",
+        "hand_L",
+        "forearm_R",
+        "hand_R",
+        "shin_L",
+        "foot_L",
+        "shin_R",
+        "foot_R"
+      ],
+      "unique_clips": [
+        "earth_stomp"
+      ],
+      "clips": [
+        "idle",
+        "move",
+        "attack_a",
+        "attack_b",
+        "special",
+        "hit",
+        "faint",
+        "hit_heavy",
+        "break_loop",
+        "dodge",
+        "enter",
+        "skill_dash",
+        "skill_shot",
+        "skill_beam",
+        "skill_ring",
+        "skill_spot",
+        "skill_buff",
+        "earth_stomp",
+        "sleep_loop",
+        "eat",
+        "roar",
+        "happy",
+        "victory",
+        "counter_ready",
+        "fidget"
+      ],
+      "kb": 1379
     },
     "kanatokage": {
       "archetype": "quadruped_heavy",
@@ -8977,16 +8975,14 @@
     },
     "karakurimaru": {
       "archetype": "biped_heavy",
-      "bones": 24,
+      "bones": 19,
       "joint_names": [
-        "root",
         "body",
         "head",
         "arm_L",
         "arm_R",
         "leg_L",
         "leg_R",
-        "tail_01",
         "spine",
         "chest",
         "neck",
@@ -8999,10 +8995,7 @@
         "shin_L",
         "foot_L",
         "shin_R",
-        "foot_R",
-        "tail_02",
-        "tail_03",
-        "tail_04"
+        "foot_R"
       ],
       "unique_clips": [
         "earth_stomp"
@@ -9034,7 +9027,7 @@
         "counter_ready",
         "fidget"
       ],
-      "kb": 1077
+      "kb": 1489
     },
     "karasuke": {
       "archetype": "bird",
@@ -9330,16 +9323,12 @@
     },
     "kazebukuro_mihate": {
       "archetype": "biped_agile",
-      "bones": 24,
+      "bones": 13,
       "joint_names": [
-        "root",
         "body",
         "head",
         "arm_L",
         "arm_R",
-        "leg_L",
-        "leg_R",
-        "tail_01",
         "spine",
         "chest",
         "neck",
@@ -9348,14 +9337,7 @@
         "forearm_L",
         "hand_L",
         "forearm_R",
-        "hand_R",
-        "shin_L",
-        "foot_L",
-        "shin_R",
-        "foot_R",
-        "tail_02",
-        "tail_03",
-        "tail_04"
+        "hand_R"
       ],
       "unique_clips": [
         "blade_combo"
@@ -9387,7 +9369,7 @@
         "counter_ready",
         "fidget"
       ],
-      "kb": 996
+      "kb": 1408
     },
     "kenkadako": {
       "archetype": "bird",
@@ -9452,25 +9434,22 @@
     },
     "kineusa": {
       "archetype": "spirit_floater",
-      "bones": 17,
+      "bones": 14,
       "joint_names": [
-        "root",
         "body",
         "head",
-        "tuft_1",
-        "tuft_2",
-        "tuft_3",
-        "tuft_4",
-        "tuft_1_mid",
-        "tuft_1_tip",
-        "tuft_2_mid",
-        "tuft_2_tip",
-        "tuft_3_mid",
-        "tuft_3_tip",
-        "tuft_4_mid",
-        "tuft_4_tip",
+        "arm_L",
+        "arm_R",
+        "leg_L",
+        "leg_R",
+        "shin_L",
+        "foot_L",
+        "shin_R",
+        "foot_R",
         "spine",
-        "chest"
+        "chest",
+        "forearm_L",
+        "forearm_R"
       ],
       "unique_clips": [
         "spirit_glide",
@@ -9504,29 +9483,20 @@
         "counter_ready",
         "fidget"
       ],
-      "kb": 894
+      "kb": 1210
     },
     "kiraboshi": {
       "archetype": "spirit_floater",
-      "bones": 17,
+      "bones": 8,
       "joint_names": [
-        "root",
         "body",
         "head",
-        "tuft_1",
-        "tuft_2",
-        "tuft_3",
-        "tuft_4",
-        "tuft_1_mid",
-        "tuft_1_tip",
-        "tuft_2_mid",
-        "tuft_2_tip",
-        "tuft_3_mid",
-        "tuft_3_tip",
-        "tuft_4_mid",
-        "tuft_4_tip",
+        "arm_L",
+        "arm_R",
         "spine",
-        "chest"
+        "chest",
+        "forearm_L",
+        "forearm_R"
       ],
       "unique_clips": [
         "spirit_glide",
@@ -9560,7 +9530,7 @@
         "counter_ready",
         "fidget"
       ],
-      "kb": 828
+      "kb": 980
     },
     "kiriga": {
       "archetype": "insect_fairy",
@@ -10762,17 +10732,22 @@
     },
     "kuwamogu": {
       "archetype": "hopper_blob",
-      "bones": 11,
+      "bones": 16,
       "joint_names": [
-        "root",
         "body",
         "head",
         "arm_L",
         "arm_R",
+        "leg_L",
+        "leg_R",
         "forearm_L",
-        "forearm_R",
         "hand_L",
+        "forearm_R",
         "hand_R",
+        "shin_L",
+        "foot_L",
+        "shin_R",
+        "foot_R",
         "spine",
         "chest"
       ],
@@ -10806,29 +10781,20 @@
         "counter_ready",
         "fidget"
       ],
-      "kb": 714
+      "kb": 1402
     },
     "kyokkou": {
       "archetype": "spirit_floater",
-      "bones": 17,
+      "bones": 8,
       "joint_names": [
-        "root",
         "body",
         "head",
-        "tuft_1",
-        "tuft_2",
-        "tuft_3",
-        "tuft_4",
-        "tuft_1_mid",
-        "tuft_1_tip",
-        "tuft_2_mid",
-        "tuft_2_tip",
-        "tuft_3_mid",
-        "tuft_3_tip",
-        "tuft_4_mid",
-        "tuft_4_tip",
+        "tail_01",
+        "tail_02",
+        "tail_03",
         "spine",
-        "chest"
+        "chest",
+        "tail_04"
       ],
       "unique_clips": [
         "spirit_glide",
@@ -10862,7 +10828,7 @@
         "counter_ready",
         "fidget"
       ],
-      "kb": 864
+      "kb": 1224
     },
     "mahoroba": {
       "archetype": "spirit_floater",
