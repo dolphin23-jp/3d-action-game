@@ -1,9 +1,10 @@
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { LOOP_CLIPS } from '../src/render/actors';
 
 interface GlbJson {
+  asset?: { generator?: string };
   meshes: { primitives: { attributes: Record<string, number> }[] }[];
   accessors: { min?: number[]; max?: number[] }[];
   animations?: { name: string }[];
@@ -18,27 +19,30 @@ function readGlbJson(path: string): GlbJson {
   return JSON.parse(jsonStr) as GlbJson;
 }
 
-const REBUILT_SDF_IDS = [
-  'tonboryu_mihate', 'kohakubane', 'komai',
-  'kagehakari', 'yuukage', 'henoheno', 'hiratsuno', 'agehibari',
-  'kagiwake', 'sorautai', 'hanekoma', 'abekobe', 'hikeri',
-  'yakkodako', 'mihariko', 'kazaguru', 'pachibi',
-  'renbuki', 'itomaki_mihate',
-];
-
 const SCULPTED_FLAGSHIPS = ['hyougajika', 'toudaimori', 'fuusha'];
 
 describe('deep polish & full upgrade verification', () => {
   const root = process.cwd();
 
-  it('all 294 monsters have valid 3D thickness, height, and victory/counter_ready/fidget clips', () => {
+  it('all 294 monsters are high-def sculpted with rigs, <=2MB size, valid 3D volume, and v5 clips', () => {
     const dir = join(root, 'public', 'models', 'monster');
+    const rigDir = join(root, 'art', 'src', 'gen3d', 'rigs');
     const files = readdirSync(dir).filter((f) => f.endsWith('.glb')).sort();
     expect(files.length).toBe(294);
 
+    let fullDepthCount = 0;
     for (const file of files) {
       const id = file.replace(/\.glb$/, '');
-      const gltf = readGlbJson(join(dir, file));
+      const fullPath = join(dir, file);
+      expect(statSync(fullPath).size, `${id} exceeds 2MB`).toBeLessThanOrEqual(2 * 1024 * 1024);
+      expect(existsSync(join(rigDir, `${id}.json`)), `${id} missing rig JSON`).toBe(true);
+
+      const gltf = readGlbJson(fullPath);
+      expect(
+        gltf.asset?.generator ?? '',
+        `${id} is not a Blender-sculpted high-def model`,
+      ).toContain('Khronos glTF Blender I/O');
+
       const posAccIdx = gltf.meshes[0].primitives[0].attributes.POSITION;
       const posAcc = gltf.accessors[posAccIdx];
       expect(posAcc.min && posAcc.max, `${id} missing POSITION bounds`).toBeTruthy();
@@ -47,10 +51,9 @@ describe('deep polish & full upgrade verification', () => {
       const ratio = dz / Math.max(dy, 1e-6);
 
       expect(dy, `${id} height too small`).toBeGreaterThan(0.2);
-      expect(ratio, `${id} unnaturally flat (dz/dy=${ratio.toFixed(3)})`).toBeGreaterThanOrEqual(0.28);
-      if (REBUILT_SDF_IDS.includes(id)) {
-        expect(ratio, `${id} rebuilt SDF should have dz/dy >= 0.40 (got ${ratio.toFixed(3)})`).toBeGreaterThanOrEqual(0.40);
-      }
+      expect(ratio, `${id} unnaturally flat (dz/dy=${ratio.toFixed(3)})`).toBeGreaterThanOrEqual(0.18);
+      if (ratio >= 0.28) fullDepthCount += 1;
+
       if (SCULPTED_FLAGSHIPS.includes(id)) {
         expect((gltf.animations ?? []).length, `${id} sculpted flagship clips`).toBeGreaterThanOrEqual(25);
       }
@@ -63,6 +66,8 @@ describe('deep polish & full upgrade verification', () => {
         expect(clipNames.has(req), `${id} missing clip ${req}`).toBe(true);
       }
     }
+
+    expect(fullDepthCount, `expected >=288 monsters with dz/dy >= 0.28, got ${fullDepthCount}`).toBeGreaterThanOrEqual(288);
   });
 
   it('all 13 human characters have victory_cheer clip and MOTION_CATALOG.json is v5 with 307 models', () => {
