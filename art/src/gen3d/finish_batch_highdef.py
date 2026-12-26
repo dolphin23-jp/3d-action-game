@@ -48,6 +48,12 @@ STYLE_OVERRIDE = {
     "pachibi":          {"rig_style": "biped",     "rebake": "front_back"},
     "kineusa":          {"rig_style": "biped",     "rebake": "front_back",        "arch": "biped_agile", "hover": 0.0},
     "matsuryu_mihate":  {"rig_style": "quadruped", "rebake": "body_side_head_fb", "arch": "quadruped_heavy"},
+    # Batch 1 L monsters
+    "chikaboshi":       {"rig_style": "bird",         "rebake": "front_back"},
+    "dokugasa_mihate":  {"rig_style": "floater_arms", "rebake": "front_back"},
+    "henoheno":         {"rig_style": "floater_arms", "rebake": "front_back"},
+    "higeakari":        {"rig_style": "biped_tail",   "rebake": "front_back"},
+    "hikeri":           {"rig_style": "bird",         "rebake": "body_side_head_fb"},
 }
 
 
