@@ -101,6 +101,26 @@ STYLE_OVERRIDE = {
     "sumikoro":         {"rig_style": "biped",        "rebake": "front_back",        "arch": "biped_cute"},
     "urokoro":          {"rig_style": "biped_tail",   "rebake": "front_back",        "arch": "biped_cute"},
     "zenmaiko":         {"rig_style": "biped",        "rebake": "front_back",        "arch": "biped_cute"},
+    # MV Waves 1-7 verified turnaround overrides
+    "tonboryu_mihate":  {"rig_style": "bird",         "rebake": "body_side_head_fb", "arch": "insect_fairy"},
+    "torokkon":         {"rig_style": "floater_tuft", "rebake": "body_side_head_fb", "arch": "spirit_floater"},
+    "yukienaga":        {"rig_style": "bird",         "rebake": "body_side_head_fb", "arch": "bird"},
+    "namibari":         {"rig_style": "whale",        "rebake": "body_side_head_fb", "arch": "serpent_dragon"},
+    "yamianko":         {"rig_style": "whale",        "rebake": "body_side_head_fb", "arch": "spirit_floater"},
+    "hagoromo":         {"rig_style": "biped_tail",   "rebake": "front_back",        "arch": "biped_agile"},
+    "yuukage":          {"rig_style": "bird",         "rebake": "front_back",        "arch": "insect_fairy"},
+    "hanekoma":         {"rig_style": "quadruped",    "rebake": "body_side_head_fb", "arch": "quadruped_agile"},
+    "nagakubi":         {"rig_style": "quadruped",    "rebake": "body_side_head_fb", "arch": "quadruped_heavy"},
+    "akatsuchi":        {"rig_style": "quadruped",    "rebake": "body_side_head_fb", "arch": "quadruped_heavy"},
+    "ankoro":           {"rig_style": "whale",        "rebake": "body_side_head_fb", "arch": "spirit_floater"},
+    "gaikouo":          {"rig_style": "whale",        "rebake": "body_side_head_fb", "arch": "spirit_floater"},
+    "hariko":           {"rig_style": "whale",        "rebake": "body_side_head_fb", "arch": "spirit_floater"},
+    "itomaki_mihate":   {"rig_style": "quadruped",    "rebake": "body_side_head_fb", "arch": "quadruped_agile"},
+    "moyamushi":        {"rig_style": "serpent",      "rebake": "body_side_head_fb", "arch": "serpent_dragon"},
+    "sunaoyogi":        {"rig_style": "quadruped",    "rebake": "body_side_head_fb", "arch": "quadruped_agile"},
+    "tobiko":           {"rig_style": "manta_wing",   "rebake": "body_side_head_fb", "arch": "bird"},
+    "yagori":           {"rig_style": "quadruped",    "rebake": "body_side_head_fb", "arch": "quadruped_agile"},
+    "yagori_mihate":    {"rig_style": "quadruped",    "rebake": "body_side_head_fb", "arch": "insect_fairy"},
 }
 
 
