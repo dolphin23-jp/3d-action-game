@@ -1,21 +1,30 @@
 /**
  * 曲（DESIGN §10）。前作（Samplegame）の 曲を 引き継いで 使う。
  * 前奏の あと、決まった 区間（loopStart〜loopEnd）を つぎ目なく くり返す。切りかえは 短く 重ねて つなぐ。
- * 曲は 使う ときに 読みこむ（1 曲 約 1MB）。読めなくても、音なしで 遊べる。
+ * 探索曲は再生位置を記憶し、戦闘から戻ったときにシームレスに続きから再開する。
  */
 interface Track { buffer: AudioBuffer; loopStart: number; loopEnd: number }
 
 const BASE = import.meta.env.BASE_URL;
+const BATTLE_PREFIX = /(battle|boss|ending|title)$/;
 
 export class Bgm {
   enabled = true;
   volume = 0.42;
   private ctx: AudioContext | null = null;
   private cache = new Map<string, Promise<Track | null>>();
-  private cur: { id: string; src: AudioBufferSourceNode; gain: GainNode } | null = null;
+  private resumeOffsets = new Map<string, number>();
+  private cur: { id: string; src: AudioBufferSourceNode; gain: GainNode; startedAt: number; offset: number; track: Track } | null = null;
   private want = '';
 
-  attach(ctx: AudioContext | null): void { this.ctx = ctx; if (this.want) { const w = this.want; this.want = ''; this.play(w); } }
+  attach(ctx: AudioContext | null): void {
+    this.ctx = ctx;
+    if (this.want) {
+      const w = this.want;
+      this.want = '';
+      this.play(w);
+    }
+  }
 
   private load(id: string): Promise<Track | null> {
     let p = this.cache.get(id);
@@ -39,6 +48,17 @@ export class Bgm {
     return p;
   }
 
+  private saveOffset(cur: NonNullable<Bgm['cur']>, now: number): void {
+    if (BATTLE_PREFIX.test(cur.id)) return;
+    const tr = cur.track;
+    let pos = cur.offset + Math.max(0, now - cur.startedAt);
+    const loopLen = Math.max(0.1, tr.loopEnd - tr.loopStart);
+    if (pos >= tr.loopEnd) {
+      pos = tr.loopStart + ((pos - tr.loopStart) % loopLen);
+    }
+    this.resumeOffsets.set(cur.id, pos);
+  }
+
   /** 曲を 切りかえる（同じ 曲なら そのまま）。'' で 止める */
   play(id: string): void {
     if (this.want === id) return;
@@ -48,6 +68,7 @@ export class Bgm {
     const old = this.cur;
     if (old) {
       const t = ctx.currentTime;
+      this.saveOffset(old, t);
       old.gain.gain.cancelScheduledValues(t);
       old.gain.gain.setValueAtTime(old.gain.gain.value, t);
       old.gain.gain.linearRampToValueAtTime(0, t + 0.7);
@@ -60,11 +81,13 @@ export class Bgm {
       const src = ctx.createBufferSource(), gain = ctx.createGain();
       src.buffer = tr.buffer; src.loop = true; src.loopStart = tr.loopStart; src.loopEnd = tr.loopEnd;
       const t = ctx.currentTime;
+      const saved = !BATTLE_PREFIX.test(id) ? (this.resumeOffsets.get(id) ?? 0) : 0;
+      const offset = Math.max(0, Math.min(Math.max(0, tr.loopEnd - 0.1), saved));
       gain.gain.setValueAtTime(0, t);
       gain.gain.linearRampToValueAtTime(this.volume, t + 0.6);
       src.connect(gain).connect(ctx.destination);
-      src.start(t);
-      this.cur = { id, src, gain };
+      src.start(t, offset);
+      this.cur = { id, src, gain, startedAt: t, offset, track: tr };
     });
   }
 

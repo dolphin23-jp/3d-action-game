@@ -1,16 +1,32 @@
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
+
+const BUILD_ID = new Date().toISOString().slice(0, 16).replace('T', ' ');
+
+function versionJsonPlugin(): Plugin {
+  return {
+    name: 'emit-version-json',
+    generateBundle() {
+      this.emitFile({
+        type: 'asset',
+        fileName: 'version.json',
+        source: JSON.stringify({ build: BUILD_ID, builtAt: new Date().toISOString() }, null, 2),
+      });
+    },
+  };
+}
 
 // GitHub Pages では https://<user>.github.io/3d-action-game/ で 配信する（開発中も 同じ パスで 開く）
 export default defineConfig({
   base: '/3d-action-game/',
-  define: { __BUILD__: JSON.stringify(new Date().toISOString().slice(0, 16).replace('T', ' ')) },
+  define: { __BUILD__: JSON.stringify(BUILD_ID) },
   build: {
     target: 'es2022',
     chunkSizeWarningLimit: 900,
     rollupOptions: { input: { main: 'index.html', gallery: 'gallery.html' } },
   },
   plugins: [
+    versionJsonPlugin(),
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['icons/*.png'],
@@ -23,14 +39,14 @@ export default defineConfig({
           {
             urlPattern: /\/(models|textures|audio)\/.*\.(glb|png|webp|jpg|m4a|json)$/,
             handler: 'StaleWhileRevalidate',
-            options: { cacheName: 'assets-v1', expiration: { maxEntries: 600 }, cacheableResponse: { statuses: [200] } },
+            options: { cacheName: 'assets-v1', expiration: { maxEntries: 1200 }, cacheableResponse: { statuses: [200] } },
           },
         ],
       },
       manifest: {
-        name: '3d-action-game（パイロット）',
-        short_name: '3D ためし',
-        description: '3D モンスター収集アクション RPG の 試作',
+        name: '星晶の絆 〜アストラル・フロンティア〜',
+        short_name: '星晶の絆',
+        description: '11 の大地と 294 種の仲間と紡ぐ 3D モンスターアクションRPG',
         lang: 'ja',
         display: 'fullscreen',
         orientation: 'landscape',

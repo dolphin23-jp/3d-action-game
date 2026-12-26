@@ -15,7 +15,7 @@ const BASE = import.meta.env.BASE_URL;
 export const portraitUrl = (id: string): string => `${BASE}textures/portrait/${id}.png`;
 export const iconUrl = (id: string): string => `${BASE}textures/ui/${id}.png`;
 
-const STATUS_NAME = { brn: 'やけど', psn: 'どく', par: 'まひ' } as const;
+const STATUS_NAME = { brn: 'やけど', psn: 'どく', par: 'まひ', frz: 'こおり', slp: 'ねむり', cnf: 'こんらん' } as const;
 const BOOST_NAME = { atk: 'こうげき', def: 'ぼうぎょ', spa: 'とくこう', spd: 'とくぼう', spe: 'すばやさ' } as const;
 const WEATHER_INFO: Record<string, { name: string; boost: string; icon: string }> = {
   sunny: { name: 'はれ', boost: 'ほのお↑', icon: 'weather_sunny' },
@@ -40,7 +40,8 @@ interface Btn { el: HTMLDivElement; ic: HTMLDivElement; icon: string; cd: HTMLDi
 interface Tag { el: HTMLDivElement; nm: HTMLDivElement; hp: HTMLElement; poise: HTMLElement; st: HTMLDivElement; id: number }
 interface Num { el: HTMLDivElement; x: number; y: number; z: number; t: number; dur: number }
 
-export interface HudOptions { perf: boolean; swapHint: boolean; hudScale: number }
+export type HudPreset = 'standard' | 'compact' | 'minimal';
+export interface HudOptions { perf: boolean; swapHint: boolean; hudScale: number; preset?: HudPreset }
 /** 画面の 側から 渡す、その ときの 状況 */
 export interface HudCtx {
   /** 話しかけられる 相手・調べられる 物（いなければ null） */
@@ -52,13 +53,17 @@ export interface HudCtx {
   ballName: string;
   /** 残りの クイック回復薬の 数 */
   heals?: number;
+  /** 長押しホイール用の候補一覧 */
+  wheelBalls?: { id: string; label: string; count: number }[];
+  wheelHeals?: { id: string; label: string; count: number }[];
+  nowSec?: number;
   zone?: Zone;
   objective?: string;
   flags?: Record<string, number>;
 }
 
 export class Hud {
-  opts: HudOptions = { perf: true, swapHint: true, hudScale: 1 };
+  opts: HudOptions = { perf: true, swapHint: true, hudScale: 1, preset: 'standard' };
   /** タグを タップして 選んだ 相手（読んだら -1 に もどす） */
   pickedTarget = -1;
   menuOpen = false;
@@ -80,7 +85,13 @@ export class Hud {
   onCrouchButton: () => void = () => {};
   /** 作戦切替ボタンが 押された */
   onTacticButton: () => void = () => {};
+  /** フォトモードボタンが 押された */
+  onPhotoButton: () => void = () => {};
+  /** 長押しホイールで選択された時 */
+  onPickBall: (itemId: string) => void = () => {};
+  onPickHeal: (itemId: string) => void = () => {};
 
+  private inputRef: Input;
   private root: HTMLElement;
   private atk!: Btn;
   private dodge!: Btn;
@@ -92,12 +103,21 @@ export class Hud {
   private quickHealBtn!: Btn;
   private crouchBtn!: Btn;
   private tacticBtn!: Btn;
+  private linkBtn!: Btn;
+  private assistBtn!: Btn;
+  private photoBtn!: Btn;
   private lock!: Btn;
   private rideBtn!: Btn;
   private rideCycleBtn!: Btn;
   private descBtn!: Btn;
   private menuBtn!: Btn;
   private all: Btn[] = [];
+  private wheelEl!: HTMLDivElement;
+  private swapCutIn!: HTMLDivElement;
+  private cutInT = 0;
+  private bossPartRow!: HTMLDivElement;
+  private bossPartFill!: HTMLElement;
+  private bossPartLbl!: HTMLDivElement;
   private me: HTMLDivElement;
   private mePic: HTMLImageElement;
   private meId = '';
@@ -152,6 +172,7 @@ export class Hud {
 
   constructor(root: HTMLElement, input: Input) {
     this.root = root;
+    this.inputRef = input;
     const fxWrap = el('immersion-fx', root);
     this.fxDmg = el('fx-dmg', fxWrap);
     this.fxLowHp = el('fx-lowhp', fxWrap);
@@ -176,10 +197,13 @@ export class Hud {
     for (const s of this.swaps) el('hp', s.el, '<i></i>');
     this.stance = mk(246, 152, 28, BTN.STANCE, 'いけ！');
     this.ball = mk(308, 92, 27, BTN.BALL, '', 'ball');
-    this.ballCycleBtn = mk(364, 92, 20, 0, '切替', '', undefined, undefined, () => this.onBallCycleButton());
+    this.ballCycleBtn = mk(364, 92, 20, 0, '切替', 'kbd-btn', undefined, undefined, () => this.onBallCycleButton());
     this.quickHealBtn = mk(314, 166, 25, 0, '回復', '', undefined, undefined, () => this.onQuickHealButton());
     this.crouchBtn = mk(374, 166, 22, 0, 'しのび', '', undefined, undefined, () => this.onCrouchButton());
     this.tacticBtn = mk(374, 166, 22, 0, '作戦', '', undefined, undefined, () => this.onTacticButton());
+    this.linkBtn = mk(312, 228, 26, BTN.LINK, '星晶', 'link-btn');
+    this.assistBtn = mk(374, 228, 22, BTN.ASSIST, '共闘', 'assist-btn');
+    this.photoBtn = mk(72, 0, 18, 0, '📷', 'photo-btn', undefined, undefined, () => this.onPhotoButton());
     this.lock = mk(236, 236, 22, 0, '', '', undefined, undefined, () => { input.lockPressed = true; });
     this.rideBtn = mk(314, 166, 28, 0, 'ライド', '', undefined, undefined, () => this.onRideButton());
     this.rideCycleBtn = mk(314, 230, 22, 0, '切替', '', undefined, undefined, () => this.onRideCycleButton());
@@ -191,6 +215,11 @@ export class Hud {
     this.setIcon(this.quickHealBtn, iconUrl('item_potion'));
     this.setIcon(this.lock, iconUrl('icon_lock'));
     this.setIcon(this.rideBtn, iconUrl('tool_ride'));
+
+    // 長押しホイール（0.35秒長押しでカプセル・回復/補助を選択）
+    this.wheelEl = el('quick-wheel', root);
+    this.attachLongPress(this.ball.el, () => this.openWheel('ball'));
+    this.attachLongPress(this.quickHealBtn.el, () => this.openWheel('heal'));
 
     this.me = el('me', root);
     this.mePic = document.createElement('img');
@@ -215,6 +244,11 @@ export class Hud {
     this.bossName = el('bname', bcol);
     this.bossHp = el('bhp', bcol, '<i></i>').firstElementChild as HTMLElement;
     this.bossPoise = el('bpoise', bcol, '<i></i>').firstElementChild as HTMLElement;
+    this.bossPartRow = el('bpart-row', bcol);
+    this.bossPartLbl = el('bpart-lbl', this.bossPartRow);
+    this.bossPartFill = el('bpart-bar', this.bossPartRow, '<i></i>').firstElementChild as HTMLElement;
+
+    this.swapCutIn = el('swap-cutin', root);
 
     this.mmBox = el('minimap', root);
     this.mmCanvas = document.createElement('canvas');
@@ -253,12 +287,51 @@ export class Hud {
     this.layout();
   }
 
+  private lastCtx: HudCtx | null = null;
+
+  private attachLongPress(target: HTMLElement, onHold: () => void): void {
+    let timer = 0;
+    target.addEventListener('pointerdown', () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => onHold(), 350);
+    });
+    const cancel = (): void => { window.clearTimeout(timer); };
+    target.addEventListener('pointerup', cancel);
+    target.addEventListener('pointercancel', cancel);
+    target.addEventListener('pointerleave', cancel);
+  }
+
+  private openWheel(kind: 'ball' | 'heal'): void {
+    const items = kind === 'ball' ? (this.lastCtx?.wheelBalls ?? []) : (this.lastCtx?.wheelHeals ?? []);
+    if (items.length === 0) return;
+    this.wheelEl.innerHTML = '';
+    for (const it of items) {
+      const b = document.createElement('button');
+      b.className = 'qw-item';
+      b.textContent = `${it.label} ×${it.count}`;
+      b.disabled = it.count <= 0;
+      b.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        this.wheelEl.classList.remove('show');
+        if (kind === 'ball') this.onPickBall(it.id);
+        else this.onPickHeal(it.id);
+      });
+      this.wheelEl.appendChild(b);
+    }
+    const close = document.createElement('button');
+    close.className = 'qw-item close';
+    close.textContent = '×';
+    close.addEventListener('pointerdown', (e) => { e.stopPropagation(); this.wheelEl.classList.remove('show'); });
+    this.wheelEl.appendChild(close);
+    this.wheelEl.classList.add('show');
+  }
+
   layout(): void {
     const U = Math.min(1.5, Math.max(0.78, Math.min(window.innerHeight / 400, window.innerWidth / 760))) * (this.opts.hudScale || 1);
     for (const b of this.all) {
       const s = b.el.style;
-      if (b === this.menuBtn) {
-        s.right = `calc(${28 * U}px + var(--sar))`; s.top = `calc(${26 * U}px + var(--sat))`; s.left = 'auto';
+      if (b === this.menuBtn || b === this.photoBtn) {
+        s.right = `calc(${b.x * U}px + var(--sar))`; s.top = `calc(${26 * U}px + var(--sat))`; s.left = 'auto';
         s.transform = 'translate(50%, -50%)';
       } else {
         s.right = `calc(${b.x * U}px + var(--sar))`; s.bottom = `calc(${b.y * U}px + var(--sab))`;
@@ -396,8 +469,45 @@ export class Hud {
         case 'heal': { const a = world.actors[e.id]; if (e.amount > 0) this.num(a.x, scene.headY(a), a.z, `+${e.amount}`, 'good', 1.0); break; }
         case 'swap':
           if (e.side !== 0) break;
-          if (e.just) { this.say('ジャスト交代！', 1.2, true); this.callout('JUST SWAP!', true, 1.1); }
-          else if (e.misread) this.say('読みちがい…', 1.0, true);
+          if (e.just) {
+            const inc = world.actors[e.to];
+            this.say('ジャスト交代！', 1.2, true);
+            this.callout('JUST SWAP!', true, 1.1);
+            if (inc) {
+              this.swapCutIn.innerHTML = `<img src="${portraitUrl(inc.species.id)}" alt=""><div><strong>${inc.species.name}</strong><small>JUST SWAP — ${inc.swapMove.name}！</small></div>`;
+              this.swapCutIn.classList.add('show');
+              this.cutInT = 0.95;
+            }
+          } else if (e.misread) this.say('読みちがい…', 1.0, true);
+          break;
+        case 'guard': {
+          const a = world.actors[e.id];
+          if (a) this.num(a.x, scene.headY(a) + 0.3, a.z, e.just ? 'ジャストガード！' : 'ガード', e.just ? 'se' : 'good', 0.95);
+          if (e.just && a?.side === 0) this.callout('JUST GUARD!', true, 1.05);
+          break;
+        }
+        case 'partBreak': {
+          const a = world.actors[e.id];
+          this.say(`💥 部位破壊「${e.part}」！${e.sealedMove ? `（${e.sealedMove} を封印！）` : ''}`, 2.4, true);
+          this.callout('PART BREAK!', true, 1.3);
+          if (a) this.pulseFocus(0.75);
+          break;
+        }
+        case 'linkBurst':
+          this.say(`✨ 星晶リンク発動！ ${e.dmg} ダメージ！`, 2.2, true);
+          this.callout('SEISHO LINK!', true, 1.35);
+          this.pulseFocus(0.85);
+          break;
+        case 'ability': {
+          const a = world.actors[e.id];
+          if (a) this.num(a.x, scene.headY(a) + 0.55, a.z, `特性:${e.label}`, 'txt', 1.15);
+          break;
+        }
+        case 'rideCharge':
+          this.callout('ライド突撃先制！ 体勢-35% & リンク+20', true, 1.25);
+          break;
+        case 'assist':
+          this.say(`${SPECIES[e.species]?.name ?? e.species} が共闘に駆けつけた！`, 1.8, true);
           break;
         case 'rest': this.say('たき火で 休んだ（全回復）', 1.8); break;
         case 'faint': { const a = world.actors[e.id]; if (a.boss) this.say(`ヌシ ${a.species.name}を 倒した！`, 2.6); break; }
@@ -434,6 +544,12 @@ export class Hud {
   }
 
   update(world: World, scene: SceneView, targetId: number, dt: number, perfText: () => string, ctx: HudCtx): void {
+    this.lastCtx = ctx;
+    this.root.classList.toggle('is-touch', this.inputRef.usingTouch);
+    const preset = this.opts.preset ?? 'standard';
+    this.root.classList.toggle('hud-compact', preset === 'compact');
+    this.root.classList.toggle('hud-minimal', preset === 'minimal');
+    if (this.cutInT > 0 && (this.cutInT -= dt) <= 0) this.swapCutIn.classList.remove('show');
     const side = world.playerSide();
     const act = world.playerActive();
     const battle = world.mode === 'battle';
@@ -491,18 +607,30 @@ export class Hud {
       this.setLabel(this.ball, `<span class="sub cnt">×${ctx.balls}</span>`);
       this.ball.el.classList.toggle('off', ctx.balls <= 0 || world.balls.length > 0);
       this.setLabel(this.ballCycleBtn, `玉替<span class="sub">X</span>`);
-      this.ballCycleBtn.el.style.display = 'flex';
+      this.ballCycleBtn.el.style.display = this.inputRef.usingTouch ? 'none' : 'flex';
       const heals = ctx.heals ?? 0;
       this.quickHealBtn.el.style.display = battle ? 'flex' : 'none';
       this.tacticBtn.el.style.display = battle ? 'flex' : 'none';
+      this.linkBtn.el.style.display = battle ? 'flex' : 'none';
+      this.assistBtn.el.style.display = battle ? 'flex' : 'none';
+      this.photoBtn.el.style.display = battle ? 'none' : 'flex';
       this.crouchBtn.el.style.display = !battle && !world.rideSpecies ? 'flex' : 'none';
       if (battle) {
         this.setLabel(this.quickHealBtn, `回復<span class="sub">×${heals}</span>`);
         this.quickHealBtn.el.classList.toggle('off', heals <= 0 || act.fainted || act.hp >= act.maxHp);
         const tLbl = world.tactic === 'aggressive' ? 'ガンガン' : world.tactic === 'defensive' ? 'まもり' : '温存';
-        this.setLabel(this.tacticBtn, `${tLbl}<span class="sub">作戦G</span>`);
+        this.setLabel(this.tacticBtn, `${tLbl}<span class="sub kbd-hint">作戦G</span>`);
+        const lg = Math.floor(side.linkGauge ?? 0);
+        this.setLabel(this.linkBtn, `星晶<span class="sub">${lg}%</span>`);
+        this.linkBtn.el.classList.toggle('off', lg < 100);
+        this.linkBtn.el.classList.toggle('ready-glow', lg >= 100);
+        const acd = side.assistCd ?? 0;
+        const hasAlly = (side.allyActorId ?? -1) >= 0;
+        this.setLabel(this.assistBtn, hasAlly ? `共闘中` : `共闘<span class="sub kbd-hint">N</span>`);
+        this.assistBtn.el.classList.toggle('off', hasAlly || acd > 0);
+        this.cool(this.assistBtn, acd > 0 ? acd / (18 * 60) : 0, hasAlly || acd > 0, false);
       } else if (!world.rideSpecies) {
-        this.setLabel(this.crouchBtn, `${tr?.crouching ? '解除' : 'しのび'}<span class="sub">Z</span>`);
+        this.setLabel(this.crouchBtn, `${tr?.crouching ? '解除' : 'しのび'}<span class="sub kbd-hint">Z</span>`);
         this.crouchBtn.el.classList.toggle('ride-on', !!tr?.crouching);
       }
       if (battle) {
@@ -605,6 +733,14 @@ export class Hud {
       if (this.bossName.innerHTML !== bHtml) this.bossName.innerHTML = bHtml;
       this.bossHp.style.width = `${Math.max(0, boss.hp / boss.maxHp) * 100}%`;
       this.bossPoise.style.width = `${Math.max(0, boss.poise / boss.maxPoise) * 100}%`;
+      if (boss.bossPart) {
+        this.bossPartRow.style.display = 'flex';
+        this.bossPartLbl.textContent = boss.bossPart.broken ? `${boss.bossPart.name}（破壊済）` : boss.bossPart.name;
+        this.bossPartFill.style.width = `${Math.max(0, boss.bossPart.hp / boss.bossPart.maxHp) * 100}%`;
+        this.bossPartRow.classList.toggle('broken', boss.bossPart.broken);
+      } else {
+        this.bossPartRow.style.display = 'none';
+      }
       this.bossBar.classList.add('show');
       this.bossBar.classList.toggle('enraged', !!boss.enraged);
     } else {
@@ -615,13 +751,13 @@ export class Hud {
     if (ctx.zone) {
       const objHtml = `<b>${ctx.zone.def.name}</b>${ctx.objective ?? ''}`;
       if (this.objLast !== objHtml) { this.objLast = objHtml; this.objBar.innerHTML = objHtml; }
-      const wi = WEATHER_INFO[ctx.zone.def.weather ?? 'sunny'] ?? WEATHER_INFO.sunny;
+      const wi = WEATHER_INFO[world.currentWeather() ?? ctx.zone.def.weather ?? 'sunny'] ?? WEATHER_INFO.sunny;
       const isNight = scene.env.night > 0.45;
       const tIcon = isNight ? 'time_night' : 'time_day';
       const todLbl = scene.env.tod < 0.12 ? '朝' : scene.env.tod < 0.56 ? '昼' : scene.env.tod < 0.72 ? '夕' : '夜';
       const wHtml = `<img src="${iconUrl(tIcon)}" alt=""><span>${todLbl}</span><img src="${iconUrl(wi.icon)}" alt=""><span class="wboost">${wi.boost}</span>`;
       if (this.weatherLast !== wHtml) { this.weatherLast = wHtml; this.weatherPill.innerHTML = wHtml; }
-      this.drawMinimap(ctx.zone, world, ctx.flags ?? {}, dt);
+      this.drawMinimap(ctx.zone, world, ctx.flags ?? {}, dt, ctx.nowSec ?? 0);
     }
 
     // ── 相手の 表示（技予兆名も表示） ──
@@ -709,7 +845,7 @@ export class Hud {
     this.mmBakedZone = zone.def.id;
   }
 
-  private drawMinimap(zone: Zone, world: World, flags: Record<string, number>, dt: number): void {
+  private drawMinimap(zone: Zone, world: World, flags: Record<string, number>, dt: number, nowSec = 0): void {
     if (this.mmBakedZone !== zone.def.id) this.bakeMinimap(zone);
     if ((this.mmTick -= dt) > 0) return;
     this.mmTick = 0.08;
@@ -726,9 +862,12 @@ export class Hud {
     ctx.strokeStyle = '#70f8ff';
     ctx.lineWidth = 1.2;
     for (const th of zone.thermals) { ctx.beginPath(); ctx.arc(th.x * inv, th.z * inv, 3, 0, Math.PI * 2); ctx.stroke(); }
-    // 未採集の採集ポイント（明るい緑）
+    // 採集ポイント（復活判定つき・明るい緑）
     ctx.fillStyle = '#7cff88';
-    for (const gn of zone.gatherables) if (!flags[`gather_${gn.key}`]) { ctx.fillRect(gn.x * inv - 1.5, gn.z * inv - 1.5, 3, 3); }
+    for (const gn of zone.gatherables) {
+      const ts = flags[`gather_${gn.key}`] ?? 0;
+      if (ts === 0 || (ts >= 2 && nowSec - ts >= 180)) ctx.fillRect(gn.x * inv - 1.5, gn.z * inv - 1.5, 3, 3);
+    }
     // 未解除クリスタルスイッチ（紫）
     ctx.fillStyle = '#d480ff';
     for (const sw of zone.switches) if (!flags[`sw_${sw.key}`]) ctx.fillRect(sw.x * inv - 2.5, sw.z * inv - 2.5, 5, 5);

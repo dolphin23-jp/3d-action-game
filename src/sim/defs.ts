@@ -5,15 +5,23 @@
  */
 import type { TypeId } from './types';
 import { PHASE2_SPECIES } from './species_phase2';
+import { abilityOf, type AbilityId } from './abilities';
 
 export type StatKey = 'hp' | 'atk' | 'def' | 'spa' | 'spd' | 'spe';
 export type BoostKey = 'atk' | 'def' | 'spa' | 'spd' | 'spe';
 export type Stats = Record<StatKey, number>;
-export type StatusId = 'brn' | 'psn' | 'par';
+export type StatusId = 'brn' | 'psn' | 'par' | 'frz' | 'slp' | 'cnf';
+export type MoveWeatherId = 'sunny' | 'rain' | 'snow' | 'sandstorm' | 'wind' | 'fog';
+
+export const EV_MAX_STAT = 252;
+export const EV_MAX_TOTAL = 510;
 
 export type NatureId =
   | 'sunao' | 'ijippari' | 'hikaeme' | 'youki' | 'okubyou'
-  | 'wanpaku' | 'odayaka' | 'yuukan' | 'reisei' | 'zubu';
+  | 'wanpaku' | 'odayaka' | 'yuukan' | 'reisei' | 'zubu'
+  | 'ganbariya' | 'sabishigari' | 'tereya' | 'yangisama' | 'kimagure'
+  | 'notenki' | 'majime' | 'shinchou' | 'sekkachi' | 'mujaki'
+  | 'ukkari' | 'otonashii' | 'nonki' | 'namaiki' | 'ottori';
 
 export interface NatureDef {
   id: NatureId;
@@ -23,16 +31,33 @@ export interface NatureDef {
 }
 
 export const NATURES: Record<NatureId, NatureDef> = {
-  sunao:    { id: 'sunao',    name: 'すなお' },
-  ijippari: { id: 'ijippari', name: 'いじっぱり', up: 'atk', down: 'spa' },
-  hikaeme:  { id: 'hikaeme',  name: 'ひかえめ',   up: 'spa', down: 'atk' },
-  youki:    { id: 'youki',    name: 'ようき',     up: 'spe', down: 'spa' },
-  okubyou:  { id: 'okubyou',  name: 'おくびょう', up: 'spe', down: 'atk' },
-  wanpaku:  { id: 'wanpaku',  name: 'わんぱく',   up: 'def', down: 'spa' },
-  odayaka:  { id: 'odayaka',  name: 'おだやか',   up: 'spd', down: 'atk' },
-  yuukan:   { id: 'yuukan',   name: 'ゆうかん',   up: 'atk', down: 'spe' },
-  reisei:   { id: 'reisei',   name: 'れいせい',   up: 'spa', down: 'spe' },
-  zubu:     { id: 'zubu',     name: 'ずぶとい',   up: 'def', down: 'atk' },
+  // ── 既存の 10 種 ──
+  sunao:       { id: 'sunao',       name: 'すなお' },
+  ijippari:    { id: 'ijippari',    name: 'いじっぱり', up: 'atk', down: 'spa' },
+  hikaeme:     { id: 'hikaeme',     name: 'ひかえめ',   up: 'spa', down: 'atk' },
+  youki:       { id: 'youki',       name: 'ようき',     up: 'spe', down: 'spa' },
+  okubyou:     { id: 'okubyou',     name: 'おくびょう', up: 'spe', down: 'atk' },
+  wanpaku:     { id: 'wanpaku',     name: 'わんぱく',   up: 'def', down: 'spa' },
+  odayaka:     { id: 'odayaka',     name: 'おだやか',   up: 'spd', down: 'atk' },
+  yuukan:      { id: 'yuukan',      name: 'ゆうかん',   up: 'atk', down: 'spe' },
+  reisei:      { id: 'reisei',      name: 'れいせい',   up: 'spa', down: 'spe' },
+  zubu:        { id: 'zubu',        name: 'ずぶとい',   up: 'def', down: 'atk' },
+  // ── 追加の 15 種（全 25 性格完備） ──
+  ganbariya:   { id: 'ganbariya',   name: 'がんばりや' },
+  sabishigari: { id: 'sabishigari', name: 'さみしがり', up: 'atk', down: 'def' },
+  tereya:      { id: 'tereya',      name: 'てれや' },
+  yangisama:   { id: 'yangisama',   name: 'やんちゃ',   up: 'atk', down: 'spd' },
+  kimagure:    { id: 'kimagure',    name: 'きまぐれ' },
+  notenki:     { id: 'notenki',     name: 'のうてんき', up: 'def', down: 'spd' },
+  majime:      { id: 'majime',      name: 'まじめ' },
+  shinchou:    { id: 'shinchou',    name: 'しんちょう', up: 'spd', down: 'spa' },
+  sekkachi:    { id: 'sekkachi',    name: 'せっかち',   up: 'spe', down: 'def' },
+  mujaki:      { id: 'mujaki',      name: 'むじゃき',   up: 'spe', down: 'spd' },
+  ukkari:      { id: 'ukkari',      name: 'うっかりや', up: 'spa', down: 'spd' },
+  otonashii:   { id: 'otonashii',   name: 'おとなしい', up: 'spd', down: 'def' },
+  nonki:       { id: 'nonki',       name: 'のんき',     up: 'def', down: 'spe' },
+  namaiki:     { id: 'namaiki',     name: 'なまいき',   up: 'spd', down: 'spe' },
+  ottori:      { id: 'ottori',      name: 'おっとり',   up: 'spa', down: 'def' },
 };
 export const NATURE_IDS: NatureId[] = Object.keys(NATURES) as NatureId[];
 
@@ -53,17 +78,26 @@ export type HitShape =
   | { kind: 'ring'; radius: number }
   /** 狙った 場所の 円 */
   | { kind: 'spot'; radius: number; range: number }
+  /** ガード（先頭 14F 以内に受けるとジャストガードで体勢を削り返す） */
+  | { kind: 'guard'; frames: number }
+  /** 地面設置トラップ（踏んだ相手や交代登場にダメージ＆状態蓄積） */
+  | { kind: 'trap'; radius: number; duration: number; trapKind: 'poison' | 'rock' | 'ice' | 'web' }
+  /** 円形フィールド陣地（範囲内にいる間だけ威力・回復・耐性が変化） */
+  | { kind: 'field'; radius: number; duration: number; fieldKind: 'electric' | 'grass' | 'mist' | 'psychic' }
   /** 当たり判定なし（自分に かける） */
   | { kind: 'self' };
 
 export type MoveEffect =
   | { kind: 'boost'; who: 'self' | 'foe'; stat: BoostKey; stages: number }
   | { kind: 'heal'; frac: number }
-  | { kind: 'status'; status: StatusId; build: number };
+  | { kind: 'status'; status: StatusId; build: number }
+  | { kind: 'weather'; weather: MoveWeatherId; frames?: number };
 
 export interface ActionMove {
   id: string;
   name: string;
+  /** 技の分かりやすい日本語説明 */
+  desc?: string;
   type: TypeId;
   category: 'physical' | 'special' | 'status';
   power: number;
@@ -136,6 +170,8 @@ export interface SpeciesDef {
   evo?: { to: string; level: number };
   /** 乗れるモンスターのライド性能と乗り心地 */
   ride?: RideProfile;
+  /** アクション特化特性（32種） */
+  ability?: AbilityId;
 }
 
 export type Growth = 'fast' | 'medium_fast' | 'medium_slow' | 'slow' | 'erratic';
@@ -557,6 +593,330 @@ export const MOVES: Record<string, ActionMove> = {
     startup: 24, active: 4, recovery: 22, cancelFrom: 12, cooldown: 380,
     shape: { kind: 'spot', radius: 2.8, range: 15 }, poise: 20,
   }),
+  // ── ガード・カウンター技（先頭 14F でジャストガード） ──
+  mamori_tate: M({
+    id: 'mamori_tate', name: 'まもりのたて', desc: '短い間攻撃を受け止める。直前に受けると相手の体勢を大削り。',
+    type: 'normal', category: 'status', power: 0,
+    startup: 2, active: 42, recovery: 12, cancelFrom: 6, cooldown: 360,
+    shape: { kind: 'guard', frames: 42 }, poise: 0,
+  }),
+  mikiri_gaeshi: M({
+    id: 'mikiri_gaeshi', name: 'みきりがえし', desc: '見切りの構え。ジャストガード成功で強烈な反撃態勢に。',
+    type: 'fighting', category: 'status', power: 0,
+    startup: 2, active: 36, recovery: 10, cancelFrom: 5, cooldown: 320,
+    shape: { kind: 'guard', frames: 36 }, poise: 0,
+    effects: [{ kind: 'boost', who: 'self', stat: 'atk', stages: 1 }],
+  }),
+  teppeki_guard: M({
+    id: 'teppeki_guard', name: 'てっぺきガード', desc: '鋼の防壁で身を守りながらぼうぎょを高める。',
+    type: 'steel', category: 'status', power: 0,
+    startup: 3, active: 46, recovery: 14, cancelFrom: 8, cooldown: 480,
+    shape: { kind: 'guard', frames: 46 }, poise: 0,
+    effects: [{ kind: 'boost', who: 'self', stat: 'def', stages: 1 }],
+  }),
+  // ── 設置トラップ技 ──
+  doku_bishi: M({
+    id: 'doku_bishi', name: 'どくびし', desc: '地面に毒の棘を撒く。踏んだ相手や交代登場にどくを蓄積。',
+    type: 'poison', category: 'status', power: 0,
+    startup: 14, active: 4, recovery: 16, cancelFrom: 8, cooldown: 660,
+    shape: { kind: 'trap', radius: 3.2, duration: 960, trapKind: 'poison' }, poise: 0,
+  }),
+  iwa_wana: M({
+    id: 'iwa_wana', name: 'いわのわな', desc: '尖った岩片を敷く。踏んだ相手や交代で出た相手にダメージ。',
+    type: 'rock', category: 'status', power: 0,
+    startup: 16, active: 4, recovery: 16, cancelFrom: 8, cooldown: 720,
+    shape: { kind: 'trap', radius: 3.4, duration: 1080, trapKind: 'rock' }, poise: 0,
+  }),
+  kouri_wana: M({
+    id: 'kouri_wana', name: 'こおりのわな', desc: '冷気の罠を仕掛ける。踏んだ相手にこおりを蓄積し足止め。',
+    type: 'ice', category: 'status', power: 0,
+    startup: 15, active: 4, recovery: 16, cancelFrom: 8, cooldown: 680,
+    shape: { kind: 'trap', radius: 3.2, duration: 960, trapKind: 'ice' }, poise: 0,
+  }),
+  denji_net: M({
+    id: 'denji_net', name: 'でんじネット', desc: '帯電した網を張る。踏んだ相手の素早さを下げまひ蓄積。',
+    type: 'electric', category: 'status', power: 0,
+    startup: 14, active: 4, recovery: 16, cancelFrom: 8, cooldown: 680,
+    shape: { kind: 'trap', radius: 3.4, duration: 960, trapKind: 'web' }, poise: 0,
+  }),
+  // ── 円形フィールド陣地技 ──
+  eleki_field: M({
+    id: 'eleki_field', name: 'エレキフィールド', desc: '足元に電気の陣を展開。範囲内のでんき技威力1.25倍＆眠り無効。',
+    type: 'electric', category: 'status', power: 0,
+    startup: 16, active: 4, recovery: 16, cancelFrom: 8, cooldown: 960,
+    shape: { kind: 'field', radius: 6.5, duration: 1200, fieldKind: 'electric' }, poise: 0,
+  }),
+  grass_field: M({
+    id: 'grass_field', name: 'グラスフィールド', desc: '足元に若草の陣を展開。範囲内のくさ技1.25倍＆少しずつ回復。',
+    type: 'grass', category: 'status', power: 0,
+    startup: 16, active: 4, recovery: 16, cancelFrom: 8, cooldown: 960,
+    shape: { kind: 'field', radius: 6.5, duration: 1200, fieldKind: 'grass' }, poise: 0,
+  }),
+  mist_field: M({
+    id: 'mist_field', name: 'ミストフィールド', desc: '足元に妖精の霧を展開。範囲内で状態異常を防ぎドラゴン半減。',
+    type: 'fairy', category: 'status', power: 0,
+    startup: 16, active: 4, recovery: 16, cancelFrom: 8, cooldown: 960,
+    shape: { kind: 'field', radius: 6.5, duration: 1200, fieldKind: 'mist' }, poise: 0,
+  }),
+  psycho_field: M({
+    id: 'psycho_field', name: 'サイコフィールド', desc: '足元に念の陣を展開。範囲内のエスパー技1.25倍＆のけぞり軽減。',
+    type: 'psychic', category: 'status', power: 0,
+    startup: 16, active: 4, recovery: 16, cancelFrom: 8, cooldown: 960,
+    shape: { kind: 'field', radius: 6.5, duration: 1200, fieldKind: 'psychic' }, poise: 0,
+  }),
+  // ── 天候書き換え技（30 秒間） ──
+  nihonbare: M({
+    id: 'nihonbare', name: 'にほんばれ', desc: '30秒間「はれ」にする。ほのお技強化・陽光コンボを自在に。',
+    type: 'fire', category: 'status', power: 0,
+    startup: 16, active: 1, recovery: 14, cancelFrom: 8, cooldown: 1080,
+    shape: { kind: 'self' }, poise: 0,
+    effects: [{ kind: 'weather', weather: 'sunny', frames: 1800 }],
+  }),
+  amagoi: M({
+    id: 'amagoi', name: 'あまごい', desc: '30秒間「あめ」にする。みず技強化＆豪雨雷撃コンボを狙える。',
+    type: 'water', category: 'status', power: 0,
+    startup: 16, active: 1, recovery: 14, cancelFrom: 8, cooldown: 1080,
+    shape: { kind: 'self' }, poise: 0,
+    effects: [{ kind: 'weather', weather: 'rain', frames: 1800 }],
+  }),
+  fubuki_yobi: M({
+    id: 'fubuki_yobi', name: 'ふぶきよび', desc: '30秒間「ゆき」にする。こおり防御↑＆氷雪粉砕コンボが発動。',
+    type: 'ice', category: 'status', power: 0,
+    startup: 16, active: 1, recovery: 14, cancelFrom: 8, cooldown: 1080,
+    shape: { kind: 'self' }, poise: 0,
+    effects: [{ kind: 'weather', weather: 'snow', frames: 1800 }],
+  }),
+  suna_okoshi: M({
+    id: 'suna_okoshi', name: 'すなおこし', desc: '30秒間「すなあらし」にする。いわ・じめん強化＆砂塵粉砕コンボ。',
+    type: 'ground', category: 'status', power: 0,
+    startup: 16, active: 1, recovery: 14, cancelFrom: 8, cooldown: 1080,
+    shape: { kind: 'self' }, poise: 0,
+    effects: [{ kind: 'weather', weather: 'sandstorm', frames: 1800 }],
+  }),
+  kiri_yobi: M({
+    id: 'kiri_yobi', name: 'きりよび', desc: '30秒間「きり」にする。ゴースト・あく技の威力がアップ。',
+    type: 'ghost', category: 'status', power: 0,
+    startup: 16, active: 1, recovery: 14, cancelFrom: 8, cooldown: 1080,
+    shape: { kind: 'self' }, poise: 0,
+    effects: [{ kind: 'weather', weather: 'fog', frames: 1800 }],
+  }),
+  // ── 新状態異常（こおり・ねむり・こんらん）＆バリエーション拡張技 ──
+  kouri_ibuki: M({
+    id: 'kouri_ibuki', name: 'こおりのいぶき', desc: '凍えるブレスでこおりを蓄積。凍結中は体勢削り2倍＆炎で融解爆発。',
+    type: 'ice', category: 'special', power: 58,
+    startup: 18, active: 5, recovery: 20, cancelFrom: 10, cooldown: 320,
+    shape: { kind: 'beam', length: 10.5, width: 1.5 }, poise: 14,
+    effects: [{ kind: 'status', status: 'frz', build: 52 }],
+  }),
+  zettaireido_ha: M({
+    id: 'zettaireido_ha', name: 'ぜったいれいどは', desc: '極低温の衝撃波。大きくこおりを蓄積し大ダメージを与える。',
+    type: 'ice', category: 'special', power: 88,
+    startup: 32, active: 5, recovery: 28, cooldown: 620,
+    shape: { kind: 'spot', radius: 3.1, range: 15 }, poise: 26, armor: true,
+    effects: [{ kind: 'status', status: 'frz', build: 70 }],
+  }),
+  nemuri_uta: M({
+    id: 'nemuri_uta', name: 'ねむりのうた', desc: '不思議な旋律で周囲の相手を眠らせる。眠った相手への初撃は1.35倍。',
+    type: 'fairy', category: 'status', power: 0,
+    startup: 22, active: 5, recovery: 18, cancelFrom: 10, cooldown: 660,
+    shape: { kind: 'ring', radius: 5.2 }, poise: 10,
+    effects: [{ kind: 'status', status: 'slp', build: 80 }],
+  }),
+  nemuri_gona: M({
+    id: 'nemuri_gona', name: 'ねむりごな', desc: '甘い胞子を撒いてねむりを蓄積させる。',
+    type: 'grass', category: 'status', power: 0,
+    startup: 18, active: 4, recovery: 16, cancelFrom: 8, cooldown: 600,
+    shape: { kind: 'spot', radius: 3.0, range: 12 }, poise: 6,
+    effects: [{ kind: 'status', status: 'slp', build: 75 }],
+  }),
+  ayashii_hikari: M({
+    id: 'ayashii_hikari', name: 'あやしいひかり', desc: '妖しい光球を放ち、相手をこんらんさせて動きを乱す。',
+    type: 'ghost', category: 'special', power: 35,
+    startup: 14, active: 1, recovery: 16, cancelFrom: 8, cooldown: 340,
+    shape: { kind: 'shot', speed: 22, radius: 0.5, range: 17 }, poise: 8,
+    effects: [{ kind: 'status', status: 'cnf', build: 70 }],
+  }),
+  mou_doku: M({
+    id: 'mou_doku', name: 'もうどくしぶき', desc: '濃い毒霧を浴びせて一気にどく状態へ追い込む。',
+    type: 'poison', category: 'special', power: 42,
+    startup: 16, active: 4, recovery: 18, cancelFrom: 9, cooldown: 400,
+    shape: { kind: 'spot', radius: 2.8, range: 14 }, poise: 10,
+    effects: [{ kind: 'status', status: 'psn', build: 85 }],
+  }),
+  yume_kui: M({
+    id: 'yume_kui', name: 'ゆめくいのはどう', desc: '夢を喰らう念波。自分のHPも少し回復する。',
+    type: 'psychic', category: 'special', power: 72,
+    startup: 22, active: 5, recovery: 22, cancelFrom: 12, cooldown: 460,
+    shape: { kind: 'beam', length: 11.5, width: 1.5 }, poise: 18,
+    effects: [{ kind: 'heal', frac: 0.18 }],
+  }),
+  // ── 高速・テクニカル・各属性バリエーション技 ──
+  denkou_ishi: M({
+    id: 'denkou_ishi', name: 'でんこういっせん', desc: '電光石火の先制踏み込み斬り。発生が非常に速い。',
+    type: 'normal', category: 'physical', power: 40,
+    startup: 6, active: 6, recovery: 14, cancelFrom: 6, cooldown: 190,
+    shape: { kind: 'dash', dist: 6.2, width: 1.0 }, poise: 12,
+  }),
+  kaen_uzumaki: M({
+    id: 'kaen_uzumaki', name: 'かえんうずまき', desc: '灼熱の渦を放つ3連火球。やけど蓄積が高い。',
+    type: 'fire', category: 'special', power: 46,
+    startup: 16, active: 1, recovery: 18, cancelFrom: 9, cooldown: 320,
+    shape: { kind: 'shot', speed: 24, radius: 0.42, range: 18, count: 3, spreadDeg: 14 }, poise: 9,
+    effects: [{ kind: 'status', status: 'brn', build: 28 }],
+  }),
+  mizu_tataki: M({
+    id: 'mizu_tataki', name: 'みずのたたき', desc: '激流でなぎ払う強打。相手のこうげきを少し下げる。',
+    type: 'water', category: 'physical', power: 72,
+    startup: 16, active: 5, recovery: 22, cancelFrom: 12, cooldown: 340,
+    shape: { kind: 'arc', range: 3.3, halfDeg: 75 }, stepIn: 1.6, poise: 20,
+    effects: [{ kind: 'boost', who: 'foe', stat: 'atk', stages: -1 }],
+  }),
+  kusa_ranbu: M({
+    id: 'kusa_ranbu', name: 'くさのらんぶ', desc: '鋭い葉を5連射して体勢とHPを同時に削る。',
+    type: 'grass', category: 'physical', power: 36,
+    startup: 14, active: 1, recovery: 18, cancelFrom: 9, cooldown: 300,
+    shape: { kind: 'shot', speed: 26, radius: 0.34, range: 17, count: 5, spreadDeg: 11 }, poise: 7,
+  }),
+  inazuma_giri: M({
+    id: 'inazuma_giri', name: 'いなずまぎり', desc: '雷速で突き抜ける一撃。まひ蓄積と高いブレイク力。',
+    type: 'electric', category: 'physical', power: 74,
+    startup: 12, active: 8, recovery: 22, cancelFrom: 12, cooldown: 380,
+    shape: { kind: 'dash', dist: 8.5, width: 1.4 }, poise: 22,
+    effects: [{ kind: 'status', status: 'par', build: 32 }],
+  }),
+  kaze_ranbu: M({
+    id: 'kaze_ranbu', name: 'かぜのらんぶ', desc: '嵐の渦を周囲に起こし、自分の素早さを上げる。',
+    type: 'flying', category: 'special', power: 62,
+    startup: 20, active: 5, recovery: 20, cancelFrom: 11, cooldown: 360,
+    shape: { kind: 'ring', radius: 4.3 }, poise: 16,
+    effects: [{ kind: 'boost', who: 'self', stat: 'spe', stages: 1 }],
+  }),
+  shinsoku_geri: M({
+    id: 'shinsoku_geri', name: 'しんそくげり', desc: '目を奪う高速突進蹴り。体勢を大きく削る。',
+    type: 'fighting', category: 'physical', power: 78,
+    startup: 10, active: 8, recovery: 24, cancelFrom: 12, cooldown: 400,
+    shape: { kind: 'dash', dist: 9.0, width: 1.4 }, poise: 28,
+  }),
+  iwakudaki: M({
+    id: 'iwakudaki', name: 'いわくだき', desc: '装甲ごと砕く一撃。相手のぼうぎょを1段階下げる。',
+    type: 'fighting', category: 'physical', power: 58,
+    startup: 14, active: 4, recovery: 18, cancelFrom: 10, cooldown: 280,
+    shape: { kind: 'arc', range: 2.9, halfDeg: 65 }, stepIn: 1.8, poise: 24,
+    effects: [{ kind: 'boost', who: 'foe', stat: 'def', stages: -1 }],
+  }),
+  mushikui_kiba: M({
+    id: 'mushikui_kiba', name: 'むしくいきば', desc: '鋭い顎で噛みつきながら体力を吸い取る。',
+    type: 'bug', category: 'physical', power: 65,
+    startup: 13, active: 5, recovery: 20, cancelFrom: 10, cooldown: 340,
+    shape: { kind: 'arc', range: 2.8, halfDeg: 62 }, stepIn: 1.8, poise: 16,
+    effects: [{ kind: 'heal', frac: 0.14 }],
+  }),
+  daichi_kousen: M({
+    id: 'daichi_kousen', name: 'だいちのうねり', desc: '地中を走る砂岩の衝撃線。離れた敵を撃ち抜く。',
+    type: 'ground', category: 'special', power: 78,
+    startup: 26, active: 6, recovery: 24, cooldown: 440,
+    shape: { kind: 'beam', length: 12.5, width: 1.9 }, poise: 24,
+    effects: [{ kind: 'boost', who: 'foe', stat: 'spd', stages: -1 }],
+  }),
+  ganban_otoshi: M({
+    id: 'ganban_otoshi', name: 'がんばんおとし', desc: '巨岩を落とす広範囲打撃。高い体勢削りを持つ。',
+    type: 'rock', category: 'physical', power: 82,
+    startup: 30, active: 5, recovery: 26, cooldown: 480,
+    shape: { kind: 'ring', radius: 4.8 }, poise: 30, armor: true,
+  }),
+  yami_tsume: M({
+    id: 'yami_tsume', name: 'やみのつめ', desc: '影を纏った鋭い連続斬撃。こんらんを少し蓄積。',
+    type: 'dark', category: 'physical', power: 68,
+    startup: 11, active: 5, recovery: 18, cancelFrom: 10, cooldown: 290,
+    shape: { kind: 'arc', range: 3.1, halfDeg: 72 }, stepIn: 2.0, poise: 18,
+    effects: [{ kind: 'status', status: 'cnf', build: 25 }],
+  }),
+  seishin_yaiba: M({
+    id: 'seishin_yaiba', name: 'せいしんのやいば', desc: '研ぎ澄ました念の斬撃。特殊と物理の隙を突く。',
+    type: 'psychic', category: 'physical', power: 74,
+    startup: 14, active: 5, recovery: 20, cancelFrom: 11, cooldown: 340,
+    shape: { kind: 'arc', range: 3.2, halfDeg: 70 }, stepIn: 1.8, poise: 20,
+  }),
+  tetsu_kabe: M({
+    id: 'tetsu_kabe', name: 'てつかべタックル', desc: '鋼の盾で突貫する。ぼうぎょ上昇＆のけぞり無効。',
+    type: 'steel', category: 'physical', power: 68,
+    startup: 18, active: 10, recovery: 24, cancelFrom: 12, cooldown: 400,
+    shape: { kind: 'dash', dist: 7.2, width: 1.5 }, poise: 24, armor: true,
+    effects: [{ kind: 'boost', who: 'self', stat: 'def', stages: 1 }],
+  }),
+  reikon_wave: M({
+    id: 'reikon_wave', name: 'れいこんのはどう', desc: '青白い霊光の貫通ビーム。こんらんを蓄積する。',
+    type: 'ghost', category: 'special', power: 76,
+    startup: 24, active: 7, recovery: 24, cooldown: 440,
+    shape: { kind: 'beam', length: 12.5, width: 1.6 }, poise: 20,
+    effects: [{ kind: 'status', status: 'cnf', build: 30 }],
+  }),
+  star_shower: M({
+    id: 'star_shower', name: 'ほしくずのあめ', desc: '無数の星の光を降らせる妖精属性の広範囲攻撃。',
+    type: 'fairy', category: 'special', power: 84,
+    startup: 28, active: 5, recovery: 24, cooldown: 520,
+    shape: { kind: 'spot', radius: 3.2, range: 16 }, poise: 24,
+  }),
+  ryuu_mai: M({
+    id: 'ryuu_mai', name: 'りゅうのまい', desc: '竜の鼓動でこうげきとすばやさを高める奥義。',
+    type: 'dragon', category: 'status', power: 0,
+    startup: 22, active: 1, recovery: 12, cooldown: 1140,
+    shape: { kind: 'self' }, poise: 0,
+    effects: [{ kind: 'boost', who: 'self', stat: 'atk', stages: 1 }, { kind: 'boost', who: 'self', stat: 'spe', stages: 1 }],
+  }),
+  ryuu_ou_ha: M({
+    id: 'ryuu_ou_ha', name: 'りゅうおうのはどう', desc: '大地を震わせる竜王の衝撃波。',
+    type: 'dragon', category: 'special', power: 88,
+    startup: 28, active: 6, recovery: 26, cooldown: 540,
+    shape: { kind: 'ring', radius: 5.3 }, poise: 28, armor: true,
+  }),
+  doku_no_tsume: M({
+    id: 'doku_no_tsume', name: 'どくのつめ', desc: '毒を塗った爪で切り裂く素早い近接技。',
+    type: 'poison', category: 'physical', power: 66,
+    startup: 11, active: 4, recovery: 18, cancelFrom: 10, cooldown: 280,
+    shape: { kind: 'arc', range: 2.9, halfDeg: 68 }, stepIn: 1.8, poise: 16,
+    effects: [{ kind: 'status', status: 'psn', build: 35 }],
+  }),
+  kagami_uchi: M({
+    id: 'kagami_uchi', name: 'かがみうち', desc: '光速の反射斬り。相手のとくこうを1段階下げる。',
+    type: 'steel', category: 'special', power: 64,
+    startup: 14, active: 4, recovery: 18, cancelFrom: 10, cooldown: 320,
+    shape: { kind: 'arc', range: 3.1, halfDeg: 80 }, stepIn: 1.5, poise: 16,
+    effects: [{ kind: 'boost', who: 'foe', stat: 'spa', stages: -1 }],
+  }),
+  hi_no_arashi: M({
+    id: 'hi_no_arashi', name: 'ひのあらし', desc: '周囲を業火の渦で焼き払う豪快な炎の大技。',
+    type: 'fire', category: 'special', power: 92,
+    startup: 32, active: 6, recovery: 28, cooldown: 600,
+    shape: { kind: 'ring', radius: 5.4 }, poise: 28, armor: true,
+    effects: [{ kind: 'status', status: 'brn', build: 45 }],
+  }),
+  kaminari_no_ya: M({
+    id: 'kaminari_no_ya', name: 'かみなりのはしら', desc: '天空から巨大な雷柱を落とし大ダメージ＆まひ蓄積。',
+    type: 'electric', category: 'special', power: 92,
+    startup: 34, active: 5, recovery: 28, cooldown: 600,
+    shape: { kind: 'spot', radius: 3.0, range: 16 }, poise: 28, armor: true,
+    effects: [{ kind: 'status', status: 'par', build: 48 }],
+  }),
+  tsunami_ha: M({
+    id: 'tsunami_ha', name: 'おおなみのうねり', desc: '大迫力の津波を周囲に放ち群れを一掃する。',
+    type: 'water', category: 'special', power: 90,
+    startup: 30, active: 6, recovery: 28, cooldown: 580,
+    shape: { kind: 'ring', radius: 5.5 }, poise: 28, armor: true,
+  }),
+  shinen_kiri: M({
+    id: 'shinen_kiri', name: 'しんえんぎり', desc: '暗黒の刃を放つ遠距離貫通斬撃。',
+    type: 'dark', category: 'special', power: 82,
+    startup: 24, active: 6, recovery: 24, cooldown: 480,
+    shape: { kind: 'beam', length: 13.0, width: 1.7 }, poise: 22,
+  }),
+  kou_ri_dash: M({
+    id: 'kou_ri_dash', name: 'ひょうけつとっしん', desc: '氷の鎧を纏って突進し、こおりを蓄積させる。',
+    type: 'ice', category: 'physical', power: 76,
+    startup: 16, active: 10, recovery: 24, cancelFrom: 12, cooldown: 420,
+    shape: { kind: 'dash', dist: 8.5, width: 1.5 }, poise: 24, armor: true,
+    effects: [{ kind: 'status', status: 'frz', build: 38 }],
+  }),
 };
 
 /** 通常攻撃（近接の 3 連。タイプは 種族の 1 つめ。DESIGN §4.5） */
@@ -579,14 +939,116 @@ export function basicRanged(type: TypeId, category: 'physical' | 'special'): Act
   }];
 }
 
-/** 交代わざ（ジャスト交代に 成功した とき 自動で 出る。DESIGN §4.10） */
+/** 技の分かりやすい説明文（desc がなければ形・効果から自動生成） */
+export function moveDescription(m: ActionMove): string {
+  if (m.desc) return m.desc;
+  const sh = m.shape;
+  const head =
+    sh.kind === 'arc' ? `前方の近接攻撃（射程 ${sh.range.toFixed(1)}m）。` :
+    sh.kind === 'dash' ? `前へ踏みこむ突進攻撃（距離 ${sh.dist.toFixed(1)}m）。` :
+    sh.kind === 'shot' ? `${(sh.count ?? 1) > 1 ? `${sh.count} 発の` : ''}飛び道具を放つ（射程 ${sh.range}m）。` :
+    sh.kind === 'beam' ? `前方を貫く直線攻撃（長さ ${sh.length}m）。` :
+    sh.kind === 'ring' ? `周囲を巻きこむ範囲攻撃（半径 ${sh.radius}m）。` :
+    sh.kind === 'spot' ? `狙った地点に落とす範囲攻撃（射程 ${sh.range}m）。` :
+    sh.kind === 'guard' ? `攻撃を防ぐ構え（先頭 14F はジャストガード）。` :
+    sh.kind === 'trap' ? `足元にトラップを設置し踏んだ相手を弱体化する。` :
+    sh.kind === 'field' ? `範囲内の味方・属性を強化する陣地を展開する。` :
+    '自分自身を強化・回復する補助技。';
+  const extras: string[] = [];
+  for (const ef of m.effects ?? []) {
+    if (ef.kind === 'heal') extras.push(`HP ${Math.round(ef.frac * 100)}% 回復`);
+    else if (ef.kind === 'status') {
+      const label = ef.status === 'brn' ? 'やけど' : ef.status === 'psn' ? 'どく' : ef.status === 'par' ? 'まひ' : ef.status === 'frz' ? 'こおり' : ef.status === 'slp' ? 'ねむり' : 'こんらん';
+      extras.push(`${label}蓄積 +${ef.build}`);
+    } else if (ef.kind === 'boost') {
+      const stat = ef.stat === 'atk' ? '攻撃' : ef.stat === 'def' ? '防御' : ef.stat === 'spa' ? '特攻' : ef.stat === 'spd' ? '特防' : '素早さ';
+      extras.push(`${ef.who === 'self' ? '自分' : '相手'}の${stat}${ef.stages > 0 ? `+${ef.stages}` : ef.stages}`);
+    } else if (ef.kind === 'weather') {
+      const wl = ef.weather === 'sunny' ? 'はれ' : ef.weather === 'rain' ? 'あめ' : ef.weather === 'snow' ? 'ゆき' : ef.weather === 'sandstorm' ? 'すなあらし' : ef.weather === 'wind' ? 'かぜ' : 'きり';
+      extras.push(`天候を「${wl}」に変化`);
+    }
+  }
+  if (m.armor) extras.push('ひるまない');
+  return extras.length ? `${head} ${extras.join('／')}。` : head;
+}
+
+/** 交代わざ（ジャスト交代に 成功した とき 自動で 出る。種族タイプ・体型で 6 つの型に分かれる） */
 export function swapMoveOf(s: SpeciesDef): ActionMove {
+  const type = s.types[0];
+  const phys = s.base[1] >= s.base[3];
+  const cat: 'physical' | 'special' = phys ? 'physical' : 'special';
+  // 型1: 守護オーラ（防御・特防が高い耐久型）
+  if (s.base[2] + s.base[4] >= s.base[1] + s.base[3] + 24) {
+    return {
+      id: 'swap_counter_guard', name: 'しゅごのはどう', type, category: cat, power: 36,
+      startup: 5, active: 5, recovery: 14, cancelFrom: 6, cooldown: 0,
+      shape: { kind: 'ring', radius: 3.6 }, poise: 26, armor: true,
+      effects: [{ kind: 'boost', who: 'self', stat: 'def', stages: 1 }, { kind: 'boost', who: 'self', stat: 'spd', stages: 1 }],
+    };
+  }
+  // 型2: 癒やしの風（妖精・草・水の回復支援型）
+  if (s.types.includes('fairy') || (s.types.includes('grass') && s.base[4] >= 80)) {
+    return {
+      id: 'swap_counter_heal', name: 'いやしのかぜ', type, category: 'special', power: 34,
+      startup: 5, active: 5, recovery: 14, cancelFrom: 6, cooldown: 0,
+      shape: { kind: 'ring', radius: 3.8 }, poise: 24, armor: true,
+      effects: [{ kind: 'heal', frac: 0.14 }],
+    };
+  }
+  // 型3: 貫通ビーム（高特攻・竜・超・電・氷など）
+  if (!phys && s.base[3] >= 95 && s.attackStyle === 'ranged') {
+    return {
+      id: 'swap_counter_beam', name: 'せんこうレーザー', type, category: 'special', power: 48,
+      startup: 6, active: 5, recovery: 15, cancelFrom: 6, cooldown: 0,
+      shape: { kind: 'beam', length: 9.5, width: 1.5 }, poise: 30, armor: true,
+    };
+  }
+  // 型4: 3連牽制ショット（遠距離・敏捷型）
+  if (s.attackStyle === 'ranged') {
+    return {
+      id: 'swap_counter_shot', name: 'れんしゃけんせい', type, category: cat, power: 24,
+      startup: 5, active: 2, recovery: 14, cancelFrom: 5, cooldown: 0,
+      shape: { kind: 'shot', speed: 27, radius: 0.42, range: 15, count: 3, spreadDeg: 18 }, poise: 16, armor: true,
+    };
+  }
+  // 型5: 突進ブレイカー（高速物理・獣・鳥・格闘など）
+  if (s.base[5] >= 82 || s.shape === 'quadruped' || s.shape === 'bird') {
+    return {
+      id: 'swap_counter_dash', name: 'とっしんブレイク', type, category: 'physical', power: 50,
+      startup: 5, active: 7, recovery: 14, cancelFrom: 6, cooldown: 0,
+      shape: { kind: 'dash', dist: 6.5, width: 1.4 }, poise: 36, armor: true,
+    };
+  }
+  // 型6: 衝撃波リング（バランス・重量級近接）
   return {
-    id: 'swap_counter', name: 'こうたいわざ', type: s.types[0],
-    category: s.base[1] >= s.base[3] ? 'physical' : 'special', power: 45,
+    id: 'swap_counter', name: 'しょうげきは', type, category: cat, power: 45,
     startup: 5, active: 5, recovery: 16, cancelFrom: 6, cooldown: 0,
-    shape: { kind: 'ring', radius: 3.4 }, poise: 34, armor: true,
+    shape: { kind: 'ring', radius: 3.6 }, poise: 34, armor: true,
   };
+}
+
+/** ヌシ・伝説ボスの部位破壊データ（破壊すると封印技が1つ使えなくなり体勢が大きく削れる） */
+export interface BossPartDef {
+  name: string;
+  hpFrac: number;
+  sealedSlot: number;
+}
+export const BOSS_PARTS: Record<string, BossPartDef> = {
+  moushishi:     { name: '剛角', hpFrac: 0.28, sealedSlot: 2 },
+  iouseki:       { name: '硫黄結晶', hpFrac: 0.28, sealedSlot: 2 },
+  runemask:      { name: '古代仮面', hpFrac: 0.30, sealedSlot: 2 },
+  kintsugi:      { name: '金継ぎ核', hpFrac: 0.30, sealedSlot: 2 },
+  tsukigane:     { name: '鐘の紋章', hpFrac: 0.30, sealedSlot: 2 },
+  ginsetsu:      { name: '銀雪の尾', hpFrac: 0.26, sealedSlot: 3 },
+  enzan:         { name: '溶岩甲殻', hpFrac: 0.28, sealedSlot: 3 },
+  kagamimori:    { name: '鏡盾の翼', hpFrac: 0.28, sealedSlot: 3 },
+  amakakeru:     { name: '星天の翼', hpFrac: 0.28, sealedSlot: 3 },
+  unryu:         { name: '雲珠の角', hpFrac: 0.26, sealedSlot: 3 },
+  hoshiryu:      { name: '星晶の翼', hpFrac: 0.26, sealedSlot: 3 },
+  ryuugane:      { name: '鋼竜の甲', hpFrac: 0.28, sealedSlot: 3 },
+};
+export function bossPartFor(speciesId: string): BossPartDef {
+  return BOSS_PARTS[speciesId] ?? { name: 'ヌシの殻', hpFrac: 0.28, sealedSlot: 2 };
 }
 
 type Learn = readonly (readonly [number, string])[];
@@ -737,16 +1199,37 @@ const ROWS: Row[] = [
   ['amakakeru', 'アマカケル', ['dragon', 'flying'], [105, 140, 100, 130, 100, 105], 'XL', 'bird', 'ranged', 'amakakeru', 12, 340, 'slow'],
 ];
 
+function refineRideFeel(sp: SpeciesDef): RideProfile | undefined {
+  if (!sp.ride) return undefined;
+  const raw = sp.ride.feel ?? '';
+  if (!raw.includes('の力強い足取りで駆ける陸上ライド')) return sp.ride;
+  const feel =
+    sp.ride.kind === 'fly' ? `${sp.name}の翼で大空を自在に舞う飛行ライド` :
+    sp.ride.kind === 'glide' ? `${sp.name}と風を切って滑空するライド` :
+    sp.ride.kind === 'water' ? `${sp.name}と波間をすいすい進む水上ライド` :
+    sp.shape === 'floater' ? `${sp.name}とふわり宙を漂い進む浮遊ライド` :
+    sp.shape === 'serpent' ? `${sp.name}と滑らかに地面をうねる疾走ライド` :
+    sp.shape === 'bird' ? `${sp.name}の軽やかな羽ばたきで駆けるライド` :
+    sp.shape === 'blob' ? `${sp.name}とぽよんと弾んで進む快適ライド` :
+    `${sp.name}の頼もしい歩幅で駆ける陸上ライド`;
+  return { ...sp.ride, feel };
+}
+
 export const SPECIES: Record<string, SpeciesDef> = {};
 for (const [id, name, types, base, size, shape, attackStyle, line, catchRate, expYield, growth, evo] of ROWS) {
-  SPECIES[id] = {
+  const sp: SpeciesDef = {
     id, name, types, base, size, shape, attackStyle, learn: L[line], catchRate, expYield, growth,
     evo: evo ? { to: evo[0], level: evo[1] } : undefined,
     ride: RIDES[id],
   };
+  sp.ability = abilityOf(sp);
+  SPECIES[id] = sp;
 }
-for (const sp of PHASE2_SPECIES) {
-  if (!SPECIES[sp.id]) SPECIES[sp.id] = sp;
+for (const raw of PHASE2_SPECIES) {
+  if (SPECIES[raw.id]) continue;
+  const sp: SpeciesDef = { ...raw, ride: refineRideFeel(raw) };
+  sp.ability = abilityOf(sp);
+  SPECIES[sp.id] = sp;
 }
 
 /** その レベルで 使える 技（覚えた 順の、新しい 4 つ） */
@@ -766,16 +1249,16 @@ export const SIZE_RADIUS: Record<SizeClass, number> = { S: 0.42, M: 0.55, L: 0.8
 export const SIZE_HEIGHT: Record<SizeClass, number> = { S: 0.8, M: 1.25, L: 1.9, XL: 2.6 };
 export const SIZE_POISE: Record<SizeClass, number> = { S: 36, M: 60, L: 90, XL: 150 };
 
-/** 能力値（個体値は 31 あつかい、努力値 0。性格があれば +10%/-10% 補正） */
-export function calcStats(s: SpeciesDef, level: number, nature?: NatureId): Stats {
-  const core = (base: number) => Math.floor(((2 * base + 31) * level) / 100);
+/** 能力値（個体値は 31 あつかい。努力値 evs は省略時 0 で後方互換。性格があれば +10%/-10% 補正） */
+export function calcStats(s: SpeciesDef, level: number, nature?: NatureId, evs?: Partial<Stats>): Stats {
+  const core = (base: number, ev = 0) => Math.floor(((2 * base + 31 + Math.floor(Math.max(0, Math.min(EV_MAX_STAT, ev)) / 4)) * level) / 100);
   const st: Stats = {
-    hp: core(s.base[0]) + level + 10,
-    atk: core(s.base[1]) + 5,
-    def: core(s.base[2]) + 5,
-    spa: core(s.base[3]) + 5,
-    spd: core(s.base[4]) + 5,
-    spe: core(s.base[5]) + 5,
+    hp: core(s.base[0], evs?.hp) + level + 10,
+    atk: core(s.base[1], evs?.atk) + 5,
+    def: core(s.base[2], evs?.def) + 5,
+    spa: core(s.base[3], evs?.spa) + 5,
+    spd: core(s.base[4], evs?.spd) + 5,
+    spe: core(s.base[5], evs?.spe) + 5,
   };
   const n = nature ? NATURES[nature] : undefined;
   if (n?.up && n.down && n.up !== n.down) {

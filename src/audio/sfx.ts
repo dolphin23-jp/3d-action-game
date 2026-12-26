@@ -1,8 +1,51 @@
 /**
- * 効果音（属性別サウンド・必殺技・ボス怒り・探索アクション対応）。
+ * 効果音（3D 空間パンニング・294 種固有鳴き声合成・属性別サウンド・新ギミック音対応）。
  * Web Audio API で即座に合成。iOS では最初のタップのあと unlock() を呼ぶ。
  */
 import type { TypeId } from '../sim/types';
+
+export interface SpatialHint {
+  /** 左右パン（-1 左 〜 0 中央 〜 +1 右） */
+  pan: number;
+  /** カメラからの距離（m） */
+  dist: number;
+}
+
+/** 種族 ID から決定論的 32bit ハッシュを作る（294 種固有鳴き声用） */
+export function speciesCrySignature(speciesId: string): {
+  baseHz: number;
+  endHz: number;
+  midHz: number;
+  dur: number;
+  wave: OscillatorType;
+  vibHz: number;
+  vibDepth: number;
+  gap: number;
+} {
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < speciesId.length; i++) {
+    h ^= speciesId.charCodeAt(i);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  const u1 = (h & 0xff) / 255;
+  const u2 = ((h >>> 8) & 0xff) / 255;
+  const u3 = ((h >>> 16) & 0xff) / 255;
+  const u4 = ((h >>> 24) & 0xff) / 255;
+  const waves: OscillatorType[] = ['triangle', 'sine', 'sawtooth', 'square'];
+  const baseHz = 180 + u1 * 620;
+  const midHz = baseHz * (0.7 + u2 * 0.9);
+  const endHz = baseHz * (0.55 + u3 * 1.15);
+  return {
+    baseHz,
+    midHz,
+    endHz,
+    dur: 0.14 + u4 * 0.18,
+    wave: waves[(h >>> 4) % (u1 < 0.15 ? 4 : 3)],
+    vibHz: 5 + u2 * 18,
+    vibDepth: 8 + u3 * 28,
+    gap: 0.04 + u4 * 0.06,
+  };
+}
 
 export class Sfx {
   enabled = true;
@@ -99,72 +142,104 @@ export class Sfx {
     g.gain.setTargetAtTime(want, c.currentTime, 0.2);
   }
 
-  private tone(type: OscillatorType, f0: number, f1: number, dur: number, vol: number, delay = 0): void {
+  private connectDest(node: AudioNode, spatial?: SpatialHint): number {
+    const c = this.ctx!;
+    if (!spatial) {
+      node.connect(c.destination);
+      return 1;
+    }
+    const distAtt = Math.max(0.15, Math.min(1, 1 - Math.max(0, spatial.dist - 4) / 38));
+    if (typeof c.createStereoPanner === 'function') {
+      const p = c.createStereoPanner();
+      p.pan.value = Math.max(-1, Math.min(1, spatial.pan));
+      node.connect(p).connect(c.destination);
+    } else {
+      node.connect(c.destination);
+    }
+    return distAtt;
+  }
+
+  private tone(type: OscillatorType, f0: number, f1: number, dur: number, vol: number, delay = 0, spatial?: SpatialHint): void {
     const c = this.ctx;
-    const gain = vol * this.volume;
-    if (!c || !this.enabled || gain <= 0.001 || c.state !== 'running') return;
+    const baseGain = vol * this.volume;
+    if (!c || !this.enabled || baseGain <= 0.001 || c.state !== 'running') return;
     const t = c.currentTime + delay;
     const o = c.createOscillator(), g = c.createGain();
+    const att = this.connectDest(g, spatial);
+    const gain = baseGain * att;
     o.type = type;
-    o.frequency.setValueAtTime(f0, t);
+    o.frequency.setValueAtTime(Math.max(20, f0), t);
     o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
     g.gain.setValueAtTime(gain, t);
     g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    o.connect(g).connect(c.destination);
+    o.connect(g);
     o.start(t); o.stop(t + dur + 0.02);
   }
 
-  private burst(dur: number, vol: number, freq: number, delay = 0): void {
+  private burst(dur: number, vol: number, freq: number, delay = 0, spatial?: SpatialHint): void {
     const c = this.ctx;
-    const gain = vol * this.volume;
-    if (!c || !this.enabled || gain <= 0.001 || !this.noise || c.state !== 'running') return;
+    const baseGain = vol * this.volume;
+    if (!c || !this.enabled || baseGain <= 0.001 || !this.noise || c.state !== 'running') return;
     const t = c.currentTime + delay;
     const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    const att = this.connectDest(g, spatial);
+    const gain = baseGain * att;
     s.buffer = this.noise;
     f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = 0.8;
     g.gain.setValueAtTime(gain, t);
     g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    s.connect(f).connect(g).connect(c.destination);
+    s.connect(f).connect(g);
     s.start(t); s.stop(t + dur + 0.02);
   }
 
   /** 重量感のある接地足音（>= 0.16s のクールダウン付き） */
-  step(heavy: number): void {
+  step(heavy: number, spatial?: SpatialHint): void {
     const c = this.ctx;
     if (!c || !this.enabled || c.state !== 'running') return;
     const now = c.currentTime;
     if (this.lastStepT >= 0 && now - this.lastStepT < 0.16) return;
     this.lastStepT = now;
     const h = Math.max(0.2, Math.min(1, heavy));
-    this.tone('sine', 88 - h * 18, 34, 0.11 + h * 0.05, 0.12 * h);
-    this.burst(0.08 + h * 0.04, 0.08 * h, 180);
+    this.tone('sine', 88 - h * 18, 34, 0.11 + h * 0.05, 0.12 * h, 0, spatial);
+    this.burst(0.08 + h * 0.04, 0.08 * h, 180, 0, spatial);
   }
 
   /** 溜め・大技の属性チャージ音 */
-  charge(type?: TypeId): void {
+  charge(type?: TypeId, spatial?: SpatialHint): void {
     const base = type === 'ice' || type === 'electric' || type === 'fairy' ? 420
       : type === 'ground' || type === 'rock' || type === 'dark' ? 160
       : type === 'dragon' || type === 'fire' ? 220 : 280;
-    this.tone('sine', base, base * 2.1, 0.24, 0.09);
-    this.burst(0.2, 0.07, base * 3.2);
+    this.tone('sine', base, base * 2.1, 0.24, 0.09, 0, spatial);
+    this.burst(0.2, 0.07, base * 3.2, 0, spatial);
   }
 
-  /** 体格と属性に応じた鳴き声・咆哮 */
-  cry(size: 'S' | 'M' | 'L' | 'XL', type?: TypeId, boss = false): void {
-    const shift = type === 'ghost' || type === 'dark' ? 0.86 : type === 'fairy' || type === 'electric' ? 1.15 : 1;
+  /** 体格・属性・種族 ID（294 種固有波形）に応じた鳴き声・咆哮 */
+  cry(size: 'S' | 'M' | 'L' | 'XL', type?: TypeId, boss = false, speciesId?: string, spatial?: SpatialHint): void {
+    const shift = type === 'ghost' || type === 'dark' ? 0.84 : type === 'fairy' || type === 'electric' ? 1.18 : type === 'ice' ? 1.08 : 1;
+    if (speciesId) {
+      const sig = speciesCrySignature(speciesId);
+      const sizeScale = boss ? 0.56 : size === 'XL' ? 0.62 : size === 'L' ? 0.8 : size === 'S' ? 1.32 : 1.0;
+      const f0 = sig.baseHz * sizeScale * shift;
+      const fm = sig.midHz * sizeScale * shift;
+      const f1 = sig.endHz * sizeScale * shift;
+      this.tone(sig.wave, f0, fm, sig.dur * 0.6, boss ? 0.18 : 0.11, 0, spatial);
+      this.tone('triangle', fm, f1, sig.dur * 0.8, boss ? 0.14 : 0.09, sig.gap, spatial);
+      if (boss) this.burst(0.32, 0.2, 220, 0.02, spatial);
+      return;
+    }
     if (boss || size === 'XL') {
-      this.tone('sawtooth', 135 * shift, 58 * shift, 0.42, boss ? 0.2 : 0.16);
-      this.tone('triangle', 202 * shift, 86 * shift, 0.36, 0.11, 0.04);
-      if (boss) this.burst(0.32, 0.22, 240, 0.02);
+      this.tone('sawtooth', 135 * shift, 58 * shift, 0.42, boss ? 0.2 : 0.16, 0, spatial);
+      this.tone('triangle', 202 * shift, 86 * shift, 0.36, 0.11, 0.04, spatial);
+      if (boss) this.burst(0.32, 0.22, 240, 0.02, spatial);
     } else if (size === 'L') {
-      this.tone('sawtooth', 210 * shift, 130 * shift, 0.28, 0.13);
-      this.tone('triangle', 310 * shift, 180 * shift, 0.22, 0.08, 0.03);
+      this.tone('sawtooth', 210 * shift, 130 * shift, 0.28, 0.13, 0, spatial);
+      this.tone('triangle', 310 * shift, 180 * shift, 0.22, 0.08, 0.03, spatial);
     } else if (size === 'S') {
-      this.tone('triangle', 620 * shift, 920 * shift, 0.14, 0.1);
-      this.tone('sine', 840 * shift, 1080 * shift, 0.12, 0.07, 0.06);
+      this.tone('triangle', 620 * shift, 920 * shift, 0.14, 0.1, 0, spatial);
+      this.tone('sine', 840 * shift, 1080 * shift, 0.12, 0.07, 0.06, spatial);
     } else {
-      this.tone('triangle', 360 * shift, 540 * shift, 0.18, 0.11);
-      this.tone('sine', 480 * shift, 410 * shift, 0.14, 0.07, 0.07);
+      this.tone('triangle', 360 * shift, 540 * shift, 0.18, 0.11, 0, spatial);
+      this.tone('sine', 480 * shift, 410 * shift, 0.14, 0.07, 0.07, spatial);
     }
   }
 
@@ -182,36 +257,75 @@ export class Sfx {
     this.tone('sine', base * 1.5, base * 2, 0.18, 0.13, 0.06);
   }
 
-  swing(type?: TypeId): void {
-    if (!type || type === 'normal' || type === 'fighting') { this.burst(0.09, 0.12, 1800); return; }
-    switch (type) {
-      case 'fire': this.burst(0.14, 0.16, 700); this.tone('sawtooth', 260, 120, 0.12, 0.07); break;
-      case 'water': this.burst(0.12, 0.13, 1400); this.tone('sine', 420, 780, 0.1, 0.07); break;
-      case 'electric': this.tone('square', 1350, 480, 0.08, 0.08); this.burst(0.07, 0.1, 3200); break;
-      case 'ice': this.tone('triangle', 1760, 2400, 0.1, 0.08); this.burst(0.08, 0.1, 3600); break;
-      case 'steel': this.tone('triangle', 1100, 1900, 0.1, 0.09); this.burst(0.06, 0.11, 2800); break;
-      case 'psychic': case 'fairy': this.tone('sine', 660, 1320, 0.14, 0.08); break;
-      case 'ghost': case 'dark': this.tone('sawtooth', 320, 150, 0.15, 0.08); break;
-      case 'dragon': this.tone('sawtooth', 190, 420, 0.16, 0.09); this.burst(0.12, 0.12, 950); break;
-      default: this.burst(0.1, 0.12, 1600); break;
+  /** ジャストガード / 防御音 */
+  guard(just = false): void {
+    if (just) {
+      this.tone('triangle', 988, 1760, 0.18, 0.2);
+      this.tone('sine', 1319, 2093, 0.22, 0.16, 0.04);
+      this.burst(0.14, 0.24, 2800);
+    } else {
+      this.tone('triangle', 420, 260, 0.12, 0.14);
+      this.burst(0.08, 0.16, 1200);
     }
   }
 
-  hit(eff: number, crit: boolean, type?: TypeId): void {
+  /** 星晶リンク（3体連携クロスバースト）発動音 */
+  linkBurst(): void {
+    [523, 659, 784, 1046, 1319, 1568].forEach((f, i) => {
+      this.tone('triangle', f * 0.85, f * 1.15, 0.28, 0.16, i * 0.05);
+    });
+    this.burst(0.45, 0.42, 480, 0.14);
+    this.tone('sawtooth', 160, 48, 0.5, 0.2, 0.16);
+  }
+
+  /** ヌシ部位破壊音 */
+  partBreak(): void {
+    this.burst(0.32, 0.44, 650);
+    this.tone('sawtooth', 260, 52, 0.36, 0.22);
+    this.tone('triangle', 880, 1760, 0.24, 0.16, 0.06);
+  }
+
+  /** フィールドギミック解除音 */
+  gimmickOpen(): void {
+    [440, 554, 659, 880, 1108].forEach((f, i) => this.tone('sine', f, f * 1.05, 0.22, 0.14, i * 0.07));
+  }
+
+  /** フォトモードのシャッター音 */
+  shutter(): void {
+    this.burst(0.05, 0.32, 3200, 0);
+    this.burst(0.06, 0.24, 2000, 0.06);
+  }
+
+  swing(type?: TypeId, spatial?: SpatialHint): void {
+    if (!type || type === 'normal' || type === 'fighting') { this.burst(0.09, 0.12, 1800, 0, spatial); return; }
+    switch (type) {
+      case 'fire': this.burst(0.14, 0.16, 700, 0, spatial); this.tone('sawtooth', 260, 120, 0.12, 0.07, 0, spatial); break;
+      case 'water': this.burst(0.12, 0.13, 1400, 0, spatial); this.tone('sine', 420, 780, 0.1, 0.07, 0, spatial); break;
+      case 'electric': this.tone('square', 1350, 480, 0.08, 0.08, 0, spatial); this.burst(0.07, 0.1, 3200, 0, spatial); break;
+      case 'ice': this.tone('triangle', 1760, 2400, 0.1, 0.08, 0, spatial); this.burst(0.08, 0.1, 3600, 0, spatial); break;
+      case 'steel': this.tone('triangle', 1100, 1900, 0.1, 0.09, 0, spatial); this.burst(0.06, 0.11, 2800, 0, spatial); break;
+      case 'psychic': case 'fairy': this.tone('sine', 660, 1320, 0.14, 0.08, 0, spatial); break;
+      case 'ghost': case 'dark': this.tone('sawtooth', 320, 150, 0.15, 0.08, 0, spatial); break;
+      case 'dragon': this.tone('sawtooth', 190, 420, 0.16, 0.09, 0, spatial); this.burst(0.12, 0.12, 950, 0, spatial); break;
+      default: this.burst(0.1, 0.12, 1600, 0, spatial); break;
+    }
+  }
+
+  hit(eff: number, crit: boolean, type?: TypeId, spatial?: SpatialHint): void {
     const freq = type === 'ice' || type === 'steel' ? 2200
       : type === 'electric' ? 2600
       : type === 'ground' || type === 'rock' ? 320
       : eff > 1 ? 900 : eff < 1 ? 380 : 620;
-    this.tone('sine', eff > 1 || crit ? 125 : 95, 36, 0.14, eff > 1 || crit ? 0.24 : 0.15);
-    this.burst(0.12, eff > 1 ? 0.42 : 0.28, freq);
-    this.tone('square', eff > 1 ? 330 : 190, 70, 0.11, 0.16);
-    if (type === 'ice' || type === 'fairy') this.tone('triangle', 1600, 2200, 0.09, 0.09, 0.01);
-    else if (type === 'electric') this.tone('sawtooth', 1100, 380, 0.08, 0.1, 0.01);
-    else if (type === 'fire') this.burst(0.16, 0.2, 520, 0.02);
-    if (eff > 1) this.tone('triangle', 880, 1320, 0.12, 0.13, 0.03);
+    this.tone('sine', eff > 1 || crit ? 125 : 95, 36, 0.14, eff > 1 || crit ? 0.24 : 0.15, 0, spatial);
+    this.burst(0.12, eff > 1 ? 0.42 : 0.28, freq, 0, spatial);
+    this.tone('square', eff > 1 ? 330 : 190, 70, 0.11, 0.16, 0, spatial);
+    if (type === 'ice' || type === 'fairy') this.tone('triangle', 1600, 2200, 0.09, 0.09, 0.01, spatial);
+    else if (type === 'electric') this.tone('sawtooth', 1100, 380, 0.08, 0.1, 0.01, spatial);
+    else if (type === 'fire') this.burst(0.16, 0.2, 520, 0.02, spatial);
+    if (eff > 1) this.tone('triangle', 880, 1320, 0.12, 0.13, 0.03, spatial);
     if (crit) {
-      this.tone('square', 1500, 2100, 0.09, 0.11, 0.02);
-      this.tone('triangle', 2000, 2600, 0.09, 0.09, 0.04);
+      this.tone('square', 1500, 2100, 0.09, 0.11, 0.02, spatial);
+      this.tone('triangle', 2000, 2600, 0.09, 0.09, 0.04, spatial);
     }
   }
 

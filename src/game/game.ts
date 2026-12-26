@@ -14,21 +14,36 @@ import { SPECIES } from '../sim/defs';
 import { BTN, type Actor, type FieldConfig, type InputFrame, type PartyMember } from '../sim/state';
 import { World } from '../sim/world';
 import { Dialog } from '../ui/dialog';
-import { Hud, iconUrl, portraitUrl, type HudCtx } from '../ui/hud';
-import { buildZone, type ExitDef, type GatherNode, type Person, type Spring, type Switch, type Treasure, type Zone } from '../world/zone';
+import { Hud, iconUrl, portraitUrl, type HudCtx, type HudPreset } from '../ui/hud';
+import { TYPE_NAMES, type TypeId } from '../sim/types';
+import { buildZone, type ExitDef, type FieldGimmick, type GatherNode, type Person, type Spring, type Switch, type Treasure, type Zone } from '../world/zone';
 import { STARTER_LEVEL, TEST_PARTY, ZONES } from '../world/zones';
+import { ARENA_TEAMS, openArenaHub, recordBattleReplay, runInstantArenaMatch } from './arena';
 import { openCampBonding } from './camp';
 import { CHAPTERS, playBossIntroCutscene, playEvolutionCutscene, playLeaderIntroCutscene, showBadgeBanner, showChapterBanner } from './cutscene';
 import { BALLS, HEALS, ITEMS } from './items';
-import { openBox, openEnding, openMainMenu, openShop, openStarter } from './menus';
+import { disposeDex3d, openBox, openEnding, openMainMenu, openShop, openStarter } from './menus';
+import { maybeSpawnOutbreak, outbreakByKind, outbreakHerdsForZone } from './outbreak';
+import { openPhotoAlbum, openPhotoMode } from './photo';
 import { claimableCount } from './quests';
 import { RACE_COURSES, hideRaceHud, startRaceCourse, stepActiveRace, type ActiveRace } from './race';
-import { clearSave, loadSave, newSave, setActiveSlot, storeSave, type SaveData } from './save';
+import { openRanchMenu } from './ranch';
+import { createRogueRun, openRogueHub, pickRelicChoices, type RogueFloorDef, type RogueRunState } from './roguelike';
+import { clearSave, loadSave, newSave, setActiveSlot, storeSave, type ReplayRecord, type SaveData } from './save';
 import { STORY_EVENTS, playStoryEvent } from './story';
 
 const STEP = 1 / 60;
 const OPT_KEY = '3dag.pilot.opts';
 const TALK_RANGE = 3.0;
+export const GATHER_RESPAWN_SEC = 180;
+
+export function isGatherAvailable(flags: Record<string, number>, key: string, nowSec: number): boolean {
+  const stamped = flags[`gather_${key}`];
+  if (!stamped) return true;
+  // 旧セーブ互換：1 が入っている場合は即時復活扱いにせず、180秒経過までは再採集可判定にしない（>=2 はタイムスタンプ）
+  if (stamped === 1) return false;
+  return nowSec - stamped >= GATHER_RESPAWN_SEC;
+}
 /** 顔の 絵が ある 人（全 13 キャラ） */
 const FACES = new Set([
   'chr_player', 'chr_trainer_boy', 'chr_healer', 'chr_shopkeeper', 'chr_trial_leader',
@@ -61,6 +76,7 @@ interface Saved {
   quality: 'auto' | 'high' | 'mid' | 'low'; grass: number; shadows: boolean; camAssist: boolean;
   battleCam: 'close' | 'standard';
   camSens: number; invertY: boolean; hudScale: number;
+  hudPreset?: HudPreset;
   perf: boolean; swapHint: boolean; sound: boolean; music: boolean;
   bgmVol: number; sfxVol: number;
 }
@@ -108,6 +124,7 @@ export class Game {
   private nearGather: GatherNode | null = null;
   private nearSpring: Spring | null = null;
   private nearSwitch: Switch | null = null;
+  private nearGimmick: FieldGimmick | null = null;
   private nearCamp = false;
   private nearWarp = false;
   private activeRace: ActiveRace | null = null;
@@ -122,6 +139,15 @@ export class Game {
   private seenBossIntros = new Set<string>();
   private colosseumRound = -1;
   private colosseumNpcId = -1;
+  private rogueRun: RogueRunState = createRogueRun(104729);
+  private activeRogueFloor: RogueFloorDef | null = null;
+  private activeRogueNpcId = -1;
+  private activeArenaNpcId = -1;
+  private activeArenaTeamIdx = -1;
+  private spectateMode = false;
+  private spectateSpeed: 1 | 2 = 1;
+  private outbreakTickT = 0;
+  private lastOutbreakId = '';
   private prevClaimable = -1;
   private lastButtons = 0;
   private saveT = 0;
@@ -156,6 +182,7 @@ export class Game {
     this.zoneName = document.createElement('div'); this.zoneName.className = 'zone-name'; ui.appendChild(this.zoneName);
     this.hud.onMenu = (open) => {
       if (!open) {
+        disposeDex3d();
         if (this.started) {
           this.scene.cinematicCam = null;
           this.persist();
@@ -170,6 +197,16 @@ export class Game {
     this.hud.onBallCycleButton = () => { if (this.busy === 0 && this.started) this.handleBallCycle(); };
     this.hud.onCrouchButton = () => { if (this.busy === 0 && this.started) this.handleCrouch(); };
     this.hud.onTacticButton = () => { if (this.busy === 0 && this.started) this.handleTacticCycle(); };
+    this.hud.onPhotoButton = () => { if (this.busy === 0 && this.started) this.openPhoto(); };
+    this.hud.onPickBall = (itemId) => {
+      if ((this.save.items[itemId] ?? 0) > 0 && ITEMS[itemId]) {
+        this.save.ball = itemId;
+        this.syncBalls();
+        this.sfx.select();
+        this.hud.say(`${ITEMS[itemId].name} に 切り替えた`, 1.2, true);
+      }
+    };
+    this.hud.onPickHeal = (itemId) => this.useSpecificHeal(itemId);
     this.loadOptions();
     this.buildWorld(this.save.zone, this.save.x >= 0 ? { x: this.save.x, z: this.save.z } : null);
     this.scene.env.tod = this.save.tod;
@@ -287,6 +324,7 @@ export class Game {
     o.camSens = typeof s.camSens === 'number' && s.camSens >= 0.4 && s.camSens <= 2 ? s.camSens : 1;
     o.invertY = s.invertY ?? false;
     this.hud.opts.hudScale = typeof s.hudScale === 'number' && s.hudScale >= 0.7 && s.hudScale <= 1.4 ? s.hudScale : 1;
+    this.hud.opts.preset = s.hudPreset === 'compact' || s.hudPreset === 'minimal' ? s.hudPreset : 'standard';
     this.hud.opts.perf = s.perf ?? false;
     this.hud.opts.swapHint = s.swapHint ?? true;
     this.bgmVol = typeof s.bgmVol === 'number' ? Math.max(0, Math.min(1, s.bgmVol)) : (s.music === false ? 0 : 0.7);
@@ -305,6 +343,7 @@ export class Game {
       quality: o.quality, grass: o.grass, shadows: o.shadows, camAssist: o.camAssist,
       battleCam: o.battleCam,
       camSens: o.camSens, invertY: o.invertY, hudScale: this.hud.opts.hudScale,
+      hudPreset: this.hud.opts.preset ?? 'standard',
       perf: this.hud.opts.perf, swapHint: this.hud.opts.swapHint,
       sound: this.sfxVol > 0, music: this.bgmVol > 0,
       bgmVol: this.bgmVol, sfxVol: this.sfxVol,
@@ -373,6 +412,10 @@ export class Game {
     this.ctx.balls = this.world.ballCount;
     this.ctx.ballName = ITEMS[s.ball].name;
     this.ctx.heals = HEALS.reduce((sum, id) => sum + (s.items[id] ?? 0), 0);
+    this.ctx.wheelBalls = BALLS.filter((id) => (s.items[id] ?? 0) > 0).map((id) => ({ id, label: ITEMS[id].name, count: s.items[id] }));
+    const wheelIds = [...HEALS, 'item_bait', 'item_smoke'];
+    this.ctx.wheelHeals = wheelIds.filter((id) => (s.items[id] ?? 0) > 0 && ITEMS[id]).map((id) => ({ id, label: ITEMS[id].name, count: s.items[id] }));
+    this.ctx.nowSec = s.time;
   }
 
   // ── ゾーン ──
@@ -388,11 +431,16 @@ export class Game {
     this.cancelRace();
     const zone = this.zoneOf(id), s = this.save, zid = zone.def.id;
     s.flags[`visited_${zid}`] = 1;
+    const outbreakHere = outbreakHerdsForZone(s, zid);
+    const hasOutbreak = outbreakHere.length > 0;
     const field: FieldConfig = {
       ...zone.field,
       start: at ? { x: at.x, z: at.z } : zone.field.start,
-      // 捕まえた ヌシは、もう 現れない（倒した だけなら、また 現れる）
-      wild: zone.field.wild.filter((w) => !(w.boss && s.flags[`caught_${zid}_${w.species}`])),
+      // 捕まえた ヌシは、もう 現れない（倒した だけなら、また 現れる）＋ 異変時は 大量発生の 群れを 注入
+      wild: [
+        ...zone.field.wild.filter((w) => !(w.boss && s.flags[`caught_${zid}_${w.species}`])),
+        ...outbreakHere,
+      ],
       npcs: zone.field.npcs.map((n) => ({ ...n, defeated: !!s.flags[`npc_${zid}_${n.key}`] })),
     };
     this.zone = zone;
@@ -403,8 +451,18 @@ export class Game {
       playerCtrl: 'player',
       field,
       weather: zone.def.weather,
-      shinyCharm: (s.items.shiny_charm ?? 0) > 0,
+      shinyCharm: (s.items.shiny_charm ?? 0) > 0 || hasOutbreak,
+      nightFrac: this.scene.env.night,
+      relics: this.rogueRun.active ? this.rogueRun.relics : undefined,
     });
+    const keepIds = new Set<string>(['chr_player']);
+    for (const p of zone.people) keepIds.add(p.model);
+    for (const m of s.party) keepIds.add(m.species);
+    for (const r of s.ranch ?? []) keepIds.add(r);
+    for (const a of this.world.actors) keepIds.add(a.species.id);
+    for (const evicted of ModelView.evictUnused(keepIds, 48)) {
+      this.loading.delete(evicted);
+    }
     this.syncBalls();
     this.prev = new Float32Array((this.world.actors.length + 8) * 2);
     this.targetId = -1;
@@ -413,6 +471,7 @@ export class Game {
     this.nearGather = null;
     this.nearSpring = null;
     this.nearSwitch = null;
+    this.nearGimmick = null;
     this.nearCamp = false;
     this.nearWarp = false;
     this.padFlight = null;
@@ -420,11 +479,23 @@ export class Game {
     this.thermalCd = 0;
     this.colosseumRound = -1;
     this.colosseumNpcId = -1;
+    this.activeRogueNpcId = -1;
+    this.activeArenaNpcId = -1;
+    this.activeArenaTeamIdx = -1;
+    this.spectateMode = false;
     this.capture();
     this.scene.setZone(zone, this.world);
     this.sfx.setAmbience(zone.def.biome ?? 'meadow');
-    this.scene.syncGathers(s.flags);
+    this.scene.syncGathers(s.flags, s.time, GATHER_RESPAWN_SEC);
     this.scene.syncGates(s.flags);
+    this.scene.syncGimmicks(s.flags);
+    if (zone.ranchCenter) this.scene.syncRanch(s.ranch ?? []);
+    if (s.outbreak && s.outbreak.zone === zid && s.outbreak.expiresAt > s.time) {
+      const obDef = outbreakByKind(s.outbreak.kind);
+      this.scene.setOutbreakBeacon(obDef ? { x: obDef.x, z: obDef.z, color: obDef.color } : null);
+    } else {
+      this.scene.setOutbreakBeacon(null);
+    }
   }
 
   /** 指定種族の 3D モデルを 先読みする（メニューの ライド選択などから 呼ぶ） */
@@ -616,6 +687,198 @@ export class Game {
     });
   }
 
+  /** メニュー（異変レーダーなど）から呼ぶワープ */
+  warpTo(zoneId: string): void {
+    this.fastTravel(zoneId);
+  }
+
+  /** 長押しホイールで選択された回復薬・補助アイテムを使用 */
+  private useSpecificHeal(itemId: string): void {
+    const s = this.save, w = this.world;
+    const it = ITEMS[itemId];
+    if (!it || (s.items[itemId] ?? 0) <= 0) { this.sfx.deny(); return; }
+    if (it.utility === 'bait') {
+      const tr = w.trainer;
+      let tid = this.targetId;
+      if (tid < 0 || !w.actors[tid] || !w.alive(w.actors[tid]) || w.actors[tid].side === 0) {
+        let bestD = 18 * 18;
+        tid = -1;
+        if (tr) {
+          for (const a of w.actors) {
+            if (!w.alive(a) || a.side === 0 || w.sides[a.side]?.mode !== 'herd') continue;
+            const d = (a.x - tr.x) * (a.x - tr.x) + (a.z - tr.z) * (a.z - tr.z);
+            if (d < bestD) { bestD = d; tid = a.id; }
+          }
+        }
+      }
+      const ok = tid >= 0 && w.applyBait(tid);
+      if (!ok) { this.sfx.deny(); this.hud.say('近くに 野生の モンスターが いない！', 1.5, true); return; }
+      s.items[itemId]--;
+      this.sfx.select();
+      this.syncBalls();
+      this.persist();
+      this.hud.say('おびきエサで 野生の 警戒を 解き、体勢を 削った！', 1.8, true);
+      return;
+    }
+    if (it.utility === 'smoke') {
+      const ok = w.applySmoke();
+      if (!ok) { this.sfx.deny(); this.hud.say('今は けむりだまを 使えない（ヌシ戦・トレーナー戦は不可）', 1.8, true); return; }
+      s.items[itemId]--;
+      this.sfx.dodge(true);
+      this.syncBalls();
+      this.persist();
+      this.hud.say('けむりだま！ 安全に 離脱した！', 1.6, true);
+      return;
+    }
+    const act = w.playerActive();
+    if (!act) { this.sfx.deny(); return; }
+    const targetIdx = it.revive
+      ? w.playerSide().party.findIndex((id) => w.actors[id]?.fainted)
+      : w.playerSide().party.indexOf(act.id);
+    if (targetIdx < 0 || !w.useHeal(targetIdx, it.heal ?? 0.4, !!it.revive)) {
+      this.sfx.deny();
+      this.hud.say(it.revive ? '倒れた 仲間が いない' : 'これ以上 回復できない', 1.3, true);
+      return;
+    }
+    s.items[itemId]--;
+    this.sfx.rest();
+    this.syncBalls();
+    this.persist();
+    this.hud.say(`${it.name}を 使った！`, 1.4, true);
+  }
+
+  /** 星晶ローグライク遺跡ハブを開く */
+  openRogue(): void {
+    openRogueHub({
+      bestFloor: this.save.rogueBestFloor ?? 0,
+      run: this.rogueRun,
+      onStartFloor: (floor) => {
+        this.activeRogueFloor = floor;
+        this.world.relics = new Set(this.rogueRun.relics);
+        this.world.weather = floor.weather;
+        this.world.healParty();
+        for (const m of floor.enemyParty) void this.ensure(m.species);
+        this.hud.say(`${floor.label} 開始！`, 2.2, true);
+        this.activeRogueNpcId = this.world.challengeCustom(floor.label, floor.enemyParty, floor.aiLevel);
+        this.sfx.engage();
+        this.bgmT = 0;
+      },
+      onPickRelic: (relicId) => {
+        if (!this.rogueRun.relics.includes(relicId)) this.rogueRun.relics.push(relicId);
+        this.rogueRun.pendingChoices = [];
+        this.world.relics = new Set(this.rogueRun.relics);
+        this.sfx.select();
+        this.hud.say('レリックを 獲得した！', 1.5, true);
+        this.openRogue();
+      },
+      onReset: () => {
+        this.rogueRun = createRogueRun((this.seed + Math.floor(this.save.time * 13)) | 0);
+        this.activeRogueFloor = null;
+        this.world.relics.clear();
+        this.sfx.select();
+        this.openRogue();
+      },
+    });
+  }
+
+  /** AI アリーナ＆リプレイハブを開く */
+  openArena(): void {
+    const startLiveBattle = (label: string, foeParty: PartyMember[], aiLevel: number, teamIdx: number, speed: 1 | 2): void => {
+      this.world.healParty();
+      for (const m of foeParty) void this.ensure(m.species);
+      this.spectateMode = true;
+      this.spectateSpeed = speed;
+      this.activeArenaTeamIdx = teamIdx;
+      this.hud.say(`AI 観戦：${label}（${speed}×）`, 2.2, true);
+      this.activeArenaNpcId = this.world.challengeCustom(label, foeParty, aiLevel);
+      this.sfx.engage();
+      this.bgmT = 0;
+    };
+    openArenaHub({
+      save: this.save,
+      onInstant: (teamIdx): ReplayRecord => {
+        const seed = (this.seed + Math.floor(this.save.time * 31) + teamIdx * 97) | 0;
+        const rec = runInstantArenaMatch(this.save.party, teamIdx, seed);
+        recordBattleReplay(this.save, rec);
+        const cur = this.save.arenaRating ?? 1000;
+        const streak = this.save.arenaStreak ?? 0;
+        if (rec.winner === 0) {
+          this.save.arenaRating = cur + 24;
+          this.save.arenaStreak = streak + 1;
+          this.sfx.win();
+        } else {
+          this.save.arenaRating = Math.max(800, cur - 14);
+          this.save.arenaStreak = 0;
+          this.sfx.deny();
+        }
+        this.persist();
+        return rec;
+      },
+      onSpectate: (teamIdx, speed) => {
+        const team = ARENA_TEAMS[teamIdx];
+        if (!team) return;
+        if (team.weather) this.world.weather = team.weather;
+        startLiveBattle(team.name, team.party, team.aiLevel, teamIdx, speed);
+      },
+      onReplay: (rec) => {
+        startLiveBattle(rec.label, rec.foe, rec.aiLevels[1], -1, 1);
+      },
+    });
+  }
+
+  /** 星晶牧場を開く */
+  openRanch(): void {
+    openRanchMenu({
+      save: this.save,
+      onChange: () => {
+        if (this.zone.ranchCenter) this.scene.syncRanch(this.save.ranch ?? []);
+        for (const sid of this.save.ranch ?? []) void this.ensure(sid);
+        this.persist();
+      },
+      onNotify: (msg) => {
+        this.sfx.rest();
+        this.hud.say(msg, 2.2, true);
+      },
+    });
+  }
+
+  /** フォトアルバムを開く */
+  openAlbum(): void {
+    void openPhotoAlbum({
+      save: this.save,
+      onChange: () => { this.persist(); },
+    });
+  }
+
+  /** 3D フォトモードを起動する */
+  openPhoto(): void {
+    const lead = this.world.playerActive();
+    const sid = lead?.species.id ?? this.save.party[0]?.species ?? 'ponha';
+    this.busy++;
+    this.hud.setHidden(true);
+    openPhotoMode({
+      canvas: this.scene.renderer.domElement,
+      speciesId: sid,
+      initialYaw: this.scene.yaw,
+      initialPitch: this.scene.pitch,
+      onCamera: (cam) => { this.scene.photoCam = cam; },
+      onPose: (pose) => {
+        if (!lead?.onField) return;
+        const clip = pose === 'happy' ? 'happy' : pose === 'roar' ? 'roar' : pose === 'victory' ? 'victory' : 'idle';
+        this.scene.triggerMonsterClip(lead.id, clip, 1.4);
+      },
+      onShutter: () => { this.sfx.shutter(); },
+      onSaved: () => {
+        this.hud.say('📸 アルバムに 写真を 保存しました！', 1.8, true);
+      },
+      onClose: () => {
+        this.busy = Math.max(0, this.busy - 1);
+        this.hud.setHidden(false);
+        this.last = 0; this.acc = 0;
+      },
+    });
+  }
+
   // ── はじまり ──
 
   /** つづきから（セーブが なければ、はじめから と 同じ） */
@@ -791,9 +1054,56 @@ export class Game {
     });
   }
 
-  /** 勝負に 勝った あとの 処理（賞金・しるし・あかし・殿堂入り・コロシアム連戦・エピローグ） */
+  /** 勝負に 勝った あとの 処理（賞金・しるし・あかし・殿堂入り・コロシアム連戦・エピローグ・ローグライク・アリーナ） */
   private onNpcWin(npc: number): void {
     const s = this.save, zid = this.zone.def.id;
+    // 星晶ローグライク遺跡の 階層クリア
+    if (this.activeRogueFloor && npc === this.activeRogueNpcId) {
+      const fl = this.activeRogueFloor;
+      this.activeRogueFloor = null;
+      this.activeRogueNpcId = -1;
+      const goldMult = this.rogueRun.relics.includes('relic_gold') ? 1.5 : 1;
+      const prize = Math.round(fl.rewardGold * goldMult);
+      s.money += prize;
+      if (fl.floor > (s.rogueBestFloor ?? 0)) s.rogueBestFloor = fl.floor;
+      this.rogueRun.floor = fl.floor + 1;
+      this.rogueRun.pendingChoices = pickRelicChoices(this.rogueRun.relics, this.rogueRun.seed + fl.floor * 31);
+      this.sfx.win();
+      if (fl.isBoss) this.sfx.badgeFanfare();
+      this.hud.say(`🏆 ${fl.label} 踏破！ 賞金 ${prize}円・レリック3択を獲得！`, 2.8, true);
+      this.persist();
+      window.setTimeout(() => this.openRogue(), 550);
+      return;
+    }
+    // AI アリーナ観戦・リプレイ終了
+    if (npc === this.activeArenaNpcId) {
+      const tIdx = this.activeArenaTeamIdx;
+      this.activeArenaNpcId = -1;
+      this.activeArenaTeamIdx = -1;
+      this.spectateMode = false;
+      this.sfx.win();
+      if (tIdx >= 0 && ARENA_TEAMS[tIdx]) {
+        const team = ARENA_TEAMS[tIdx];
+        s.arenaRating = (s.arenaRating ?? 1000) + 18;
+        s.arenaStreak = (s.arenaStreak ?? 0) + 1;
+        recordBattleReplay(s, {
+          id: `rp_live_${Math.floor(s.time)}_${team.id}`,
+          label: `観戦 vs ${team.name}`,
+          date: new Date().toISOString().slice(0, 10),
+          seed: this.seed,
+          weather: team.weather,
+          player: s.party.slice(0, 3).map((m) => ({ ...m, hpFrac: 1 })),
+          foe: team.party.map((m) => ({ ...m, hpFrac: 1 })),
+          aiLevels: [2, team.aiLevel],
+          winner: 0,
+          durationSec: Math.round(this.world.frame / 60),
+          hash: this.world.hash(),
+        });
+      }
+      this.hud.say('AI アリーナ観戦 勝利！', 2.2, true);
+      this.persist();
+      return;
+    }
     // コロシアム 5 連戦の 進行
     if (this.colosseumRound >= 0 && npc === this.colosseumNpcId) {
       const finished = this.colosseumRound;
@@ -984,9 +1294,10 @@ export class Game {
           case 'attack': {
             const a = w.actors[e.id];
             if (a && Math.abs(a.x - this.scene.camera.position.x) < 40) {
-              this.sfx.swing(a.attack?.move.type);
+              const sp = this.scene.spatialHint(a.x, a.z);
+              this.sfx.swing(a.attack?.move.type, sp);
               if (a.attack && (a.attack.move.power >= 55 || a.attack.move.startup >= 18)) {
-                this.sfx.charge(a.attack.move.type);
+                this.sfx.charge(a.attack.move.type, sp);
               }
             }
             break;
@@ -994,7 +1305,8 @@ export class Game {
           case 'hit':
             if (w.actors[e.to].side === 0) this.sfx.hurt();
             else {
-              this.sfx.hit(e.eff, e.crit, e.type);
+              const sp = this.scene.spatialHint(e.x, e.z);
+              this.sfx.hit(e.eff, e.crit, e.type, sp);
               const fromA = w.actors[e.from];
               const mv = fromA?.attack?.move;
               if (e.crit) this.hitstopT = Math.max(this.hitstopT, 0.062);
@@ -1003,6 +1315,32 @@ export class Game {
             }
             break;
           case 'dodge': if (w.actors[e.id].side === 0) this.sfx.dodge(e.just); break;
+          case 'guard':
+            this.sfx.guard(e.just);
+            if (e.just) this.hitstopT = Math.max(this.hitstopT, 0.055);
+            break;
+          case 'partBreak':
+            this.sfx.partBreak();
+            this.hitstopT = Math.max(this.hitstopT, 0.075);
+            break;
+          case 'linkBurst':
+            this.sfx.linkBurst();
+            this.hitstopT = Math.max(this.hitstopT, 0.095);
+            this.slowMoT = Math.max(this.slowMoT, 0.3);
+            this.slowMoScale = 0.25;
+            break;
+          case 'rideCharge':
+            this.sfx.hit(1.1, true, 'normal');
+            break;
+          case 'assist': {
+            this.sfx.swap();
+            const aa = w.actors[e.id];
+            if (aa) {
+              void this.ensure(aa.species.id);
+              this.hud.say(`🤝 ${aa.species.name} が 駆けつけた！`, 1.8, true);
+            }
+            break;
+          }
           case 'swap': if (e.side === 0) { if (e.just) this.sfx.justSwap(); else if (e.misread) this.sfx.misread(); else this.sfx.swap(); } break;
           case 'break':
             this.sfx.breakPoise();
@@ -1013,7 +1351,7 @@ export class Game {
           case 'enrage': {
             const ea = w.actors[e.id];
             this.sfx.enrage();
-            if (ea) this.sfx.cry(ea.species.size, ea.types[0], true);
+            if (ea) this.sfx.cry(ea.species.size, ea.types[0], true, ea.species.id, this.scene.spatialHint(ea.x, ea.z));
             this.hitstopT = Math.max(this.hitstopT, 0.09);
             this.slowMoT = Math.max(this.slowMoT, 0.28);
             this.slowMoScale = 0.3;
@@ -1056,7 +1394,7 @@ export class Game {
           case 'engage': {
             this.sfx.engage();
             const ea = w.actors[e.id];
-            if (ea) this.sfx.cry(ea.species.size, ea.types[0], ea.boss);
+            if (ea) this.sfx.cry(ea.species.size, ea.types[0], ea.boss, ea.species.id, this.scene.spatialHint(ea.x, ea.z));
             this.see(ea.species.id, 1);
             this.bgmT = 0;
             if (ea?.boss) {
@@ -1085,6 +1423,11 @@ export class Game {
           case 'whiteout':
             this.colosseumRound = -1;
             this.colosseumNpcId = -1;
+            this.activeRogueFloor = null;
+            this.activeRogueNpcId = -1;
+            this.activeArenaNpcId = -1;
+            this.activeArenaTeamIdx = -1;
+            this.spectateMode = false;
             this.hud.say(this.zone.def.kind === 'town' ? '手持ちが 全滅… いやしの 家の 前へ もどった' : '手持ちが 全滅… たき火へ もどった', 2.8, true);
             this.bgmT = 0.4;
             break;
@@ -1115,7 +1458,7 @@ export class Game {
             this.slowMoScale = 0.3;
             this.see(e.species, 2);
             if (e.shiny) this.save.flags[`shiny_${e.species}`] = 1;
-            if (w.actors[e.id]?.boss) this.save.flags[`caught_${this.zone.def.id}_${e.species}`] = 1;
+            if (e.boss) this.save.flags[`caught_${this.zone.def.id}_${e.species}`] = 1;
             void this.ensure(e.species);
             this.persist();
             this.syncBalls();
@@ -1182,10 +1525,10 @@ export class Game {
           break;
         }
       }
-      // 採集ポイントに すぐ近づいたらワンタッチ自動採集
+      // 採集ポイントに すぐ近づいたらワンタッチ自動採集（180秒で復活）
       if (tr.alt < 1.5) {
         for (const gn of this.zone.gatherables) {
-          if (this.save.flags[`gather_${gn.key}`]) continue;
+          if (!isGatherAvailable(this.save.flags, gn.key, this.save.time)) continue;
           const dx = tr.x - gn.x, dz = tr.z - gn.z;
           if (dx * dx + dz * dz < 1.8 * 1.8) {
             this.harvestGather(gn);
@@ -1198,20 +1541,20 @@ export class Game {
 
   private harvestGather(gn: GatherNode): void {
     const s = this.save;
-    s.flags[`gather_${gn.key}`] = 1;
+    s.flags[`gather_${gn.key}`] = Math.max(2, Math.floor(s.time));
     s.items[gn.mat] = (s.items[gn.mat] ?? 0) + gn.count;
-    this.scene.syncGathers(s.flags);
+    this.scene.syncGathers(s.flags, s.time, GATHER_RESPAWN_SEC);
     this.sfx.select();
     this.scene.vfx.onHeal(gn.x, gn.y, gn.z);
     this.hud.say(`✨ 採集！ ${gn.label} ×${gn.count} を 手に入れた！`, 1.8, true);
     this.persist();
   }
 
-  /** 話しかけられる 相手・宝箱・採集・クリスタルスイッチ・いやしの泉・たき火キャンプ・ワープストーンを 探す */
+  /** 話しかけられる 相手・宝箱・採集・クリスタルスイッチ・属性ギミック・いやしの泉・たき火キャンプ・ワープストーンを 探す */
   private findTalk(): void {
     const w = this.world, tr = w.trainer;
     this.talkTo = null; this.talkIdx = -1;
-    this.nearTreasure = null; this.nearGather = null; this.nearSpring = null; this.nearSwitch = null; this.nearCamp = false; this.nearWarp = false;
+    this.nearTreasure = null; this.nearGather = null; this.nearSpring = null; this.nearSwitch = null; this.nearGimmick = null; this.nearCamp = false; this.nearWarp = false;
     if (!tr || w.mode !== 'explore' || tr.alt > 2.2) {
       this.scene.hintAt = null; this.ctx.talk = null; this.ctx.talkAction = undefined; return;
     }
@@ -1228,6 +1571,17 @@ export class Game {
       this.ctx.talkAction = 'はなす';
       this.scene.hintAt = { x: found.x, y: found.y + 2.05, z: found.z };
       return;
+    }
+    for (const gm of this.zone.gimmicks) {
+      if (this.save.flags[`gimmick_${gm.id}`]) continue;
+      const d = (gm.x - tr.x) * (gm.x - tr.x) + (gm.z - tr.z) * (gm.z - tr.z);
+      if (d < (TALK_RANGE + 0.8) * (TALK_RANGE + 0.8)) {
+        this.nearGimmick = gm;
+        this.ctx.talk = gm.label;
+        this.ctx.talkAction = '突破';
+        this.scene.hintAt = { x: gm.x, y: gm.y + 1.8, z: gm.z };
+        return;
+      }
     }
     for (const sw of this.zone.switches) {
       if (this.save.flags[`sw_${sw.key}`]) continue;
@@ -1252,7 +1606,7 @@ export class Game {
       }
     }
     for (const gn of this.zone.gatherables) {
-      if (this.save.flags[`gather_${gn.key}`]) continue;
+      if (!isGatherAvailable(this.save.flags, gn.key, this.save.time)) continue;
       const d = (gn.x - tr.x) * (gn.x - tr.x) + (gn.z - tr.z) * (gn.z - tr.z);
       if (d < TALK_RANGE * TALK_RANGE) {
         this.nearGather = gn;
@@ -1295,6 +1649,30 @@ export class Game {
 
   private interact(): void {
     if (this.talkTo) { this.talk(this.talkTo); return; }
+    if (this.nearGimmick) {
+      const gm = this.nearGimmick;
+      const party = this.party();
+      const canBreak = party.some((a) => !a.fainted && a.types.some((t) => gm.reqTypes.includes(t)));
+      if (!canBreak) {
+        const reqNames = gm.reqTypes.map((t) => TYPE_NAMES[t as TypeId] ?? t).join('・');
+        this.sfx.deny();
+        this.hud.say(`「${gm.label}」には ${reqNames} タイプの仲間が必要だ！`, 2.2, true);
+        return;
+      }
+      const s = this.save;
+      s.flags[`gimmick_${gm.id}`] = 1;
+      if (gm.rewardItem && gm.rewardQty > 0) s.items[gm.rewardItem] = (s.items[gm.rewardItem] ?? 0) + gm.rewardQty;
+      if (gm.rewardGold) s.money += gm.rewardGold;
+      this.syncBalls();
+      this.scene.syncGimmicks(s.flags);
+      this.sfx.gimmickOpen();
+      this.scene.triggerPlayerClip('cheer', 0.9);
+      this.scene.vfx.onGimmickOpen(gm.x, gm.y, gm.z);
+      const rewardName = ITEMS[gm.rewardItem]?.name ?? gm.rewardItem;
+      this.hud.say(`✨ ${gm.label}を 突破！ ${rewardName} ×${gm.rewardQty}${gm.rewardGold ? ` ＋ ${gm.rewardGold}円` : ''}`, 2.6, true);
+      this.persist();
+      return;
+    }
     if (this.nearSwitch) {
       const sw = this.nearSwitch;
       const s = this.save;
@@ -1380,6 +1758,8 @@ export class Game {
     inp.crouchPressed = false;
     const tacticKey = inp.tacticPressed;
     inp.tacticPressed = false;
+    const photoKey = inp.photoPressed;
+    inp.photoPressed = false;
     if (inp.pausePressed) {
       inp.pausePressed = false;
       if (this.hud.menuOpen) this.hud.toggleMenu(false);
@@ -1407,6 +1787,7 @@ export class Game {
     }
     const running = this.started && !this.paused && this.busy === 0 && !this.hud.menuOpen;
     if (running) {
+      if (photoKey) { this.openPhoto(); }
       if (rideKey && this.world.mode === 'explore') this.handleRideToggle();
       if (rideCycleKey && this.world.mode === 'explore') this.handleRideCycle();
       if (healKey) this.handleQuickHeal();
@@ -1414,7 +1795,7 @@ export class Game {
       if (crouchKey && this.world.mode === 'explore') this.handleCrouch();
       if (tacticKey && this.world.mode === 'battle') this.handleTacticCycle();
       this.findTalk();
-      if (talkKey && this.world.mode === 'explore' && (this.talkTo || this.nearSwitch || this.nearTreasure || this.nearGather || this.nearSpring || this.nearCamp || this.nearWarp)) this.interact();
+      if (talkKey && this.world.mode === 'explore' && (this.talkTo || this.nearGimmick || this.nearSwitch || this.nearTreasure || this.nearGather || this.nearSpring || this.nearCamp || this.nearWarp)) this.interact();
     }
     let timeScale = 1;
     if (running && this.slowMoT > 0) {
@@ -1422,20 +1803,27 @@ export class Game {
       timeScale = this.slowMoScale;
     }
     if (running && this.busy === 0) {
+      this.world.nightFrac = this.scene.env.night;
+      this.world.sides[0].ctrl = this.spectateMode ? 'ai' : 'player';
       this.updateTarget(cycle);
       if (this.hitstopT > 0) {
         this.hitstopT = Math.max(0, this.hitstopT - dt);
       } else {
-        this.acc += dt * timeScale;
+        const speedMult = this.spectateMode ? this.spectateSpeed : 1;
+        this.acc += dt * timeScale * speedMult;
         const t0 = performance.now();
         let n = 0;
         while (this.acc >= STEP) {
-          if (n++ >= 4) { this.dropped += Math.floor(this.acc / STEP); this.acc = 0; break; }
+          if (n++ >= 4 * speedMult) { this.dropped += Math.floor(this.acc / STEP); this.acc = 0; break; }
           this.stepOnce();
           this.acc -= STEP;
           if (this.busy > 0 || this.hitstopT > 0) { this.acc = 0; break; }
         }
         this.simMs += (performance.now() - t0 - this.simMs) * 0.1;
+      }
+      if (this.spectateMode && this.world.mode !== 'battle') {
+        this.spectateMode = false;
+        this.world.sides[0].ctrl = 'player';
       }
       if (this.activeRace) {
         if (stepActiveRace(this, this.activeRace, dt, () => this.cancelRace())) {
@@ -1444,6 +1832,23 @@ export class Game {
       }
       this.scene.adapt(rawMs, dt);
       this.save.time += dt;
+      if ((this.outbreakTickT += dt) >= 10) {
+        this.outbreakTickT = 0;
+        this.scene.syncGathers(this.save.flags, this.save.time, GATHER_RESPAWN_SEC);
+        const obDef = maybeSpawnOutbreak(this.save);
+        const obId = this.save.outbreak?.id ?? '';
+        if (obId !== this.lastOutbreakId) {
+          this.lastOutbreakId = obId;
+          if (obDef) {
+            this.hud.say(`📡 星晶異変「${obDef.title}」が ${ZONES[obDef.zone]?.name ?? obDef.zone} に発生！`, 3.2, true);
+          }
+          if (this.save.outbreak && this.save.outbreak.zone === this.zone.def.id && obDef) {
+            this.scene.setOutbreakBeacon({ x: obDef.x, z: obDef.z, color: obDef.color });
+          } else {
+            this.scene.setOutbreakBeacon(null);
+          }
+        }
+      }
       if ((this.bgmT -= dt) <= 0) { this.bgmT = 0.6; this.pickBgm(); }
       if ((this.saveT += dt) > 30 && this.world.mode === 'explore') { this.saveT = 0; this.persist(); }
     }
@@ -1456,6 +1861,7 @@ export class Game {
     this.ctx.zone = this.zone;
     this.ctx.objective = this.objective();
     this.ctx.flags = this.save.flags;
+    this.ctx.nowSec = this.save.time;
     this.hud.update(this.world, this.scene, this.targetId, dt, () => {
       const s = this.scene.stats();
       return `${this.fps.toFixed(0)} fps  ${s.ms.toFixed(1)} ms  最大 ${this.worst.toFixed(0)} ms\n描画 ${s.calls} 回  ${(s.tris / 1000).toFixed(0)}k 三角形\n解像度 ×${s.scale.toFixed(2)}  計算 ${this.simMs.toFixed(2)} ms  落とした ${this.dropped}`;

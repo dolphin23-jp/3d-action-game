@@ -1,6 +1,7 @@
 import './style.css';
+import { checkForAppUpdate, showUpdateBanner } from './engine/update';
 import { Game } from './game/game';
-import { getActiveSlot, listSaves, setActiveSlot } from './game/save';
+import { getActiveSlot, hydrateSavesFromIdb, listSaves, requestPersistentStorage, setActiveSlot } from './game/save';
 import { SPECIES } from './sim/defs';
 import { ZONES } from './world/zones';
 
@@ -90,9 +91,22 @@ try {
     game.playTitleBgm();
   };
   title.addEventListener('pointerdown', unlockTitleBgm, { once: true });
+  void requestPersistentStorage();
+  const pollUpdate = (): void => {
+    void checkForAppUpdate(__BUILD__).then((next) => {
+      if (next) showUpdateBanner(next);
+    });
+  };
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) pollUpdate();
+  });
   // 自動テスト・計測用：?auto=1 で タップなしに 始める
   const auto = new URLSearchParams(location.search).has('auto');
-  game.boot().then(() => { if (auto) begin(false); else renderTitle(); }, fail);
+  void hydrateSavesFromIdb().then(() => game.boot()).then(() => {
+    pollUpdate();
+    if (auto) begin(false);
+    else renderTitle();
+  }, fail);
 } catch (e) {
   fail(e);
 }

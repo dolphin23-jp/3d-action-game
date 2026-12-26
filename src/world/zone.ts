@@ -82,6 +82,20 @@ export interface Thermal { x: number; z: number; y: number; r: number; boostAlt:
 export interface GatherNode extends GatherDef { y: number }
 export interface Switch extends SwitchDef { y: number; gateY: number }
 
+export type FieldGimmickKind = 'vine' | 'boulder' | 'ice_wall' | 'crystal' | 'dark_seal';
+export interface FieldGimmickDef {
+  id: string;
+  kind: FieldGimmickKind;
+  x: number;
+  z: number;
+  reqTypes: string[];
+  label: string;
+  rewardItem: string;
+  rewardQty: number;
+  rewardGold?: number;
+}
+export interface FieldGimmick extends FieldGimmickDef { y: number }
+
 export interface ZoneDef {
   id: string;
   name: string;
@@ -116,6 +130,8 @@ export interface ZoneDef {
   thermals?: ThermalDef[];
   gatherables?: GatherDef[];
   switches?: SwitchDef[];
+  gimmicks?: FieldGimmickDef[];
+  ranchCenter?: { x: number; z: number };
   warpStone?: { x: number; z: number };
   /** 曲 */
   bgm?: string;
@@ -164,6 +180,8 @@ export interface Zone {
   thermals: Thermal[];
   gatherables: GatherNode[];
   switches: Switch[];
+  gimmicks: FieldGimmick[];
+  ranchCenter?: { x: number; z: number };
   warpStone?: { x: number; y: number; z: number };
 }
 
@@ -499,6 +517,11 @@ export function buildZone(def: ZoneDef): Zone {
     }
   }
 
+  const gimmicks: FieldGimmick[] = (def.gimmicks ?? []).map((gm) => {
+    const q = settle(gm.x, gm.z);
+    return { ...gm, x: q.x, z: q.z, y: heightAt(q.x, q.z) };
+  });
+
   let warpStone: { x: number; y: number; z: number } | undefined;
   if (def.warpStone) {
     const q = settle(def.warpStone.x, def.warpStone.z);
@@ -510,6 +533,7 @@ export function buildZone(def: ZoneDef): Zone {
   return {
     def, size, cell, n, heights, sea, heightAt, pathDist, forest, tallGrassAt, slopeAt, ground, props,
     field: { camp, start: settle(def.start.x, def.start.z), home: def.home ? settle(def.home.x, def.home.z) : undefined, wild, npcs },
-    placed, people, exits: def.exits ?? [], treasures, springs, jumpPads, thermals, gatherables, switches, warpStone,
+    placed, people, exits: def.exits ?? [], treasures, springs, jumpPads, thermals, gatherables, switches,
+    gimmicks, ranchCenter: def.ranchCenter, warpStone,
   };
 }

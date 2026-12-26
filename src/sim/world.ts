@@ -3,16 +3,18 @@
  * 描画にも DOM にも 依存しない。Node で そのまま 動く。
  * 同じ シードと 同じ 入力の 列なら、結果は かならず 同じに なる。
  */
+import { ABILITY_DEFS, abilityOf } from './abilities';
 import {
-  MAX_LEVEL, MOVES, NATURE_IDS, SPECIES, SIZE_POISE, SIZE_RADIUS, basicMelee, basicRanged, calcStats, catchValue, expForLevel, expGain,
-  knownMoves, movesAtLevel, shakeChance, swapMoveOf,
-  type ActionMove, type BoostKey, type NatureId, type RideProfile, type SpeciesDef, type StatusId,
+  EV_MAX_STAT, EV_MAX_TOTAL, MAX_LEVEL, MOVES, NATURE_IDS, SPECIES, SIZE_POISE, SIZE_RADIUS, basicMelee, basicRanged, bossPartFor,
+  calcStats, catchValue, expForLevel, expGain, knownMoves, movesAtLevel, shakeChance, swapMoveOf,
+  type ActionMove, type BoostKey, type NatureId, type RideProfile, type SpeciesDef, type Stats, type StatusId,
 } from './defs';
 import { clamp, cosDeg, dist, hash2, len, mixHash, rngCreate, rngInt, rngNext, sinDeg, type Rng } from './math';
 import {
   BTN, MOVE_BTNS, ZERO_INPUT,
-  type Actor, type AiTactic, type AttackInst, type Ball, type FieldConfig, type Ground, type InputFrame, type Npc, type PartyMember,
-  type Shot, type Side, type SimEvent, type Threat, type Trainer, type WeatherId, type WorldConfig,
+  type Actor, type AiTactic, type AttackInst, type Ball, type FieldConfig, type FieldZone, type Ground, type Hazard,
+  type InputFrame, type Npc, type PartyMember, type Shot, type Side, type SimEvent, type Threat, type Trainer,
+  type WeatherId, type WorldConfig,
 } from './state';
 import { HZ, TUNE } from './tuning';
 import { effectiveness, type TypeId } from './types';
@@ -20,6 +22,8 @@ import { aiCreate, aiThink, aiWander } from './ai';
 
 const ACTION_MASK = BTN.ATTACK | BTN.DODGE | BTN.M1 | BTN.M2 | BTN.M3 | BTN.M4;
 const BOOST_KEYS: BoostKey[] = ['atk', 'def', 'spa', 'spd', 'spe'];
+const ALL_STATUSES: StatusId[] = ['brn', 'psn', 'par', 'frz', 'slp', 'cnf'];
+const EV_KEYS: (keyof Stats)[] = ['hp', 'atk', 'def', 'spa', 'spd', 'spe'];
 
 function weatherMul(w: WeatherId | undefined, t: TypeId): number {
   if (!w) return 1;
@@ -51,6 +55,8 @@ export class World {
   actors: Actor[] = [];
   sides: Side[] = [];
   shots: Shot[] = [];
+  hazards: Hazard[] = [];
+  fieldZones: FieldZone[] = [];
   /** この ステップで 起きた できごと（描画と 音が 読む） */
   events: SimEvent[] = [];
   over = false;
@@ -67,6 +73,13 @@ export class World {
   calmT = 0;
   /** 天候（属性 1.2 倍補正） */
   weather?: WeatherId;
+  /** 技・特性で一時的に上書きされた天候 */
+  weatherOverride?: WeatherId;
+  weatherOverrideT = 0;
+  /** 夜の度合い（0=昼〜1=真夜中） */
+  nightFrac = 0;
+  /** ローグライク用レリックID集合 */
+  relics: Set<string> = new Set();
   /** いま 乗っている ライドモンスターの 種族 ID（null = 徒歩） */
   rideSpecies: string | null = null;
 
@@ -84,17 +97,31 @@ export class World {
   /** 手持ちが いっぱいの ときに 捕まえた もの（画面の 側が 預かり所へ 移す） */
   boxed: PartyMember[] = [];
   private ballSeq = 0;
+  private hazardSeq = 0;
+  private fieldSeq = 0;
+  private lastLink = 0;
+  private lastAssist = 0;
 
   private seq = 0;
   private shotSeq = 0;
   readonly seed: number;
+
+  currentWeather(): WeatherId | undefined {
+    return this.weatherOverride ?? this.weather;
+  }
+
+  hasRelic(id: string): boolean {
+    return this.relics.has(id);
+  }
 
   constructor(cfg: WorldConfig) {
     this.seed = cfg.seed;
     this.rng = rngCreate(cfg.seed);
     this.ground = cfg.ground;
     this.weather = cfg.weather;
+    this.nightFrac = cfg.nightFrac ?? 0;
     this.shinyCharm = !!cfg.shinyCharm;
+    if (cfg.relics) for (const r of cfg.relics) this.relics.add(r);
 
     const p = this.addSide('tag', cfg.playerCtrl === 'player' ? 'player' : 'ai', cfg.playerCtrl === 'player' ? 0 : cfg.playerCtrl);
     for (const m of cfg.player) this.addActor(p, m);
@@ -141,13 +168,18 @@ export class World {
       const a = this.active(p)!, b = this.active(f)!;
       a.onField = true; a.state = 'idle'; a.x = -6; a.z = 0; a.fx = 1; a.fz = 0;
       b.onField = true; b.state = 'idle'; b.x = 6; b.z = 0; b.fx = -1; b.fz = 0;
+      this.triggerEnterAbility(a);
+      this.triggerEnterAbility(b);
     }
   }
 
   // ── つくる ──
 
   private addSide(mode: 'tag' | 'herd', ctrl: 'player' | 'ai', aiLevel: number): Side {
-    const s: Side = { id: this.sides.length, mode, ctrl, aiLevel, party: [], tag: [], active: 0, swapCd: 0, faintT: 0, defeated: false };
+    const s: Side = {
+      id: this.sides.length, mode, ctrl, aiLevel, party: [], tag: [], active: 0, swapCd: 0, faintT: 0, defeated: false,
+      linkGauge: 0, comboHits: 0, comboTimer: 0, assistCd: 0, allyActorId: -1,
+    };
     this.sides.push(s);
     return s;
   }
@@ -160,7 +192,8 @@ export class World {
     const shiny = m.shiny ?? (side.mode === 'herd' && (hash2(id + 7, this.seed, 991) & shinyMask) === 0);
     const nature: NatureId | undefined = m.nature ?? (side.mode === 'herd' ? NATURE_IDS[hash2(id + 31, this.seed, 557) % NATURE_IDS.length] : undefined);
     const heldItem = m.heldItem;
-    const stats = calcStats(sp, m.level, nature);
+    const evs: Partial<Stats> | undefined = m.evs ? { ...m.evs } : undefined;
+    const stats = calcStats(sp, m.level, nature, evs);
     const boss = !!m.boss;
     const wild = side.mode === 'herd' && !boss;
     const maxHp = Math.floor(stats.hp * TUNE.hpK * (boss ? TUNE.bossHpK : wild ? TUNE.wildHpK : 1));
@@ -169,27 +202,35 @@ export class World {
     const cat = sp.base[1] >= sp.base[3] ? 'physical' : 'special';
     const swiftSpd = heldItem === 'swift_feather' ? 1.12 : 1;
     const swiftCd = heldItem === 'swift_feather' ? 1.15 : 1;
+    const ability = sp.ability ?? abilityOf(sp);
+    const bp = boss ? bossPartFor(sp.id) : undefined;
+    const movesList = (m.moves ?? movesAtLevel(sp, m.level)).slice(0, 4).map((k) => {
+      const mv = MOVES[k];
+      if (!mv) throw new Error(`技が ない: ${k}`);
+      return mv;
+    });
+    const partSlot = bp ? Math.min(bp.sealedSlot, Math.max(0, movesList.length - 1)) : 0;
     const a: Actor = {
-      id, side: side.id, slot: side.party.length, species: sp, level: m.level,
-      exp: Math.max(m.exp ?? 0, expForLevel(sp.growth, m.level)), stats, types: sp.types,
-      moves: (m.moves ?? movesAtLevel(sp, m.level)).slice(0, 4).map((k) => {
-        const mv = MOVES[k];
-        if (!mv) throw new Error(`技が ない: ${k}`);
-        return mv;
-      }),
+      id, side: side.id, slot: side.party.length, species: sp, ability, level: m.level,
+      exp: Math.max(m.exp ?? 0, expForLevel(sp.growth, m.level)), stats, evs,
+      extraMoves: m.extraMoves ? [...m.extraMoves] : undefined,
+      types: sp.types,
+      moves: movesList,
       basic: sp.attackStyle === 'melee' ? basicMelee(sp.types[0], cat) : basicRanged(sp.types[0], cat),
       swapMove: swapMoveOf(sp),
       radius: SIZE_RADIUS[sp.size],
       speed: TUNE.baseSpeed * (TUNE.speedMin + (TUNE.speedMax - TUNE.speedMin) * norm) * swiftSpd,
       cdRate: (TUNE.cdRateMin + (TUNE.cdRateMax - TUNE.cdRateMin) * norm) * swiftCd,
-      boss, shiny, nature, heldItem, bond: clamp(m.bond ?? 0, 0, 100),
+      boss,
+      bossPart: bp ? { name: bp.name, hp: Math.max(1, Math.floor(maxHp * bp.hpFrac)), maxHp: Math.max(1, Math.floor(maxHp * bp.hpFrac)), broken: false, sealedSlot: partSlot } : undefined,
+      shiny, nature, heldItem, bond: clamp(m.bond ?? 0, 0, 100),
       maxHp, hp: maxHp, maxPoise, poise: maxPoise, poiseDelay: 0, breakResist: 0,
       x: 0, z: 0, fx: 0, fz: 1, moving: 0,
       onField: false, fainted: false, state: 'bench', t: 0, attack: null, combo: 0,
       cd: [0, 0, 0, 0], dodges: TUNE.dodgeCharges, dodgeRegen: 0, ddx: 0, ddz: 1, invul: 0, staggerImmune: 0, counterT: 0,
       boosts: { atk: 0, def: 0, spa: 0, spd: 0, spe: 0 },
       boostT: { atk: 0, def: 0, spa: 0, spd: 0, spe: 0 },
-      status: null, statusT: 0, statusResist: 0, buildup: { brn: 0, psn: 0, par: 0 },
+      status: null, statusT: 0, statusResist: 0, buildup: { brn: 0, psn: 0, par: 0, frz: 0, slp: 0, cnf: 0 },
       input: { mx: 0, mz: 0, buttons: 0, target: -1 }, prevButtons: 0, pressed: 0, buf: 0, bufT: 0,
       engaged: false, group: -1, behavior: 'territorial', returning: false, respawnT: 0,
       ai: side.ctrl === 'ai' ? aiCreate(rngInt(this.rng, 1, 0x7fffffff), side.aiLevel) : null,
@@ -283,10 +324,32 @@ export class World {
     this.events.length = 0;
     if (this.over) return;
     this.frame++;
+    if (this.weatherOverrideT > 0 && --this.weatherOverrideT <= 0) {
+      this.weatherOverride = undefined;
+    }
+    for (const s of this.sides) {
+      if ((s.comboTimer ?? 0) > 0) {
+        s.comboTimer = (s.comboTimer ?? 0) - 1;
+        if (s.comboTimer <= 0) s.comboHits = 0;
+      }
+      if ((s.assistCd ?? 0) > 0) s.assistCd = (s.assistCd ?? 0) - 1;
+    }
+    // プレイヤー側の星晶リンク＆アシスト入力処理
+    const linkEdge = !!(input.buttons & BTN.LINK) && !(this.lastLink & BTN.LINK);
+    const assistEdge = !!(input.buttons & BTN.ASSIST) && !(this.lastAssist & BTN.ASSIST);
+    this.lastLink = input.buttons;
+    this.lastAssist = input.buttons;
+    if (this.mode === 'battle') {
+      if (linkEdge) this.triggerLinkBurst(0);
+      if (assistEdge) this.summonAssist(0, false);
+    }
+
     if (this.field) this.stepField(input);
     for (const a of this.actors) if (a.onField) this.fillInput(a, input);
     for (const s of this.sides) if (s.mode === 'tag') this.stepSwap(s);
     for (const a of this.actors) if (a.onField) this.stepActor(a);
+    this.stepHazards();
+    this.stepFieldZones();
     this.stepShots();
     this.stepBalls(input);
     this.separate();
@@ -297,7 +360,11 @@ export class World {
     const s = this.sides[a.side];
     const inp = a.input;
     if (a.state === 'faint') { inp.mx = 0; inp.mz = 0; inp.buttons = 0; }
-    else if (s.ctrl === 'player') {
+    else if (a.isAlly) {
+      // アシスト／ヌシ共闘の仲間AI（world.tactic に従って動く）
+      if (!a.ai) a.ai = aiCreate(rngInt(this.rng, 1, 0x7fffffff), 2);
+      aiThink(this, a, inp);
+    } else if (s.ctrl === 'player') {
       if (this.field && this.mode === 'explore') this.followInput(a);
       else { inp.mx = input.mx; inp.mz = input.mz; inp.buttons = input.buttons; inp.target = input.target; }
     } else if (s.mode === 'herd' && !a.engaged) {
@@ -322,7 +389,7 @@ export class World {
     inp.mx = ((gx - a.x) / d) * m; inp.mz = ((gz - a.z) / d) * m;
   }
 
-  // ── 交代 ──
+  // ── 交代・アシスト・星晶リンク ──
 
   private stepSwap(s: Side): void {
     if (s.swapCd > 0) s.swapCd--;
@@ -335,7 +402,7 @@ export class World {
     const ti = a.pressed & BTN.SWAP1 ? targets[0] : targets[1];
     if (ti === undefined) return;
     const inc = this.actors[s.party[s.tag[ti]]];
-    if (inc.fainted) return;
+    if (!inc || inc.fainted) return;
     this.doSwap(s, ti, false);
   }
 
@@ -344,15 +411,31 @@ export class World {
     const inc = this.actors[s.party[s.tag[tagIdx]]];
     const threats = auto ? [] : this.threatsAgainst(out, TUNE.justSwapWindow);
 
+    // もし交代先がアシスト中なら一度回収する
+    if (inc.isAlly) {
+      inc.isAlly = false;
+      inc.assistTimer = 0;
+      if (s.allyActorId === inc.id) s.allyActorId = -1;
+    }
+
+    // 再生の力：控えに下がるとき最大HPの 16% 回復
+    if (out.ability === 'regenerator' && !out.fainted && out.hp < out.maxHp) {
+      const heal = Math.max(1, Math.floor(out.maxHp * 0.16));
+      out.hp = Math.min(out.maxHp, out.hp + heal);
+      this.events.push({ t: 'heal', id: out.id, amount: heal });
+      this.events.push({ t: 'ability', id: out.id, ability: 'regenerator', label: ABILITY_DEFS.regenerator.name });
+    }
+
     inc.onField = true;
     inc.x = out.x; inc.z = out.z; inc.fx = out.fx; inc.fz = out.fz;
     inc.state = 'enter'; inc.t = 0; inc.attack = null; inc.combo = 0;
     inc.prevButtons = out.prevButtons; inc.pressed = 0; inc.buf = 0; inc.bufT = 0;
     inc.input.target = out.input.target;
-    inc.invul = 0; inc.moving = 0;
+    inc.invul = 0; inc.moving = 0; inc.lockedMoveSlot = undefined;
 
     out.onField = false;
-    out.attack = null; out.combo = 0; out.moving = 0;
+    out.attack = null; out.combo = 0; out.moving = 0; out.lockedMoveSlot = undefined;
+    out.guardFrames = 0; out.justGuardWindow = 0;
     if (!out.fainted) out.state = 'bench';
     for (const k of BOOST_KEYS) { out.boosts[k] = 0; out.boostT[k] = 0; }
 
@@ -368,12 +451,207 @@ export class World {
         just = true;
         inc.invul = TUNE.justSwapInvul;
         s.swapCd = 0;
+        s.linkGauge = Math.min(100, (s.linkGauge ?? 0) + 15);
+        if (inc.ability === 'counter_soul') {
+          s.linkGauge = Math.min(100, (s.linkGauge ?? 0) + 10);
+          this.events.push({ t: 'ability', id: inc.id, ability: 'counter_soul', label: ABILITY_DEFS.counter_soul.name });
+        } else if (inc.ability === 'refresh_tag' && inc.hp < inc.maxHp) {
+          const rh = Math.max(1, Math.floor(inc.maxHp * 0.14));
+          inc.hp = Math.min(inc.maxHp, inc.hp + rh);
+          this.events.push({ t: 'heal', id: inc.id, amount: rh });
+          this.events.push({ t: 'ability', id: inc.id, ability: 'refresh_tag', label: ABILITY_DEFS.refresh_tag.name });
+        } else if (inc.ability === 'momentum_tag') {
+          for (let i = 0; i < inc.cd.length; i++) inc.cd[i] = Math.max(0, inc.cd[i] - 1.5 * HZ);
+          this.events.push({ t: 'ability', id: inc.id, ability: 'momentum_tag', label: ABILITY_DEFS.momentum_tag.name });
+        }
         this.beginAttack(inc, inc.swapMove, -2);
       } else {
         misread = true;
       }
     }
     this.events.push({ t: 'swap', side: s.id, from: out.id, to: inc.id, just, misread });
+    this.triggerEnterAbility(inc);
+    // 交代登場時に相手トラップがあれば踏む
+    for (const h of this.hazards) {
+      if (h.side === inc.side || dist(inc.x, inc.z, h.x, h.z) > h.radius + inc.radius + 1.5) continue;
+      this.applyHazard(inc, h);
+    }
+  }
+
+  /** 登場時に発動するとくせい（威圧・天候起動・陣地展開・疾風登場） */
+  private triggerEnterAbility(a: Actor): void {
+    const ab = a.ability;
+    if (!ab) return;
+    if (ab === 'drought' || ab === 'drizzle' || ab === 'snow_warning' || ab === 'sand_stream') {
+      const wId: WeatherId = ab === 'drought' ? 'sunny' : ab === 'drizzle' ? 'rain' : ab === 'snow_warning' ? 'snow' : 'sandstorm';
+      this.weatherOverride = wId;
+      this.weatherOverrideT = 30 * HZ;
+      this.events.push({ t: 'weather', weather: wId });
+      this.events.push({ t: 'ability', id: a.id, ability: ab, label: ABILITY_DEFS[ab].name });
+    } else if (ab === 'electric_surge') {
+      if (this.fieldZones.length >= 3) this.fieldZones.shift();
+      this.fieldZones.push({ id: ++this.fieldSeq, side: a.side, kind: 'electric', x: a.x, z: a.z, radius: 7.5, left: 18 * HZ });
+      this.events.push({ t: 'fieldZone', kind: 'electric', x: a.x, z: a.z, radius: 7.5 });
+      this.events.push({ t: 'ability', id: a.id, ability: ab, label: ABILITY_DEFS[ab].name });
+    } else if (ab === 'grassy_surge') {
+      if (this.fieldZones.length >= 3) this.fieldZones.shift();
+      this.fieldZones.push({ id: ++this.fieldSeq, side: a.side, kind: 'grass', x: a.x, z: a.z, radius: 7.5, left: 18 * HZ });
+      this.events.push({ t: 'fieldZone', kind: 'grass', x: a.x, z: a.z, radius: 7.5 });
+      this.events.push({ t: 'ability', id: a.id, ability: ab, label: ABILITY_DEFS[ab].name });
+    } else if (ab === 'quick_entry') {
+      this.boost(a, 'spe', 1);
+      this.events.push({ t: 'ability', id: a.id, ability: ab, label: ABILITY_DEFS[ab].name });
+    } else if (ab === 'intimidate') {
+      let hit = false;
+      for (const e of this.actors) {
+        if (!this.alive(e) || !this.hostile(a, e)) continue;
+        this.boost(e, 'atk', -1);
+        hit = true;
+      }
+      if (hit) this.events.push({ t: 'ability', id: a.id, ability: ab, label: ABILITY_DEFS[ab].name });
+    }
+  }
+
+  /** 星晶リンク（タッグ最大3体による連携クロスバースト） */
+  triggerLinkBurst(sideId: number): boolean {
+    const s = this.sides[sideId];
+    if (!s || (s.linkGauge ?? 0) < 100) return false;
+    const act = this.active(s);
+    if (!act || !this.alive(act)) return false;
+    const foe = this.nearestFoe(act, 24);
+    if (!foe) return false;
+    s.linkGauge = 0;
+    const members: string[] = [];
+    let totalDmg = 0;
+    for (let i = 0; i < s.tag.length && members.length < 3; i++) {
+      const m = this.actors[s.party[s.tag[i]]];
+      if (!m || m.fainted) continue;
+      members.push(m.species.id);
+      const eff = effectiveness(m.types[0], foe.types);
+      const base = Math.max(25, Math.floor((m.stats.atk + m.stats.spa) * 0.42 * (eff === 0 ? 0.5 : Math.max(0.75, eff))));
+      totalDmg += base;
+    }
+    if (this.hasRelic('relic_link')) totalDmg = Math.floor(totalDmg * 1.4);
+    foe.hp = Math.max(0, foe.hp - totalDmg);
+    foe.poise = Math.max(0, foe.poise - Math.floor(foe.maxPoise * 0.45));
+    if (foe.poise <= 0 && foe.state !== 'break') {
+      foe.state = 'break'; foe.t = 0; foe.attack = null;
+      this.events.push({ t: 'break', id: foe.id });
+    }
+    // 味方全員を少し回復
+    for (const id of s.party) {
+      const m = this.actors[id];
+      if (m && !m.fainted && m.hp < m.maxHp) m.hp = Math.min(m.maxHp, m.hp + Math.floor(m.maxHp * 0.1));
+    }
+    this.events.push({ t: 'linkBurst', side: sideId, dmg: totalDmg, x: foe.x, z: foe.z, members });
+    this.events.push({ t: 'hit', from: act.id, to: foe.id, dmg: totalDmg, eff: 2, crit: true, x: foe.x, z: foe.z, type: act.types[0], combo: '星晶リンク！' });
+    if (foe.hp <= 0) this.faint(foe);
+    return true;
+  }
+
+  /** アシスト召喚／ヌシ戦2体共闘（world.tactic に従う AI 仲間を呼び出す） */
+  summonAssist(sideId: number, bossCoop = false): boolean {
+    const s = this.sides[sideId];
+    if (!s || s.mode !== 'tag') return false;
+    const act = this.active(s);
+    if (!act || !this.alive(act)) return false;
+    if ((s.allyActorId ?? -1) >= 0) {
+      const cur = this.actors[s.allyActorId!];
+      if (cur && cur.onField && !cur.fainted) return false;
+      s.allyActorId = -1;
+    }
+    if (!bossCoop && (s.assistCd ?? 0) > 0) return false;
+    // アクティブ以外の元気な控えを1体選ぶ
+    let helper: Actor | null = null;
+    for (const ti of this.swapTargets(s)) {
+      const cand = this.actors[s.party[s.tag[ti]]];
+      if (cand && !cand.fainted && !cand.onField) { helper = cand; break; }
+    }
+    if (!helper) {
+      for (const id of s.party) {
+        const cand = this.actors[id];
+        if (cand && cand !== act && !cand.fainted && !cand.onField) { helper = cand; break; }
+      }
+    }
+    if (!helper) return false;
+    helper.isAlly = true;
+    helper.assistTimer = bossCoop ? -1 : 12 * HZ;
+    helper.onField = true;
+    helper.state = 'enter'; helper.t = 0;
+    helper.x = act.x + 2.2; helper.z = act.z + 1.4;
+    this.ground.pushOut(helper, helper.radius);
+    helper.fx = act.fx; helper.fz = act.fz;
+    if (!helper.ai) helper.ai = aiCreate(rngInt(this.rng, 1, 0x7fffffff), 2);
+    s.allyActorId = helper.id;
+    s.assistCd = bossCoop ? 0 : 18 * HZ;
+    this.events.push({ t: 'assist', id: helper.id, species: helper.species.id });
+    this.triggerEnterAbility(helper);
+    return true;
+  }
+
+  private dismissAlly(s: Side): void {
+    if ((s.allyActorId ?? -1) < 0) return;
+    const al = this.actors[s.allyActorId!];
+    if (al && al.isAlly) {
+      al.isAlly = false;
+      al.assistTimer = 0;
+      al.onField = false;
+      al.attack = null;
+      if (!al.fainted) al.state = 'bench';
+    }
+    s.allyActorId = -1;
+  }
+
+  private applyHazard(a: Actor, h: Hazard): void {
+    if (h.hitIds.includes(a.id)) return;
+    h.hitIds.push(a.id);
+    if (h.kind === 'rock') {
+      if (a.ability === 'levitate') return;
+      const eff = effectiveness('rock', a.types);
+      const dmg = Math.max(1, Math.floor(a.maxHp * 0.08 * Math.max(0.5, eff)));
+      a.hp = Math.max(1, a.hp - dmg);
+      this.events.push({ t: 'hit', from: h.owner, to: a.id, dmg, eff, crit: false, x: a.x, z: a.z, type: 'rock', combo: 'いわのわな！' });
+    } else if (h.kind === 'poison') {
+      this.addStatus(a, 'psn', 65);
+    } else if (h.kind === 'ice') {
+      this.addStatus(a, 'frz', 55);
+      this.boost(a, 'spe', -1);
+    } else if (h.kind === 'web') {
+      this.boost(a, 'spe', -1);
+    }
+  }
+
+  private stepHazards(): void {
+    for (let i = this.hazards.length - 1; i >= 0; i--) {
+      const h = this.hazards[i];
+      if (--h.left <= 0) { this.hazards.splice(i, 1); continue; }
+      for (const a of this.actors) {
+        if (!this.alive(a) || a.side === h.side || a.state === 'dodge') continue;
+        if (dist(a.x, a.z, h.x, h.z) <= h.radius + a.radius) this.applyHazard(a, h);
+      }
+    }
+  }
+
+  private stepFieldZones(): void {
+    for (let i = this.fieldZones.length - 1; i >= 0; i--) {
+      const f = this.fieldZones[i];
+      if (--f.left <= 0) { this.fieldZones.splice(i, 1); continue; }
+      if (f.kind === 'grass' && this.frame % 120 === 0) {
+        for (const a of this.actors) {
+          if (!this.alive(a) || a.hp >= a.maxHp) continue;
+          if (dist(a.x, a.z, f.x, f.z) <= f.radius) {
+            const amt = Math.max(1, Math.floor(a.maxHp * 0.04));
+            a.hp = Math.min(a.maxHp, a.hp + amt);
+            this.events.push({ t: 'heal', id: a.id, amount: amt });
+          }
+        }
+      }
+    }
+  }
+
+  private activeFieldAt(x: number, z: number): FieldZone | undefined {
+    for (const f of this.fieldZones) if (dist(x, z, f.x, f.z) <= f.radius) return f;
+    return undefined;
   }
 
   /** a に 当たりそうな 攻撃（いまの 位置の まま なら）。within フレーム 以内の もの */
@@ -382,7 +660,7 @@ export class World {
     for (const e of this.actors) {
       if (!e.onField || e.state !== 'attack' || !e.attack || !this.hostile(a, e)) continue;
       const inst = e.attack, m = inst.move, sh = m.shape;
-      if (sh.kind === 'self' || inst.hit.includes(a.id)) continue;
+      if (sh.kind === 'self' || sh.kind === 'guard' || sh.kind === 'trap' || sh.kind === 'field' || inst.hit.includes(a.id)) continue;
       const rem = m.startup - e.t;
       const rx = a.x - e.x, rz = a.z - e.z;
       const d = len(rx, rz);
@@ -433,19 +711,37 @@ export class World {
   // ── 1 体ぶん ──
 
   private stepActor(a: Actor): void {
+    const s = this.sides[a.side];
+    const isPlayer = a.side === 0;
+    const comboCdMul = (s.comboHits ?? 0) >= 10 ? 1.15 : 1;
+    const relicCdMul = isPlayer && this.hasRelic('relic_cd') ? 1.15 : 1;
+    const cw = this.currentWeather();
+    const weatherAbMul = (cw === 'rain' && a.ability === 'swift_swim') || (cw === 'sunny' && a.ability === 'chlorophyll') ? 1.18 : 1;
     // 時間で 変わる もの
-    const cdStep = a.cdRate * (a.status === 'par' ? 0.8 : 1);
+    const cdStep = a.cdRate * (a.status === 'par' ? 0.8 : 1) * comboCdMul * relicCdMul * weatherAbMul;
     for (let i = 0; i < a.cd.length; i++) if (a.cd[i] > 0) a.cd[i] = Math.max(0, a.cd[i] - cdStep);
     if (a.dodges < TUNE.dodgeCharges) {
-      a.dodgeRegen += a.cdRate;
+      a.dodgeRegen += a.cdRate * (isPlayer && this.hasRelic('relic_dodge') ? 1.25 : 1);
       if (a.dodgeRegen >= TUNE.dodgeRegen) { a.dodgeRegen = 0; a.dodges++; }
     }
     if (a.invul > 0) a.invul--;
     if (a.staggerImmune > 0) a.staggerImmune--;
     if (a.counterT > 0) a.counterT--;
     if (a.breakResist > 0) a.breakResist--;
+    if ((a.guardFrames ?? 0) > 0) a.guardFrames!--;
+    if ((a.justGuardWindow ?? 0) > 0) a.justGuardWindow!--;
     if (a.bufT > 0 && --a.bufT === 0) a.buf = 0;
     if (a.statusResist > 0) a.statusResist--;
+
+    // アシスト仲間のタイマー（-1 はヌシ共闘で戦闘終了まで維持）
+    if (a.isAlly && (a.assistTimer ?? 0) > 0) {
+      a.assistTimer!--;
+      if (a.assistTimer === 0) {
+        this.dismissAlly(s);
+        return;
+      }
+    }
+
     if (a.state !== 'break' && a.state !== 'faint') {
       if (a.poiseDelay > 0) a.poiseDelay--;
       else if (a.poise < a.maxPoise) a.poise = Math.min(a.maxPoise, a.poise + (a.maxPoise * TUNE.poiseRegenPerSec) / HZ);
@@ -468,11 +764,20 @@ export class World {
         this.events.push({ t: 'bond', id: a.id, kind: 'cure' });
       } else if (--a.statusT <= 0) { a.status = null; a.statusResist = TUNE.statusResistFrames; }
     }
-    for (const k of ['brn', 'psn', 'par'] as StatusId[]) if (a.buildup[k] > 0) a.buildup[k] = Math.max(0, a.buildup[k] - 4 / HZ);
-    if (a.heldItem === 'leftovers' && this.mode === 'battle' && !a.fainted && a.hp < a.maxHp && this.frame % 180 === 0) {
-      const amt = Math.max(1, Math.floor(a.maxHp * 0.04));
-      a.hp = Math.min(a.maxHp, a.hp + amt);
-      this.events.push({ t: 'heal', id: a.id, amount: amt });
+    for (const k of ALL_STATUSES) if (a.buildup[k] > 0) a.buildup[k] = Math.max(0, a.buildup[k] - 4 / HZ);
+
+    // 継続回復もちもの＆レリック
+    if (this.mode === 'battle' && !a.fainted) {
+      if (a.heldItem === 'leftovers' && a.hp < a.maxHp && this.frame % 180 === 0) {
+        const amt = Math.max(1, Math.floor(a.maxHp * 0.04));
+        a.hp = Math.min(a.maxHp, a.hp + amt);
+        this.events.push({ t: 'heal', id: a.id, amount: amt });
+      }
+      if (isPlayer && this.hasRelic('relic_regen') && a.hp < a.maxHp && this.frame % 240 === 0) {
+        const amt = Math.max(1, Math.floor(a.maxHp * 0.05));
+        a.hp = Math.min(a.maxHp, a.hp + amt);
+        this.events.push({ t: 'heal', id: a.id, amount: amt });
+      }
     }
 
     // 押した ボタンを 先行うけつけに 入れる
@@ -489,6 +794,8 @@ export class World {
 
     a.t++;
     a.moving = 0;
+    // ねむり中は行動停止（被弾で即覚醒＋1.35倍）
+    if (a.status === 'slp' && a.state === 'idle') return;
     switch (a.state) {
       case 'idle':
         if (!this.tryAct(a, false)) this.walk(a);
@@ -524,10 +831,20 @@ export class World {
     const inp = a.input;
     let m = len(inp.mx, inp.mz);
     if (m < 0.05) return;
-    const nx = inp.mx / m, nz = inp.mz / m;
+    let nx = inp.mx / m, nz = inp.mz / m;
+    // こんらん：移動方向がゆらぐ
+    if (a.status === 'cnf') {
+      const wob = sinDeg((this.frame * 7 + a.id * 43) % 360) * 0.65;
+      const c = Math.sqrt(Math.max(0, 1 - wob * wob));
+      const rx = nx * c - nz * wob, rz = nx * wob + nz * c;
+      nx = rx; nz = rz;
+    }
     if (m > 1.15) m = 1.15;
     let sp = (a.speed * m) / HZ;
+    const cw = this.currentWeather();
+    if ((cw === 'rain' && a.ability === 'swift_swim') || (cw === 'sunny' && a.ability === 'chlorophyll')) sp *= 1.18;
     if (a.status === 'par') sp *= 0.7;
+    if (a.status === 'frz') sp *= 0.62;
     sp *= 1 + 0.06 * a.boosts.spe;
     this.moveBy(a, nx * sp, nz * sp, a.radius);
     this.turn(a, nx, nz, 0.3);
@@ -568,6 +885,8 @@ export class World {
       a.buf = 0;
       const mv = a.moves[i];
       if (!mv || a.cd[i] > 0) return false;
+      if (a.bossPart?.broken && i === a.bossPart.sealedSlot) return false;
+      if (a.lockedMoveSlot !== undefined && i !== a.lockedMoveSlot) return false;
       this.beginAttack(a, mv, i);
       return true;
     }
@@ -624,7 +943,17 @@ export class World {
     a.state = 'attack'; a.t = 0; a.attack = inst;
     if (slot !== -1) a.combo = 0;
     this.aim(a, inst);
-    if (slot >= 0) a.cd[slot] = move.cooldown;
+    if (slot >= 0) {
+      a.cd[slot] = move.cooldown;
+      if (a.heldItem === 'choice_band' || a.heldItem === 'choice_specs') {
+        a.lockedMoveSlot = slot;
+      }
+    }
+    // ガード技は発生瞬間から構え開始（先頭 14F がジャストガード受付）
+    if (move.shape.kind === 'guard') {
+      a.guardFrames = move.shape.frames;
+      a.justGuardWindow = 14;
+    }
     this.events.push({ t: 'attack', id: a.id, slot, move: move.id });
   }
 
@@ -681,6 +1010,23 @@ export class World {
       }
     } else if (sh.kind === 'ring') {
       this.events.push({ t: 'ring', x: a.x, z: a.z, radius: sh.radius, type: m.type });
+    } else if (sh.kind === 'trap') {
+      const tx = a.x + inst.dx * 2.2, tz = a.z + inst.dz * 2.2;
+      if (this.hazards.length >= 6) this.hazards.shift();
+      this.hazards.push({
+        id: ++this.hazardSeq, side: a.side, owner: a.id, kind: sh.trapKind,
+        x: tx, z: tz, radius: sh.radius, left: sh.duration, hitIds: [],
+      });
+      this.events.push({ t: 'hazard', kind: sh.trapKind, x: tx, z: tz, radius: sh.radius });
+    } else if (sh.kind === 'field') {
+      if (this.fieldZones.length >= 3) this.fieldZones.shift();
+      this.fieldZones.push({
+        id: ++this.fieldSeq, side: a.side, kind: sh.fieldKind,
+        x: a.x, z: a.z, radius: sh.radius, left: sh.duration,
+      });
+      this.events.push({ t: 'fieldZone', kind: sh.fieldKind, x: a.x, z: a.z, radius: sh.radius });
+    } else if (sh.kind === 'guard') {
+      a.guardFrames = Math.max(a.guardFrames ?? 0, sh.frames);
     } else if (sh.kind === 'self') {
       for (const ef of m.effects ?? []) {
         if (ef.kind === 'heal') {
@@ -688,6 +1034,11 @@ export class World {
           a.hp += amt;
           this.events.push({ t: 'heal', id: a.id, amount: amt });
         } else if (ef.kind === 'boost' && ef.who === 'self') this.boost(a, ef.stat, ef.stages);
+        else if (ef.kind === 'weather') {
+          this.weatherOverride = ef.weather;
+          this.weatherOverrideT = ef.frames ?? 30 * HZ;
+          this.events.push({ t: 'weather', weather: ef.weather });
+        }
       }
     }
   }
@@ -746,31 +1097,109 @@ export class World {
         // ジャスト回避：クールダウンが 少し 縮み、カウンター受付時間が 発生する（DESIGN §4.7）
         for (let i = 0; i < def.cd.length; i++) def.cd[i] = Math.max(0, def.cd[i] - TUNE.justDodgeCdCut);
         def.counterT = TUNE.justDodgeCounterFrames;
+        const ds = this.sides[def.side];
+        ds.linkGauge = Math.min(100, (ds.linkGauge ?? 0) + 12);
         this.events.push({ t: 'dodge', id: def.id, just: true });
       }
       return;
     }
+
+    // ガード／ジャストガード判定
+    if ((def.guardFrames ?? 0) > 0 && m.category !== 'status') {
+      const just = (def.justGuardWindow ?? 0) > 0;
+      const ds = this.sides[def.side];
+      this.events.push({ t: 'guard', id: def.id, just });
+      if (just) {
+        def.counterT = TUNE.justDodgeCounterFrames;
+        ds.linkGauge = Math.min(100, (ds.linkGauge ?? 0) + 18);
+        if (att.state !== 'break') {
+          const reflect = Math.floor(att.maxPoise * (def.side === 0 && this.hasRelic('relic_guard') ? 0.5 : 0.35));
+          att.poise = Math.max(0, att.poise - reflect);
+          if (att.poise <= 0) {
+            att.state = 'break'; att.t = 0; att.attack = null; att.combo = 0;
+            this.events.push({ t: 'break', id: att.id });
+          }
+        }
+        return;
+      }
+    }
+
     // 攻められた 野生は 戦いに 入る
     if (this.sides[def.side].mode === 'herd' && !def.engaged) this.engageGroup(def);
+
+    // とくせいによる属性無効・吸収
+    if (def.ability === 'levitate' && m.type === 'ground') {
+      this.events.push({ t: 'immune', to: def.id });
+      this.events.push({ t: 'ability', id: def.id, ability: 'levitate', label: ABILITY_DEFS.levitate.name });
+      return;
+    }
+    if (def.ability === 'water_absorb' && m.type === 'water') {
+      const heal = Math.max(1, Math.floor(def.maxHp * 0.14));
+      def.hp = Math.min(def.maxHp, def.hp + heal);
+      this.events.push({ t: 'heal', id: def.id, amount: heal });
+      this.events.push({ t: 'ability', id: def.id, ability: 'water_absorb', label: ABILITY_DEFS.water_absorb.name });
+      return;
+    }
+    if (def.ability === 'volt_absorb' && m.type === 'electric') {
+      const heal = Math.max(1, Math.floor(def.maxHp * 0.14));
+      def.hp = Math.min(def.maxHp, def.hp + heal);
+      this.events.push({ t: 'heal', id: def.id, amount: heal });
+      this.events.push({ t: 'ability', id: def.id, ability: 'volt_absorb', label: ABILITY_DEFS.volt_absorb.name });
+      return;
+    }
+    if (def.ability === 'flash_fire' && m.type === 'fire') {
+      def.flashFire = true;
+      this.events.push({ t: 'ability', id: def.id, ability: 'flash_fire', label: ABILITY_DEFS.flash_fire.name });
+      return;
+    }
 
     const eff = effectiveness(m.type, def.types);
     if (eff === 0) { this.events.push({ t: 'immune', to: def.id }); return; }
 
-    const critP = TUNE.critChance + (att.side === 0 && att.bond >= 40 ? 0.05 : 0);
+    const attSide = this.sides[att.side];
+    const isPlayerAtt = att.side === 0;
+    const isPlayerDef = def.side === 0;
+    const cw = this.currentWeather();
+    const fz = this.activeFieldAt(def.x, def.z);
+
+    // レリック「みかわし」：12%回避
+    if (isPlayerDef && this.hasRelic('relic_evade') && rngNext(this.rng) < 0.12) {
+      this.events.push({ t: 'dodge', id: def.id, just: false });
+      return;
+    }
+
+    const critBonus = (att.side === 0 && att.bond >= 40 ? 0.05 : 0) + (isPlayerAtt && this.hasRelic('relic_crit') ? 0.10 : 0);
+    const critP = TUNE.critChance + critBonus;
     const critRoll = def.state === 'break' ? 0 : rngNext(this.rng);
     const crit = def.state === 'break' || critRoll < critP;
-    const bondCrit = def.state !== 'break' && crit && critRoll >= TUNE.critChance;
+    const bondCrit = def.state !== 'break' && crit && critRoll >= TUNE.critChance && att.bond >= 40;
     const phys = m.category === 'physical';
-    const A = (phys ? att.stats.atk : att.stats.spa) * stageMul(phys ? att.boosts.atk : att.boosts.spa);
-    const D = (phys ? def.stats.def : def.stats.spd) * stageMul(phys ? def.boosts.def : def.boosts.spd);
-    let dmg = Math.floor(Math.floor((Math.floor((2 * att.level) / 5 + 2) * m.power * A) / D) / 50) + 2;
+    const isContact = m.shape.kind === 'arc' || m.shape.kind === 'dash';
+    let A = (phys ? att.stats.atk : att.stats.spa) * stageMul(phys ? att.boosts.atk : att.boosts.spa);
+    let D = (phys ? def.stats.def : def.stats.spd) * stageMul(phys ? def.boosts.def : def.boosts.spd);
+
+    let dmg = Math.floor(Math.floor((Math.floor((2 * att.level) / 5 + 2) * m.power * A) / Math.max(1, D)) / 50) + 2;
     let mul = (85 + rngInt(this.rng, 0, 15)) / 100;
-    if (crit) mul *= TUNE.critMul;
-    if (att.types.includes(m.type)) mul *= TUNE.stab;
+    if (crit) mul *= TUNE.critMul * (att.ability === 'sniper_eye' ? 1.25 : 1);
+    if (att.types.includes(m.type)) mul *= att.ability === 'adaptability' ? 1.75 : TUNE.stab;
     let combo: string | undefined;
     let comboPoiseBonus = 0;
-    mul *= eff * weatherMul(this.weather, m.type);
-    // 天候＆状態異常コンボ（8 種の決定論的コンボ）
+    mul *= eff * weatherMul(cw, m.type);
+
+    // フィールド陣地の補正
+    if (fz) {
+      if (fz.kind === 'electric' && m.type === 'electric') mul *= 1.25;
+      if (fz.kind === 'grass' && m.type === 'grass') mul *= 1.25;
+      if (fz.kind === 'psychic' && m.type === 'psychic') mul *= 1.25;
+      if (fz.kind === 'mist' && m.type === 'dragon') mul *= 0.75;
+    }
+
+    // 夜の生態ボーナス（ゴースト・あく・むし・フェアリー）
+    if (this.nightFrac > 0.55 && (att.types.includes('ghost') || att.types.includes('dark') || att.types.includes('bug') || att.types.includes('fairy'))) {
+      mul *= 1.1;
+    }
+
+    // 天候＆状態異常コンボ（決定論的コンボ）
     if (def.status === 'brn' && m.type === 'water') {
       mul *= 1.3; combo = '蒸発コンボ！'; def.status = null; def.statusResist = TUNE.statusResistFrames;
     } else if (def.status === 'brn' && (m.type === 'grass' || m.type === 'flying')) {
@@ -781,11 +1210,15 @@ export class World {
       mul *= 1.25; combo = '通電水流！';
     } else if (def.status === 'psn' && m.type === 'fire') {
       mul *= 1.3; combo = '毒霧爆燃！'; def.status = null; def.statusResist = TUNE.statusResistFrames;
-    } else if (this.weather === 'snow' && (m.type === 'fighting' || m.type === 'rock' || m.type === 'steel')) {
+    } else if (def.status === 'frz' && m.type === 'fire') {
+      mul *= 1.35; combo = '融解爆発！'; def.status = null; def.statusResist = TUNE.statusResistFrames; comboPoiseBonus += 12;
+    } else if (def.status === 'slp') {
+      mul *= 1.35; combo = 'ねおき直撃！'; def.status = null; def.statusResist = TUNE.statusResistFrames;
+    } else if (cw === 'snow' && (m.type === 'fighting' || m.type === 'rock' || m.type === 'steel')) {
       mul *= 1.18; combo = '氷雪粉砕！'; comboPoiseBonus += 10;
-    } else if (this.weather === 'rain' && m.type === 'electric') {
+    } else if (cw === 'rain' && m.type === 'electric') {
       mul *= 1.18; combo = '豪雨雷撃！'; comboPoiseBonus += 8;
-    } else if (this.weather === 'sandstorm' && (m.type === 'rock' || m.type === 'ground')) {
+    } else if (cw === 'sandstorm' && (m.type === 'rock' || m.type === 'ground')) {
       mul *= 1.18; combo = '砂塵粉砕！'; comboPoiseBonus += 8;
     }
     const isCounter = att.counterT > 0 && m.category !== 'status';
@@ -794,26 +1227,64 @@ export class World {
       mul *= 1.22;
       combo = combo ? `カウンター＋${combo}` : 'カウンター！';
     }
-    if (this.weather === 'snow' && def.types.includes('ice')) mul *= 0.84;
-    if (this.weather === 'sandstorm' && def.types.includes('rock') && !phys) mul *= 0.84;
+
+    // 攻撃側とくせい
+    if (att.ability === 'counter_soul' && att.attack?.slot === -2) mul *= 1.4;
+    if (att.ability === 'technician' && m.power <= 50) mul *= 1.25;
+    if (att.ability === 'tough_claws' && isContact) mul *= 1.2;
+    if (att.ability === 'flash_fire' && att.flashFire && m.type === 'fire') mul *= 1.25;
+    if (att.hp <= att.maxHp * 0.35) {
+      if (att.ability === 'blaze_heart' && m.type === 'fire') mul *= 1.35;
+      if (att.ability === 'torrent_heart' && m.type === 'water') mul *= 1.35;
+      if (att.ability === 'overgrow_heart' && m.type === 'grass') mul *= 1.35;
+    }
+
+    // 防御側とくせい・天候・ガード軽減
+    if ((def.guardFrames ?? 0) > 0) mul *= 0.25;
+    if (cw === 'snow' && def.types.includes('ice')) mul *= 0.84;
+    if (cw === 'sandstorm' && def.types.includes('rock') && !phys) mul *= 0.84;
+    if (def.ability === 'thick_fat' && (m.type === 'fire' || m.type === 'ice')) mul *= 0.65;
+
+    // もちもの・レリック補正
     if (phys && att.heldItem === 'power_band') mul *= 1.15;
     if (!phys && att.heldItem === 'wise_glasses') mul *= 1.15;
+    if (phys && att.heldItem === 'choice_band') mul *= 1.35;
+    if (!phys && att.heldItem === 'choice_specs') mul *= 1.35;
     if (att.heldItem === 'life_orb') mul *= 1.25;
     if (def.heldItem === 'focus_charm') mul *= 0.90;
+    if (!phys && def.heldItem === 'assault_vest') mul *= 0.72;
+    if (eff > 1 && def.heldItem === 'weakness_berry' && !def.berryUsed) {
+      mul *= 0.65; def.berryUsed = true;
+    }
+    if (isPlayerAtt) {
+      if (phys && this.hasRelic('relic_atk')) mul *= 1.18;
+      if (!phys && this.hasRelic('relic_spa')) mul *= 1.18;
+      if (def.boss && this.hasRelic('relic_boss')) mul *= 1.22;
+    }
+    if (isPlayerDef && this.hasRelic('relic_def')) mul *= 0.85;
     if (phys && att.status === 'brn') mul *= 0.5;
     dmg = Math.max(1, Math.floor(dmg * mul));
-    // きあいのタスキ：HP 85% 以上から致命傷を 1 度だけ HP 1 で耐える
-    if (def.heldItem === 'focus_sash' && !def.sashUsed && def.hp >= def.maxHp * 0.85 && def.hp - dmg <= 0) {
+
+    // コンボ＆星晶リンクゲージ加算
+    attSide.comboHits = (attSide.comboHits ?? 0) + 1;
+    attSide.comboTimer = 210;
+    const linkAdd = (crit || eff > 1 || combo ? 18 : 10) * (isPlayerAtt && this.hasRelic('relic_link') ? 1.5 : 1);
+    attSide.linkGauge = Math.min(100, (attSide.linkGauge ?? 0) + linkAdd);
+
+    // 不屈の芯／きあいのタスキ／絆の根性（HP 1 耐え）
+    if (def.ability === 'sturdy' && !def.sturdyUsed && def.hp >= def.maxHp * 0.95 && def.hp - dmg <= 0) {
       dmg = Math.max(1, def.hp - 1);
-      def.hp = 1;
-      def.sashUsed = true;
+      def.hp = 1; def.sturdyUsed = true;
+      this.events.push({ t: 'hit', from: att.id, to: def.id, dmg, eff, crit, x: def.x, z: def.z, type: m.type, combo });
+      this.events.push({ t: 'ability', id: def.id, ability: 'sturdy', label: ABILITY_DEFS.sturdy.name });
+    } else if (def.heldItem === 'focus_sash' && !def.sashUsed && def.hp >= def.maxHp * 0.85 && def.hp - dmg <= 0) {
+      dmg = Math.max(1, def.hp - 1);
+      def.hp = 1; def.sashUsed = true;
       this.events.push({ t: 'hit', from: att.id, to: def.id, dmg, eff, crit, x: def.x, z: def.z, type: m.type, combo });
       this.events.push({ t: 'sash', id: def.id });
     } else if (def.side === 0 && def.bond >= 90 && !def.bondUsed && def.hp > 1 && def.hp - dmg <= 0) {
-      // なかよし度 90 以上（最高の相棒）：戦闘中 1 度だけ絆の根性で HP 1 残す
       dmg = Math.max(1, def.hp - 1);
-      def.hp = 1;
-      def.bondUsed = true;
+      def.hp = 1; def.bondUsed = true;
       this.events.push({ t: 'hit', from: att.id, to: def.id, dmg, eff, crit, x: def.x, z: def.z, type: m.type, combo });
       this.events.push({ t: 'bond', id: def.id, kind: 'endure' });
     } else {
@@ -821,12 +1292,45 @@ export class World {
       this.events.push({ t: 'hit', from: att.id, to: def.id, dmg, eff, crit, x: def.x, z: def.z, type: m.type, combo });
     }
     if (bondCrit) this.events.push({ t: 'bond', id: att.id, kind: 'crit' });
+
+    // 吸血レリック
+    if (isPlayerAtt && this.hasRelic('relic_vamp') && att.hp < att.maxHp) {
+      const vamp = Math.max(1, Math.floor(dmg * 0.1));
+      att.hp = Math.min(att.maxHp, att.hp + vamp);
+    }
+
+    // 接触反射とくせい
+    if (isContact && att.hp > 1) {
+      if (def.ability === 'static_body') this.addStatus(att, 'par', 35);
+      if (def.ability === 'flame_body') this.addStatus(att, 'brn', 35);
+      if (def.ability === 'poison_point') this.addStatus(att, 'psn', 35);
+    }
+
     // いのちのしずく：攻撃成功時に HP を 6% 消費（HP 1 未満にはならない）
     if (att.heldItem === 'life_orb' && att.hp > 1) {
       att.hp = Math.max(1, att.hp - Math.max(1, Math.floor(att.maxHp * 0.06)));
     }
 
     if (def.hp <= 0) { this.faint(def); return; }
+
+    // ヌシ部位破壊（破壊すると封印技が1つ使えなくなり体勢を大きく削る）
+    if (def.boss && def.bossPart && !def.bossPart.broken) {
+      def.bossPart.hp = Math.max(0, def.bossPart.hp - dmg);
+      if (def.bossPart.hp <= 0) {
+        def.bossPart.broken = true;
+        const sealedMove = def.moves[def.bossPart.sealedSlot]?.name;
+        def.poise = Math.max(0, def.poise - Math.floor(def.maxPoise * 0.5));
+        this.events.push({ t: 'partBreak', id: def.id, part: def.bossPart.name, sealedMove });
+        if (def.poise <= 0 && def.state !== 'break') {
+          def.state = 'break'; def.t = 0; def.attack = null; def.combo = 0;
+          this.events.push({ t: 'break', id: def.id });
+          if (att.ability === 'break_rush') {
+            attSide.swapCd = 0;
+            this.events.push({ t: 'ability', id: att.id, ability: 'break_rush', label: ABILITY_DEFS.break_rush.name });
+          }
+        }
+      }
+    }
 
     // ヌシ・伝説ボス 第2形態（HP 50% 以下で 怒りフェーズ＋衝撃波パルス発動！）
     if (def.boss && !def.enraged && def.hp <= def.maxHp * 0.5) {
@@ -841,22 +1345,32 @@ export class World {
 
     // 追加の 効果
     for (const ef of m.effects ?? []) {
-      if (ef.kind === 'status') this.addStatus(def, ef.status, ef.build);
-      else if (ef.kind === 'boost') this.boost(ef.who === 'self' ? att : def, ef.stat, ef.stages);
+      if (ef.kind === 'status') {
+        const bMul = isPlayerAtt && this.hasRelic('relic_status') ? 1.45 : 1;
+        this.addStatus(def, ef.status, Math.round(ef.build * bMul));
+      } else if (ef.kind === 'boost') this.boost(ef.who === 'self' ? att : def, ef.stat, ef.stages);
     }
 
-    // 体勢（弱点ブレイクボーナス：ばつぐん時は ×1.35、雨＋電気コンボ・カウンターも追加削り）
+    // 体勢（弱点ブレイクボーナス：ばつぐん時は ×1.35、雨＋電気コンボ・カウンター・5連コンボ・こおり2倍削り・鉄壁の体幹）
     if (def.state !== 'break') {
       let cut = (m.poise + comboPoiseBonus) * eff * (eff > 1 ? 1.35 : 1);
-      if (this.weather === 'rain' && m.type === 'electric') cut *= 1.3;
+      if (cw === 'rain' && m.type === 'electric') cut *= 1.3;
+      if (def.status === 'frz') cut *= 2.0;
+      if ((attSide.comboHits ?? 0) >= 5) cut *= 1.1;
+      if (isPlayerAtt && this.hasRelic('relic_poise')) cut *= 1.25;
       if (isCounter) cut *= 1.35;
       if (def.breakResist > 0) cut *= TUNE.breakResistMul;
+      if (def.ability === 'iron_stance') cut *= 0.75;
       if (def.heldItem === 'focus_charm') cut *= 0.75;
       def.poise -= cut;
       def.poiseDelay = TUNE.poiseRegenDelay;
       if (def.poise <= 0) {
         def.poise = 0; def.state = 'break'; def.t = 0; def.attack = null; def.combo = 0;
         this.events.push({ t: 'break', id: def.id });
+        if (att.ability === 'break_rush') {
+          attSide.swapCd = 0;
+          this.events.push({ t: 'ability', id: att.id, ability: 'break_rush', label: ABILITY_DEFS.break_rush.name });
+        }
         return;
       }
       // のけぞり（大型と、のけぞらない 技の 最中は 止まらない）
@@ -883,21 +1397,32 @@ export class World {
     if (st === 'brn' && a.types.includes('fire')) return;
     if (st === 'par' && (a.types.includes('electric') || a.types.includes('ground'))) return;
     if (st === 'psn' && (a.types.includes('poison') || a.types.includes('steel'))) return;
+    if (st === 'frz' && a.types.includes('ice')) return;
+    const fz = this.activeFieldAt(a.x, a.z);
+    if (fz?.kind === 'mist') return;
+    if (fz?.kind === 'electric' && st === 'slp') return;
     a.buildup[st] += build;
     if (a.buildup[st] >= TUNE.statusThreshold) {
       a.buildup[st] = 0;
-      a.status = st; a.statusT = TUNE.statusFrames;
+      a.status = st;
+      a.statusT = st === 'slp' ? 300 : st === 'frz' ? 420 : st === 'cnf' ? 480 : TUNE.statusFrames;
       this.events.push({ t: 'status', id: a.id, status: st });
     }
   }
 
   private faint(a: Actor): void {
-    a.fainted = true; a.state = 'faint'; a.t = 0; a.attack = null; a.combo = 0; a.hp = 0;
-    a.status = null;
-    this.events.push({ t: 'faint', id: a.id });
     const s = this.sides[a.side];
-    if (s.mode === 'tag') s.faintT = TUNE.faintSwapFrames;
-    else a.respawnT = TUNE.respawnFrames;
+    const wasAlly = !!a.isAlly;
+    if (wasAlly) {
+      a.isAlly = false; a.assistTimer = 0;
+      if (s.allyActorId === a.id) s.allyActorId = -1;
+    }
+    a.fainted = true; a.state = 'faint'; a.t = 0; a.attack = null; a.combo = 0; a.hp = 0;
+    a.status = null; a.guardFrames = 0; a.justGuardWindow = 0;
+    this.events.push({ t: 'faint', id: a.id });
+    if (s.mode === 'tag') {
+      if (!wasAlly) s.faintT = TUNE.faintSwapFrames;
+    } else a.respawnT = TUNE.respawnFrames;
     if (a.side !== 0 && this.field) this.awardExp(a);
   }
 
@@ -937,7 +1462,7 @@ export class World {
 
   /** レベルや 種族が 変わった あと、能力を 計算しなおす（HP は 増えた ぶんだけ 増える） */
   private refit(a: Actor, sp: SpeciesDef): void {
-    const stats = calcStats(sp, a.level, a.nature);
+    const stats = calcStats(sp, a.level, a.nature, a.evs);
     const wild = this.sides[a.side].mode === 'herd' && !a.boss;
     const maxHp = Math.floor(stats.hp * TUNE.hpK * (a.boss ? TUNE.bossHpK : wild ? TUNE.wildHpK : 1));
     const norm = clamp((sp.base[5] - 20) / 110, 0, 1);
@@ -945,7 +1470,7 @@ export class World {
     const swiftSpd = a.heldItem === 'swift_feather' ? 1.12 : 1;
     const swiftCd = a.heldItem === 'swift_feather' ? 1.15 : 1;
     if (!a.fainted) a.hp = Math.min(maxHp, a.hp + Math.max(0, maxHp - a.maxHp));
-    a.species = sp; a.stats = stats; a.types = sp.types; a.maxHp = maxHp;
+    a.species = sp; a.ability = sp.ability ?? abilityOf(sp); a.stats = stats; a.types = sp.types; a.maxHp = maxHp;
     a.maxPoise = Math.floor((SIZE_POISE[sp.size] + (sp.base[2] + sp.base[4]) / 6) * (a.boss ? 1.6 : 1));
     a.poise = Math.min(a.poise, a.maxPoise);
     a.basic = sp.attackStyle === 'melee' ? basicMelee(sp.types[0], cat) : basicRanged(sp.types[0], cat);
@@ -985,12 +1510,14 @@ export class World {
         const k = b.t / b.dur;
         b.x = b.sx + (t.x - b.sx) * k; b.z = b.sz + (t.z - b.sz) * k;
         if (b.t < b.dur) continue;
-        // 当たった：中へ 入る（背後・草むら・しのび足ステルス捕獲ボーナス）
+        // 当たった：中へ 入る（背後・草むら・しのび足・夜の睡眠ステルス捕獲ボーナス）
         const behind = (t.x - b.sx) * t.fx + (t.z - b.sz) * t.fz > 0.3 * dist(t.x, t.z, b.sx, b.sz);
-        const stealth = !t.engaged && !!(tr?.crouching || tr?.inGrass);
-        const effBonus = (behind || stealth)
+        const nightSleep = this.nightFrac > 0.55 && t.behavior === 'docile' && !t.engaged;
+        const stealth = !t.engaged && !!(tr?.crouching || tr?.inGrass || nightSleep);
+        let effBonus = (behind || stealth)
           ? b.bonus * (this.stealthBall ? 2.15 : 1.35)
           : b.bonus;
+        if (nightSleep && (tr?.crouching || tr?.inGrass || behind)) effBonus *= 1.35;
         const a = catchValue(t.species.catchRate, t.hp, t.maxHp, effBonus, t.status !== null, t.state === 'break', behind || stealth);
         b.chance = shakeChance(a);
         b.phase = 'shake'; b.t = 0; b.shakes = 0; b.x = t.x; b.z = t.z;
@@ -1059,6 +1586,8 @@ export class World {
       species: t.species.id, level: t.level, moves: t.moves.map((m) => m.id), hpFrac,
       ...(t.shiny ? { shiny: true } : {}),
       ...(t.nature ? { nature: t.nature } : {}),
+      ...(t.evs && EV_KEYS.some((k) => (t.evs?.[k] ?? 0) > 0) ? { evs: { ...t.evs } } : {}),
+      ...(t.extraMoves?.length ? { extraMoves: [...t.extraMoves] } : {}),
     };
     const boxed = ps.party.length >= TUNE.partyMax;
     let id = -1;
@@ -1069,7 +1598,7 @@ export class World {
       id = a.id;
       if (ps.tag.length < 3) ps.tag.push(ps.party.length - 1);
     }
-    this.events.push({ t: 'caught', id, species: t.species.id, level: t.level, boxed, shiny: t.shiny });
+    this.events.push({ t: 'caught', id, species: t.species.id, level: t.level, boxed, shiny: t.shiny, boss: t.boss });
   }
 
   // ── 手持ちの 出し入れ（画面の 側から 呼ぶ。探索中だけ） ──
@@ -1083,6 +1612,8 @@ export class World {
         hpFrac: a.fainted ? 0 : a.hp / a.maxHp,
         ...(a.shiny ? { shiny: true } : {}),
         ...(a.nature ? { nature: a.nature } : {}),
+        ...(a.evs && EV_KEYS.some((k) => (a.evs?.[k] ?? 0) > 0) ? { evs: { ...a.evs } } : {}),
+        ...(a.extraMoves?.length ? { extraMoves: [...a.extraMoves] } : {}),
         ...(a.heldItem ? { heldItem: a.heldItem } : {}),
         ...(a.bond > 0 ? { bond: a.bond } : {}),
       };
@@ -1182,12 +1713,77 @@ export class World {
     }
   }
 
+  /** 努力値を加算する（各252、合計510まで） */
+  addEv(index: number, stat: keyof Stats, delta: number): boolean {
+    const a = this.actors[this.sides[0].party[index]];
+    if (!a || delta <= 0) return false;
+    const evs: Partial<Stats> = a.evs ? { ...a.evs } : {};
+    const cur = evs[stat] ?? 0;
+    const total = EV_KEYS.reduce((sum, k) => sum + (evs[k] ?? 0), 0);
+    if (cur >= EV_MAX_STAT || total >= EV_MAX_TOTAL) return false;
+    const add = Math.min(delta, EV_MAX_STAT - cur, EV_MAX_TOTAL - total);
+    if (add <= 0) return false;
+    evs[stat] = cur + add;
+    a.evs = evs;
+    this.refit(a, a.species);
+    return true;
+  }
+
+  /** 努力値をすべてリセットする */
+  resetEvs(index: number): boolean {
+    const a = this.actors[this.sides[0].party[index]];
+    if (!a || !a.evs) return false;
+    if (!EV_KEYS.some((k) => (a.evs?.[k] ?? 0) > 0)) return false;
+    a.evs = undefined;
+    this.refit(a, a.species);
+    return true;
+  }
+
+  /** 技マシン等で技を覚えさせる */
+  teachMove(index: number, moveId: string, replaceSlot?: number): boolean {
+    const a = this.actors[this.sides[0].party[index]];
+    const mv = MOVES[moveId];
+    if (!a || !mv) return false;
+    if (!a.extraMoves) a.extraMoves = [];
+    if (!a.extraMoves.includes(moveId)) a.extraMoves.push(moveId);
+    if (!a.moves.some((m) => m.id === moveId)) {
+      if (a.moves.length < 4) a.moves.push(mv);
+      else if (replaceSlot !== undefined && replaceSlot >= 0 && replaceSlot < 4) a.moves[replaceSlot] = mv;
+    }
+    for (let i = 0; i < a.cd.length; i++) a.cd[i] = 0;
+    return true;
+  }
+
+  /** おびきエサ：野生の警戒を解き、体勢を少し削る */
+  applyBait(targetId: number): boolean {
+    const t = this.actors[targetId];
+    if (!t || t.side === 0 || !this.alive(t) || this.sides[t.side].mode !== 'herd' || t.boss) return false;
+    t.behavior = 'docile';
+    t.engaged = false;
+    t.poise = Math.max(1, t.poise - Math.floor(t.maxPoise * 0.3));
+    return true;
+  }
+
+  /** けむりだま：ヌシ以外の野生との戦闘を離脱する */
+  applySmoke(): boolean {
+    if (!this.field || this.npcBattle >= 0) return false;
+    let cleared = false;
+    for (const e of this.actors) {
+      if (e.side === 0 || !e.engaged || e.boss || this.sides[e.side].mode !== 'herd') continue;
+      e.engaged = false; e.returning = true;
+      cleared = true;
+    }
+    if (cleared) this.calmT = 40;
+    return cleared;
+  }
+
   /** 使う 技を 入れかえる（覚えている 技の 中から） */
   setMoves(index: number, moves: string[]): boolean {
     const a = this.actors[this.sides[0].party[index]];
     if (!a || moves.length === 0 || moves.length > 4) return false;
     const known = knownMoves(a.species, a.level);
-    for (const m of moves) if (!known.includes(m) || !MOVES[m]) return false;
+    const extra = a.extraMoves ?? [];
+    for (const m of moves) if ((!known.includes(m) && !extra.includes(m)) || !MOVES[m]) return false;
     a.moves = moves.map((m) => MOVES[m]);
     for (let i = 0; i < a.cd.length; i++) a.cd[i] = 0;
     return true;
@@ -1538,12 +2134,33 @@ export class World {
       if (this.frame % 45 === 0) this.checkEvolve();
       // 飛行中（高空）は 地上の 野生や トレーナーに 絡まれない
       if (tr.alt < 2.5) {
+        // ライド突撃先制（高速ライドで野生へ接触すると先制ブレイク＋星晶リンク+20）
+        if (this.rideSpecies && tr.moving >= 0.72 && tr.alt < 1.5) {
+          for (const e of this.actors) {
+            if (e.side === 0 || !this.alive(e) || this.sides[e.side].mode !== 'herd' || e.engaged || e.returning) continue;
+            if (dist(e.x, e.z, tr.x, tr.z) > e.radius + 1.6) continue;
+            this.engageGroup(e);
+            e.poise = Math.max(0, e.poise - Math.floor(e.maxPoise * 0.35));
+            e.poiseDelay = TUNE.poiseRegenDelay;
+            ps.linkGauge = Math.min(100, (ps.linkGauge ?? 0) + 20);
+            const leadId = ps.party[ps.tag[ps.active]] ?? 0;
+            this.events.push({ t: 'rideCharge', id: leadId, to: e.id });
+            if (e.poise <= 0 && e.state !== 'break') {
+              e.state = 'break'; e.t = 0; e.attack = null; e.combo = 0;
+              this.events.push({ t: 'break', id: e.id });
+            }
+            break;
+          }
+        }
         const stealthMul = (tr.crouching || tr.inGrass) ? 0.45 : 1;
-        // なわばりに 入ると 向かってくる
+        const night = this.nightFrac > 0.55;
+        // なわばりに 入ると 向かってくる（夜は温厚種が眠り索敵縮小、夜行性は拡大）
         for (const e of this.actors) {
           if (e.side === 0 || !this.alive(e) || this.sides[e.side].mode !== 'herd') continue;
           if (e.engaged || e.returning || e.behavior !== 'territorial') continue;
-          const r = (e.boss ? TUNE.aggroRadius * 1.4 : TUNE.aggroRadius) * stealthMul;
+          const noct = night && (e.types.includes('ghost') || e.types.includes('dark') || e.types.includes('bug') || e.types.includes('fairy'));
+          const ecoMul = night ? (noct ? 1.2 : 0.85) : 1;
+          const r = (e.boss ? TUNE.aggroRadius * 1.4 : TUNE.aggroRadius) * stealthMul * ecoMul;
           if (dist(e.x, e.z, tr.x, tr.z) < r || (!tr.crouching && !tr.inGrass && act && dist(e.x, e.z, act.x, act.z) < r)) this.engageGroup(e);
         }
         // トレーナーに 近づくと 勝負
@@ -1597,17 +2214,31 @@ export class World {
     if (this.mode === mode) return;
     this.mode = mode;
     this.calmT = 0;
+    const ps = this.sides[0];
     const act = this.playerActive();
     if (mode === 'battle' && this.rideSpecies) {
       // 戦闘開始時は 安全に 下車して 地上へ 着地
       this.dismountRide(true);
     }
+    if (mode === 'battle') {
+      // ヌシ戦では自動で2体共闘（アシスト仲間）を召喚
+      const hasBoss = this.actors.some((e) => e.side !== 0 && this.alive(e) && e.boss && this.isEngaged(e));
+      if (hasBoss) this.summonAssist(0, true);
+    }
     if (mode === 'explore' && act && this.trainer) {
       // 主人公に 操作が もどる。先頭の 1 体は その場から ついてくる
+      this.dismissAlly(ps);
+      this.hazards.length = 0;
+      this.fieldZones.length = 0;
+      ps.comboHits = 0; ps.comboTimer = 0;
       act.attack = null; act.combo = 0;
       if (act.state === 'attack' || act.state === 'dodge') { act.state = 'idle'; act.t = 0; }
       act.prevButtons = 0; act.buf = 0;
-      for (const id of this.sides[0].party) { this.actors[id].sashUsed = false; this.actors[id].bondUsed = false; }
+      for (const id of ps.party) {
+        const p = this.actors[id];
+        p.sashUsed = false; p.bondUsed = false; p.berryUsed = false; p.sturdyUsed = false;
+        p.flashFire = false; p.lockedMoveSlot = undefined; p.guardFrames = 0; p.justGuardWindow = 0;
+      }
     }
     this.events.push({ t: 'mode', mode });
   }
@@ -1640,6 +2271,8 @@ export class World {
     e.fainted = false; e.onField = true; e.state = 'idle'; e.t = 0;
     e.hp = e.maxHp; e.poise = e.maxPoise; e.x = m.homeX; e.z = m.homeZ;
     e.engaged = false; e.returning = false; e.status = null; e.enraged = false;
+    e.guardFrames = 0; e.justGuardWindow = 0; e.sturdyUsed = false; e.berryUsed = false; e.flashFire = false;
+    if (e.bossPart) { e.bossPart.hp = e.bossPart.maxHp; e.bossPart.broken = false; }
     for (let i = 0; i < e.cd.length; i++) e.cd[i] = 0;
   }
 
@@ -1682,7 +2315,10 @@ export class World {
   }
 
   private healFull(a: Actor): void {
-    a.fainted = false; a.hp = a.maxHp; a.poise = a.maxPoise; a.status = null; a.sashUsed = false; a.bondUsed = false;
+    a.fainted = false; a.hp = a.maxHp; a.poise = a.maxPoise; a.status = null;
+    a.sashUsed = false; a.bondUsed = false; a.berryUsed = false; a.sturdyUsed = false;
+    a.flashFire = false; a.lockedMoveSlot = undefined; a.guardFrames = 0; a.justGuardWindow = 0;
+    if (a.bossPart) { a.bossPart.hp = a.bossPart.maxHp; a.bossPart.broken = false; }
     if (!a.onField) a.state = 'bench';
     else if (a.state === 'faint') { a.state = 'idle'; a.t = 0; }
     for (let i = 0; i < a.cd.length; i++) a.cd[i] = 0;
@@ -1693,7 +2329,8 @@ export class World {
   private whiteout(): void {
     const tr = this.trainer!, ps = this.sides[0];
     const home = this.homePoint();
-    ps.defeated = false; ps.swapCd = 0;
+    this.dismissAlly(ps);
+    ps.defeated = false; ps.swapCd = 0; ps.comboHits = 0; ps.comboTimer = 0;
     for (const id of ps.party) { const a = this.actors[id]; a.onField = false; this.healFull(a); a.state = 'bench'; }
     this.resetTag(ps);
     const lead = this.active(ps)!;
@@ -1701,6 +2338,8 @@ export class World {
     tr.x = home.x; tr.z = home.z; tr.fx = 0; tr.fz = 1;
     lead.x = home.x + 1.5; lead.z = home.z - 1;
     this.shots.length = 0;
+    this.hazards.length = 0;
+    this.fieldZones.length = 0;
     // 飛んでいる カプセルは 消え、中の 相手は 外へ 出る
     for (const b of this.balls) if (b.phase === 'shake') { const t = this.actors[b.target]; t.onField = true; t.state = 'idle'; t.t = 0; }
     this.balls.length = 0;
@@ -1731,6 +2370,9 @@ export class World {
       h = mixHash(h, a.t); h = mixHash(h, a.onField ? 1 : 0);
     }
     for (const s of this.shots) { h = mixHash(h, s.x); h = mixHash(h, s.z); }
+    h = mixHash(h, this.hazards.length);
+    h = mixHash(h, this.fieldZones.length);
+    h = mixHash(h, this.sides[0]?.linkGauge ?? 0);
     if (this.trainer) { h = mixHash(h, this.trainer.x); h = mixHash(h, this.trainer.z); }
     return h >>> 0;
   }

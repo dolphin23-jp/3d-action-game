@@ -1,6 +1,7 @@
 /**
  * 計算（sim）の 状態の 型。描画にも DOM にも 依存しない。
  */
+import type { AbilityId } from './abilities';
 import type { ActionMove, BoostKey, NatureId, SpeciesDef, Stats, StatusId } from './defs';
 import type { Rng } from './math';
 import type { TypeId } from './types';
@@ -23,6 +24,10 @@ export const BTN = {
   JUMP: 1024,
   /** 探索：飛行下降 */
   DESCEND: 2048,
+  /** 星晶リンク（3体連携クロスバースト） */
+  LINK: 4096,
+  /** アシスト召喚／ヌシ戦2体共闘 */
+  ASSIST: 8192,
 } as const;
 
 export type WeatherId = 'sunny' | 'rain' | 'snow' | 'sandstorm' | 'wind' | 'fog';
@@ -75,16 +80,52 @@ export interface AiMem {
   wanderT: number;
 }
 
+export interface BossPartState {
+  name: string;
+  hp: number;
+  maxHp: number;
+  broken: boolean;
+  sealedSlot: number;
+}
+
+export interface Hazard {
+  id: number;
+  side: number;
+  owner: number;
+  kind: 'poison' | 'rock' | 'ice' | 'web';
+  x: number;
+  z: number;
+  radius: number;
+  left: number;
+  hitIds: number[];
+}
+
+export interface FieldZone {
+  id: number;
+  side: number;
+  kind: 'electric' | 'grass' | 'mist' | 'psychic';
+  x: number;
+  z: number;
+  radius: number;
+  left: number;
+}
+
 export interface Actor {
   id: number;
   side: number;
   /** 手持ちの 中の 位置 */
   slot: number;
   species: SpeciesDef;
+  /** とくせい（32種） */
+  ability?: AbilityId;
   level: number;
   /** 累計の 経験値（主人公の 手持ちだけ 意味を もつ） */
   exp: number;
   stats: Stats;
+  /** 努力値（各最大252、合計510） */
+  evs?: Partial<Stats>;
+  /** 技マシン等で追加習得した技 */
+  extraMoves?: string[];
   types: readonly TypeId[];
   moves: ActionMove[];
   basic: ActionMove[];
@@ -95,6 +136,8 @@ export interface Actor {
   /** クールダウンの 進みの 速さ */
   cdRate: number;
   boss: boolean;
+  /** ヌシの部位破壊状態 */
+  bossPart?: BossPartState;
   /** 色違い（野生 1/128 のレア個体。見た目が輝き図鑑にも記録） */
   shiny?: boolean;
   /** せいかく（+10%/-10% 能力補正） */
@@ -103,10 +146,26 @@ export interface Actor {
   heldItem?: string;
   /** きあいのタスキ発動済みフラグ */
   sashUsed?: boolean;
+  /** こだわり系で固定された技スロット */
+  lockedMoveSlot?: number;
+  /** じゃくてんほけん等のきのみ消費済みフラグ */
+  berryUsed?: boolean;
+  /** がんじょう発動済みフラグ */
+  sturdyUsed?: boolean;
+  /** もらいび発動中フラグ */
+  flashFire?: boolean;
   /** なかよし度（0〜100：キャンプふれあいや勝利で上昇し、急所・状態異常回復・根性発動の恩恵） */
   bond: number;
   /** なかよし根性（HP 1 耐え）発動済みフラグ */
   bondUsed?: boolean;
+  /** ガード構え残りフレーム */
+  guardFrames?: number;
+  /** ジャストガード受付残りフレーム */
+  justGuardWindow?: number;
+  /** アシスト／ヌシ共闘の臨時味方フラグ */
+  isAlly?: boolean;
+  /** アシスト味方の残り滞在フレーム（-1 なら手動切替まで維持） */
+  assistTimer?: number;
 
   maxHp: number;
   hp: number;
@@ -181,6 +240,16 @@ export interface Side {
   /** 倒れてから 次が 出るまでの 待ち */
   faintT: number;
   defeated: boolean;
+  /** 星晶リンクゲージ（0〜100） */
+  linkGauge?: number;
+  /** 連続ヒット数 */
+  comboHits?: number;
+  /** 連続ヒット維持残りフレーム */
+  comboTimer?: number;
+  /** アシスト召喚クールダウン */
+  assistCd?: number;
+  /** 現在場に召喚されているアシスト味方 Actor id（いなければ -1） */
+  allyActorId?: number;
 }
 
 export interface Shot {
@@ -299,8 +368,17 @@ export type SimEvent =
   | { t: 'ballShake'; ball: number; n: number }
   | { t: 'ballBreak'; ball: number; target: number }
   | { t: 'ballRefuse'; reason: 'none' | 'trainer' | 'boss' | 'far' }
-  | { t: 'caught'; id: number; species: string; level: number; boxed: boolean; shiny?: boolean }
+  | { t: 'caught'; id: number; species: string; level: number; boxed: boolean; shiny?: boolean; boss?: boolean }
   | { t: 'enrage'; id: number }
+  | { t: 'ability'; id: number; ability: AbilityId; label: string }
+  | { t: 'guard'; id: number; just: boolean }
+  | { t: 'partBreak'; id: number; part: string; sealedMove?: string }
+  | { t: 'linkBurst'; side: number; dmg: number; x: number; z: number; members: string[] }
+  | { t: 'rideCharge'; id: number; to: number }
+  | { t: 'hazard'; kind: 'poison' | 'rock' | 'ice' | 'web'; x: number; z: number; radius: number }
+  | { t: 'fieldZone'; kind: 'electric' | 'grass' | 'mist' | 'psychic'; x: number; z: number; radius: number }
+  | { t: 'weather'; weather: WeatherId }
+  | { t: 'assist'; id: number; species: string }
   | { t: 'rideJump'; x: number; z: number; kind: 'foot' | 'land' | 'water' | 'glide' | 'fly' }
   | { t: 'rideChange'; species: string | null }
   | { t: 'over'; winner: number };
@@ -335,6 +413,10 @@ export interface PartyMember {
   shiny?: boolean;
   /** せいかく */
   nature?: NatureId;
+  /** 努力値（各最大252、合計510） */
+  evs?: Partial<Stats>;
+  /** 技マシン等で覚えた追加技ID */
+  extraMoves?: string[];
   /** もちもの（アイテム id） */
   heldItem?: string;
   /** なかよし度（0〜100） */
@@ -396,4 +478,8 @@ export interface WorldConfig {
   foe?: { party: PartyMember[]; aiLevel: number };
   /** バイオームの 天候（属性威力補正） */
   weather?: WeatherId;
+  /** ローグライク用レリックID一覧 */
+  relics?: string[];
+  /** 夜の度合い（0=昼〜1=真夜中。生態変化に使用） */
+  nightFrac?: number;
 }

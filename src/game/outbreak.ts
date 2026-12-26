@@ -1,0 +1,91 @@
+/**
+ * 星晶異変（大量発生ワールドイベント）：ゲーム内約 8 分ごとに 4 種の異変が発生し、
+ * 対象ゾーンに希少モンスター群と色違い出現率 3 倍のオーラ柱が出現する。
+ */
+import { hash2 } from '../sim/math';
+import type { WildSpawn } from '../sim/state';
+import type { SaveData } from './save';
+
+export const OUTBREAK_INTERVAL_SEC = 480;
+export const OUTBREAK_DURATION_SEC = 300;
+
+export interface OutbreakTypeDef {
+  kind: 'meteor_shower' | 'tempest_surge' | 'crimson_flare' | 'astral_outbreak';
+  title: string;
+  desc: string;
+  zone: string;
+  x: number;
+  z: number;
+  color: number;
+  species: string[];
+  level: number;
+}
+
+export const OUTBREAK_TYPES: OutbreakTypeDef[] = [
+  {
+    kind: 'meteor_shower', title: '流星群の降臨', desc: '星晶の欠片が降り注ぎ、竜・エスパー種が大量出現！',
+    zone: 'ruins', x: 256, z: 256, color: 0xb682ff, species: ['hoshiryu', 'runemask', 'kintsugi'], level: 42,
+  },
+  {
+    kind: 'tempest_surge', title: '雷嵐の涌出', desc: '激しい嵐とともに高速の雷・鳥種が群れをなす！',
+    zone: 'harbor', x: 192, z: 185, color: 0x58e2ff, species: ['narukamo', 'hikarimai', 'kazamidori'], level: 26,
+  },
+  {
+    kind: 'crimson_flare', title: '紅蓮の噴湧', desc: '熱波が吹き上がり、炎・鋼の希少種が集結！',
+    zone: 'volcano', x: 192, z: 192, color: 0xff6b3d, species: ['enzan', 'hibanagiri', 'yunohana'], level: 40,
+  },
+  {
+    kind: 'astral_outbreak', title: '星天の大発生', desc: '天空の星霧が満ち、色違い率 3 倍の神秘の群れが現れる！',
+    zone: 'field', x: 260, z: 220, color: 0xffe46b, species: ['kumotatsu', 'ginsetsu', 'shiroganezuru'], level: 22,
+  },
+];
+
+export function outbreakByKind(kind: string): OutbreakTypeDef | undefined {
+  return OUTBREAK_TYPES.find((o) => o.kind === kind);
+}
+
+/** 8 分ごとに決定論的に異変を更新（期限切れなら消去） */
+export function maybeSpawnOutbreak(save: SaveData, force = false): OutbreakTypeDef | null {
+  const now = save.time;
+  if (!force && save.outbreak && save.outbreak.expiresAt > now) {
+    return outbreakByKind(save.outbreak.kind) ?? null;
+  }
+  const slot = Math.floor(now / OUTBREAK_INTERVAL_SEC);
+  if (!force && slot < 1) {
+    save.outbreak = undefined;
+    return null;
+  }
+  const pick = OUTBREAK_TYPES[hash2(slot, Math.max(1, save.money % 997), 421) % OUTBREAK_TYPES.length];
+  save.outbreak = {
+    id: `ob_${slot}_${pick.kind}`,
+    kind: pick.kind,
+    zone: pick.zone,
+    species: [...pick.species],
+    expiresAt: now + OUTBREAK_DURATION_SEC,
+  };
+  return pick;
+}
+
+/** 対象ゾーンに注入する大量発生用の追加群れデータ */
+export function outbreakHerdsForZone(save: SaveData, zoneId: string): WildSpawn[] {
+  const ob = save.outbreak;
+  if (!ob || ob.zone !== zoneId || ob.expiresAt <= save.time) return [];
+  const def = outbreakByKind(ob.kind);
+  if (!def) return [];
+  return ob.species.map((sid, i) => ({
+    species: sid,
+    level: def.level,
+    x: def.x + Math.cos(i * 2.1) * 7,
+    z: def.z + Math.sin(i * 2.1) * 7,
+    group: 900 + i,
+    behavior: 'territorial',
+  }));
+}
+
+export function outbreakSummary(save: SaveData): string {
+  const ob = save.outbreak;
+  if (!ob || ob.expiresAt <= save.time) return '現在は静穏（約8分ごとに異変発生）';
+  const def = outbreakByKind(ob.kind);
+  const left = Math.max(0, Math.round(ob.expiresAt - save.time));
+  return `${def?.title ?? ob.kind}（${ob.zone} / 残り ${left}秒・色違い率3倍）`;
+}

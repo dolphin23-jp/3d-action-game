@@ -11,6 +11,7 @@ const KEY_BTN: Record<string, number> = {
   Digit1: BTN.M1, Digit2: BTN.M2, Digit3: BTN.M3, Digit4: BTN.M4,
   KeyC: BTN.DESCEND,
   KeyQ: BTN.SWAP1, KeyE: BTN.SWAP2, KeyF: BTN.STANCE, KeyR: BTN.BALL, KeyB: BTN.BALL,
+  KeyL: BTN.LINK, KeyN: BTN.ASSIST,
 };
 const PAD_BTN: [number, number][] = [
   [2, BTN.ATTACK], [0, BTN.DODGE | BTN.JUMP], [3, BTN.M1], [1, BTN.M2], [5, BTN.M3], [7, BTN.M4],
@@ -43,6 +44,8 @@ export class Input {
   crouchPressed = false;
   /** 戦闘中の作戦切替（G） */
   tacticPressed = false;
+  /** フォトモード切替（Y） */
+  photoPressed = false;
   /** さいごに 触った 手段（ボタンの 表示を 変える） */
   usingTouch = false;
 
@@ -137,6 +140,7 @@ export class Input {
       if (e.code === 'KeyX') this.ballCyclePressed = true;
       if (e.code === 'KeyZ' || e.code === 'ControlLeft' || e.code === 'ControlRight') this.crouchPressed = true;
       if (e.code === 'KeyG') this.tacticPressed = true;
+      if (e.code === 'KeyY') this.photoPressed = true;
       if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
     });
     window.addEventListener('keyup', (e) => this.keys.delete(e.code));

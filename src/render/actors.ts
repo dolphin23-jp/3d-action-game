@@ -123,8 +123,29 @@ export function humanGeometry(coat: number, hat: number): THREE.BufferGeometry {
 }
 
 const geoCache = new Map<string, { geo: THREE.BufferGeometry; height: number; hover: number }>();
-/** 納品された モデル（あれば 仮モデルの かわりに 使う）。種族の id → もとに なる 1 体 */
-const delivered = new Map<string, { root: THREE.Object3D; height: number; hover: number; clips: THREE.AnimationClip[] }>();
+/** 納品された モデル（あれば 仮モデルの かわりに 使う）。種族の id → もとに なる 1 体（LRU 管理） */
+let modelTick = 0;
+const delivered = new Map<string, { root: THREE.Object3D; height: number; hover: number; clips: THREE.AnimationClip[]; lastUsed: number }>();
+
+function disposeObjectTree(root: THREE.Object3D): void {
+  const geos = new Set<THREE.BufferGeometry>();
+  const mats = new Set<THREE.Material>();
+  const texs = new Set<THREE.Texture>();
+  root.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (m.geometry) geos.add(m.geometry);
+    const list = Array.isArray(m.material) ? m.material : m.material ? [m.material] : [];
+    for (const mat of list) {
+      mats.add(mat);
+      const std = mat as THREE.MeshStandardMaterial;
+      if (std.map) texs.add(std.map);
+      if (std.normalMap) texs.add(std.normalMap);
+    }
+  });
+  for (const t of texs) t.dispose();
+  for (const m of mats) m.dispose();
+  for (const g of geos) g.dispose();
+}
 
 export const LOOP_CLIPS = new Set([
   'idle', 'move', 'fly_loop', 'break_loop', 'spirit_glide', 'puff_float',
@@ -261,10 +282,42 @@ export class ModelView {
 
   /** 納品された モデルを 登録する（その 種族は、これ以後 仮モデルの かわりに これで 出る） */
   static registerModel(speciesId: string, root: THREE.Object3D, height: number, hover = 0, clips: THREE.AnimationClip[] = []): void {
-    delivered.set(speciesId, { root, height, hover, clips });
+    const prev = delivered.get(speciesId);
+    if (prev && prev.root !== root) disposeObjectTree(prev.root);
+    delivered.set(speciesId, { root, height, hover, clips, lastUsed: ++modelTick });
     prepareSpeciesFx(speciesId, root, height);
   }
   static hasModel(id: string): boolean { return delivered.has(id); }
+  static getDeliveredRoot(id: string): THREE.Object3D | undefined {
+    const d = delivered.get(id);
+    if (d) d.lastUsed = ++modelTick;
+    return d?.root;
+  }
+  static touchModel(id: string): void {
+    const d = delivered.get(id);
+    if (d) d.lastUsed = ++modelTick;
+  }
+  static cachedModelCount(): number { return delivered.size; }
+  /** 指定した保持セット外の古いモデルを LRU 順で GPU から解放する */
+  static evictUnused(keepIds: Set<string>, maxCached = 48): string[] {
+    if (delivered.size <= maxCached) return [];
+    const candidates: [string, number][] = [];
+    for (const [id, entry] of delivered) {
+      if (!keepIds.has(id)) candidates.push([id, entry.lastUsed]);
+    }
+    candidates.sort((a, b) => a[1] - b[1]);
+    const need = delivered.size - maxCached;
+    const evicted: string[] = [];
+    for (let i = 0; i < candidates.length && evicted.length < need; i++) {
+      const id = candidates[i][0];
+      const entry = delivered.get(id);
+      if (!entry) continue;
+      disposeObjectTree(entry.root);
+      delivered.delete(id);
+      evicted.push(id);
+    }
+    return evicted;
+  }
 
   private cacheSockets(obj: THREE.Object3D): void {
     this.sockets.clear();
@@ -981,6 +1034,7 @@ export class ModelView {
   static forHuman(id: string, coat: number, hat: number, height: number, tint?: number): ModelView {
     const d = delivered.get(id);
     if (!d) return new ModelView(humanGeometry(coat, hat), height);
+    d.lastUsed = ++modelTick;
     const v = new ModelView(null, d.height, 0);
     const obj = cloneModel(d.root);
     v.adopt(obj, false, tint);
