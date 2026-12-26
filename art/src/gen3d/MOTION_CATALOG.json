@@ -6560,25 +6560,16 @@
     },
     "hakuunseki": {
       "archetype": "spirit_floater",
-      "bones": 17,
+      "bones": 8,
       "joint_names": [
-        "root",
         "body",
         "head",
-        "tuft_1",
-        "tuft_2",
-        "tuft_3",
-        "tuft_4",
-        "tuft_1_mid",
-        "tuft_1_tip",
-        "tuft_2_mid",
-        "tuft_2_tip",
-        "tuft_3_mid",
-        "tuft_3_tip",
-        "tuft_4_mid",
-        "tuft_4_tip",
+        "tail_01",
+        "tail_02",
+        "tail_03",
         "spine",
-        "chest"
+        "chest",
+        "tail_04"
       ],
       "unique_clips": [
         "spirit_glide",
@@ -6612,7 +6603,7 @@
         "counter_ready",
         "fidget"
       ],
-      "kb": 851
+      "kb": 1234
     },
     "hanasakainu": {
       "archetype": "quadruped_heavy",
@@ -7140,30 +7131,27 @@
     },
     "hibanryu": {
       "archetype": "biped_heavy",
-      "bones": 24,
+      "bones": 21,
       "joint_names": [
-        "root",
         "body",
         "head",
-        "arm_L",
-        "arm_R",
-        "leg_L",
-        "leg_R",
+        "leg_FL",
+        "leg_FR",
+        "leg_BL",
+        "leg_BR",
         "tail_01",
+        "tail_02",
         "spine",
         "chest",
         "neck",
-        "shoulder_L",
-        "shoulder_R",
-        "forearm_L",
-        "hand_L",
-        "forearm_R",
-        "hand_R",
-        "shin_L",
-        "foot_L",
-        "shin_R",
-        "foot_R",
-        "tail_02",
+        "shin_FL",
+        "foot_FL",
+        "shin_FR",
+        "foot_FR",
+        "shin_BL",
+        "foot_BL",
+        "shin_BR",
+        "foot_BR",
         "tail_03",
         "tail_04"
       ],
@@ -7197,7 +7185,7 @@
         "counter_ready",
         "fidget"
       ],
-      "kb": 1011
+      "kb": 1439
     },
     "hibasami": {
       "archetype": "quadruped_heavy",
@@ -9829,30 +9817,27 @@
     },
     "kodairyu": {
       "archetype": "biped_heavy",
-      "bones": 24,
+      "bones": 21,
       "joint_names": [
-        "root",
         "body",
         "head",
-        "arm_L",
-        "arm_R",
-        "leg_L",
-        "leg_R",
+        "leg_FL",
+        "leg_FR",
+        "leg_BL",
+        "leg_BR",
         "tail_01",
+        "tail_02",
         "spine",
         "chest",
         "neck",
-        "shoulder_L",
-        "shoulder_R",
-        "forearm_L",
-        "hand_L",
-        "forearm_R",
-        "hand_R",
-        "shin_L",
-        "foot_L",
-        "shin_R",
-        "foot_R",
-        "tail_02",
+        "shin_FL",
+        "foot_FL",
+        "shin_FR",
+        "foot_FR",
+        "shin_BL",
+        "foot_BL",
+        "shin_BR",
+        "foot_BR",
         "tail_03",
         "tail_04"
       ],
@@ -9886,7 +9871,7 @@
         "counter_ready",
         "fidget"
       ],
-      "kb": 944
+      "kb": 1442
     },
     "kohakubane": {
       "archetype": "insect_fairy",
@@ -14542,9 +14527,8 @@
     },
     "shinkirou": {
       "archetype": "quadruped_heavy",
-      "bones": 18,
+      "bones": 20,
       "joint_names": [
-        "root",
         "body",
         "head",
         "leg_FL",
@@ -14552,16 +14536,19 @@
         "leg_BL",
         "leg_BR",
         "tail_01",
+        "tail_02",
         "spine",
         "chest",
         "neck",
+        "shin_FL",
+        "foot_FL",
+        "shin_FR",
+        "foot_FR",
         "shin_BL",
         "foot_BL",
         "shin_BR",
         "foot_BR",
-        "tail_02",
-        "tail_03",
-        "tail_04"
+        "tail_03"
       ],
       "unique_clips": [
         "earth_stomp"
@@ -14593,7 +14580,7 @@
         "counter_ready",
         "fidget"
       ],
-      "kb": 845
+      "kb": 1361
     },
     "shiokaze": {
       "archetype": "winged_dragon",
@@ -16540,17 +16527,16 @@
     },
     "uwabami": {
       "archetype": "serpent_dragon",
-      "bones": 10,
+      "bones": 9,
       "joint_names": [
-        "root",
         "body",
         "head",
         "tail_01",
+        "tail_02",
+        "tail_03",
         "spine",
         "chest",
         "neck",
-        "tail_02",
-        "tail_03",
         "tail_04"
       ],
       "unique_clips": [
@@ -16583,7 +16569,7 @@
         "counter_ready",
         "fidget"
       ],
-      "kb": 624
+      "kb": 1301
     },
     "wadatsumi": {
       "archetype": "bird",
