@@ -1,0 +1,87 @@
+{
+  "comment": "kokeshin メッシュ実測ハイデフリグ (H=0.92m, style=floater_tail, arch=spirit_floater)",
+  "height": 0.92,
+  "tris": 7900,
+  "tex_size": 1024,
+  "hover": 0.0,
+  "keep_min_frac": 0.02,
+  "bones": [
+    {
+      "name": "body",
+      "head": [
+        0.0,
+        0.3312,
+        0.0
+      ],
+      "tail": [
+        0.0,
+        0.6624,
+        0.0
+      ]
+    },
+    {
+      "name": "head",
+      "parent": "body",
+      "head": [
+        0.0,
+        0.6808,
+        0.0
+      ],
+      "tail": [
+        0.0,
+        0.8832,
+        0.02
+      ]
+    },
+    {
+      "name": "tail_01",
+      "parent": "body",
+      "head": [
+        0.0,
+        0.2944,
+        0.0
+      ],
+      "tail": [
+        0.0,
+        0.1288,
+        -0.0466
+      ]
+    },
+    {
+      "name": "tail_02",
+      "parent": "tail_01",
+      "head": [
+        0.0,
+        0.1288,
+        -0.0466
+      ],
+      "tail": [
+        0.0,
+        0.0368,
+        -0.0932
+      ]
+    }
+  ],
+  "sockets": {
+    "mouth": [
+      0.0,
+      0.6256,
+      0.2064
+    ],
+    "overhead": [
+      0.0,
+      1.04,
+      0.0
+    ],
+    "hit_center": [
+      0.0,
+      0.4416,
+      0.0
+    ],
+    "ground": [
+      0.0,
+      0.0,
+      0.0
+    ]
+  }
+}
