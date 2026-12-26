@@ -6692,32 +6692,27 @@
     },
     "hanekoma": {
       "archetype": "biped_cute",
-      "bones": 24,
+      "bones": 19,
       "joint_names": [
-        "root",
         "body",
         "head",
-        "arm_L",
-        "arm_R",
-        "leg_L",
-        "leg_R",
+        "leg_FL",
+        "leg_FR",
+        "leg_BL",
+        "leg_BR",
         "tail_01",
+        "tail_02",
         "spine",
         "chest",
         "neck",
-        "shoulder_L",
-        "shoulder_R",
-        "forearm_L",
-        "hand_L",
-        "forearm_R",
-        "hand_R",
-        "shin_L",
-        "foot_L",
-        "shin_R",
-        "foot_R",
-        "tail_02",
-        "tail_03",
-        "tail_04"
+        "shin_FL",
+        "foot_FL",
+        "shin_FR",
+        "foot_FR",
+        "shin_BL",
+        "foot_BL",
+        "shin_BR",
+        "foot_BR"
       ],
       "unique_clips": [
         "joy_twirl"
@@ -6749,7 +6744,7 @@
         "counter_ready",
         "fidget"
       ],
-      "kb": 913
+      "kb": 1192
     },
     "hanzaki": {
       "archetype": "quadruped_heavy",
@@ -7453,9 +7448,8 @@
     },
     "hiratsuno": {
       "archetype": "quadruped_heavy",
-      "bones": 22,
+      "bones": 19,
       "joint_names": [
-        "root",
         "body",
         "head",
         "leg_FL",
@@ -7463,6 +7457,7 @@
         "leg_BL",
         "leg_BR",
         "tail_01",
+        "tail_02",
         "spine",
         "chest",
         "neck",
@@ -7473,10 +7468,7 @@
         "shin_BL",
         "foot_BL",
         "shin_BR",
-        "foot_BR",
-        "tail_02",
-        "tail_03",
-        "tail_04"
+        "foot_BR"
       ],
       "unique_clips": [
         "earth_stomp"
@@ -7508,7 +7500,7 @@
         "counter_ready",
         "fidget"
       ],
-      "kb": 785
+      "kb": 1238
     },
     "hitoyojima": {
       "archetype": "spirit_floater",
@@ -9672,9 +9664,8 @@
     },
     "kobuko": {
       "archetype": "quadruped_agile",
-      "bones": 22,
+      "bones": 20,
       "joint_names": [
-        "root",
         "body",
         "head",
         "leg_FL",
@@ -9682,6 +9673,7 @@
         "leg_BL",
         "leg_BR",
         "tail_01",
+        "tail_02",
         "spine",
         "chest",
         "neck",
@@ -9693,9 +9685,7 @@
         "foot_BL",
         "shin_BR",
         "foot_BR",
-        "tail_02",
-        "tail_03",
-        "tail_04"
+        "tail_03"
       ],
       "unique_clips": [
         "pounce"
@@ -9727,7 +9717,7 @@
         "counter_ready",
         "fidget"
       ],
-      "kb": 707
+      "kb": 1285
     },
     "kodairyu": {
       "archetype": "biped_heavy",
@@ -12078,15 +12068,28 @@
     },
     "nagakubi": {
       "archetype": "hopper_blob",
-      "bones": 7,
+      "bones": 20,
       "joint_names": [
-        "root",
         "body",
         "head",
-        "arm_L",
-        "arm_R",
+        "leg_FL",
+        "leg_FR",
+        "leg_BL",
+        "leg_BR",
+        "tail_01",
+        "tail_02",
+        "shin_FL",
+        "foot_FL",
+        "shin_FR",
+        "foot_FR",
+        "shin_BL",
+        "foot_BL",
+        "shin_BR",
+        "foot_BR",
+        "tail_03",
         "spine",
-        "chest"
+        "chest",
+        "tail_04"
       ],
       "unique_clips": [
         "super_hop"
@@ -12118,7 +12121,7 @@
         "counter_ready",
         "fidget"
       ],
-      "kb": 583
+      "kb": 1073
     },
     "nagiuta": {
       "archetype": "bird",
@@ -14085,9 +14088,8 @@
     },
     "shidabaku": {
       "archetype": "quadruped_heavy",
-      "bones": 22,
+      "bones": 21,
       "joint_names": [
-        "root",
         "body",
         "head",
         "leg_FL",
@@ -14095,6 +14097,7 @@
         "leg_BL",
         "leg_BR",
         "tail_01",
+        "tail_02",
         "spine",
         "chest",
         "neck",
@@ -14106,7 +14109,6 @@
         "foot_BL",
         "shin_BR",
         "foot_BR",
-        "tail_02",
         "tail_03",
         "tail_04"
       ],
@@ -14140,7 +14142,7 @@
         "counter_ready",
         "fidget"
       ],
-      "kb": 759
+      "kb": 1277
     },
     "shidenka": {
       "archetype": "quadruped_agile",
@@ -16598,9 +16600,8 @@
     },
     "yadomochi": {
       "archetype": "quadruped_agile",
-      "bones": 22,
+      "bones": 21,
       "joint_names": [
-        "root",
         "body",
         "head",
         "leg_FL",
@@ -16608,6 +16609,7 @@
         "leg_BL",
         "leg_BR",
         "tail_01",
+        "tail_02",
         "spine",
         "chest",
         "neck",
@@ -16619,7 +16621,6 @@
         "foot_BL",
         "shin_BR",
         "foot_BR",
-        "tail_02",
         "tail_03",
         "tail_04"
       ],
@@ -16653,7 +16654,7 @@
         "counter_ready",
         "fidget"
       ],
-      "kb": 775
+      "kb": 1389
     },
     "yagori": {
       "archetype": "hopper_blob",
@@ -17277,29 +17278,28 @@
     },
     "yuukage": {
       "archetype": "biped_agile",
-      "bones": 24,
+      "bones": 23,
       "joint_names": [
-        "root",
         "body",
         "head",
-        "arm_L",
-        "arm_R",
+        "wing_L",
+        "wing_R",
         "leg_L",
         "leg_R",
         "tail_01",
         "spine",
         "chest",
         "neck",
-        "shoulder_L",
-        "shoulder_R",
-        "forearm_L",
-        "hand_L",
-        "forearm_R",
-        "hand_R",
         "shin_L",
         "foot_L",
         "shin_R",
         "foot_R",
+        "wing_mid_L",
+        "wing_tip_L",
+        "wing_feather_L",
+        "wing_mid_R",
+        "wing_tip_R",
+        "wing_feather_R",
         "tail_02",
         "tail_03",
         "tail_04"
@@ -17334,7 +17334,7 @@
         "counter_ready",
         "fidget"
       ],
-      "kb": 902
+      "kb": 1326
     },
     "zazenbo": {
       "archetype": "biped_cute",
