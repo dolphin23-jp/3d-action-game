@@ -5474,7 +5474,7 @@
         "counter_ready",
         "fidget"
       ],
-      "kb": 1200
+      "kb": 1234
     },
     "daikyou": {
       "archetype": "spirit_floater",
@@ -5747,7 +5747,7 @@
     },
     "fukumaneki": {
       "archetype": "quadruped_agile",
-      "bones": 22,
+      "bones": 23,
       "joint_names": [
         "body",
         "head",
@@ -5770,7 +5770,8 @@
         "foot_L",
         "shin_R",
         "foot_R",
-        "tail_03"
+        "tail_03",
+        "tail_04"
       ],
       "unique_clips": [
         "pounce"
@@ -5802,7 +5803,7 @@
         "counter_ready",
         "fidget"
       ],
-      "kb": 1290
+      "kb": 1421
     },
     "fukumochi": {
       "archetype": "hopper_blob",
@@ -9477,7 +9478,7 @@
         "counter_ready",
         "fidget"
       ],
-      "kb": 980
+      "kb": 1122
     },
     "kiriga": {
       "archetype": "insect_fairy",
@@ -11277,7 +11278,7 @@
         "counter_ready",
         "fidget"
       ],
-      "kb": 1059
+      "kb": 1100
     },
     "mineoroshi": {
       "archetype": "quadruped_heavy",
@@ -11514,14 +11515,16 @@
     },
     "mizutomoshi": {
       "archetype": "spirit_floater",
-      "bones": 6,
+      "bones": 8,
       "joint_names": [
         "body",
         "head",
         "tail_01",
         "tail_02",
+        "tail_03",
         "spine",
-        "chest"
+        "chest",
+        "tail_04"
       ],
       "unique_clips": [
         "swim_dash",
@@ -11555,7 +11558,7 @@
         "counter_ready",
         "fidget"
       ],
-      "kb": 800
+      "kb": 1016
     },
     "mochihime": {
       "archetype": "biped_cute",
@@ -14915,7 +14918,7 @@
         "counter_ready",
         "fidget"
       ],
-      "kb": 826
+      "kb": 1218
     },
     "sunahayate": {
       "archetype": "bird",
