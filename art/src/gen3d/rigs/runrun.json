@@ -1,0 +1,87 @@
+{
+  "comment": "runrun メッシュ実測ハイデフリグ (H=0.55m, style=floater_arms, arch=spirit_floater)",
+  "height": 0.55,
+  "tris": 7600,
+  "tex_size": 1024,
+  "hover": 0.0,
+  "keep_min_frac": 0.02,
+  "bones": [
+    {
+      "name": "body",
+      "head": [
+        0.0,
+        0.077,
+        0.0
+      ],
+      "tail": [
+        0.0,
+        0.286,
+        0.0
+      ]
+    },
+    {
+      "name": "head",
+      "parent": "body",
+      "head": [
+        0.0,
+        0.297,
+        0.0
+      ],
+      "tail": [
+        0.0,
+        0.517,
+        0.0188
+      ]
+    },
+    {
+      "name": "arm_L",
+      "parent": "body",
+      "head": [
+        0.1146,
+        0.242,
+        0.0
+      ],
+      "tail": [
+        0.3151,
+        0.143,
+        0.0188
+      ]
+    },
+    {
+      "name": "arm_R",
+      "parent": "body",
+      "head": [
+        -0.1146,
+        0.242,
+        0.0
+      ],
+      "tail": [
+        -0.3151,
+        0.143,
+        0.0188
+      ]
+    }
+  ],
+  "sockets": {
+    "mouth": [
+      0.0,
+      0.374,
+      0.2278
+    ],
+    "overhead": [
+      0.0,
+      0.67,
+      0.0
+    ],
+    "hit_center": [
+      0.0,
+      0.264,
+      0.0
+    ],
+    "ground": [
+      0.0,
+      0.0,
+      0.0
+    ]
+  }
+}
