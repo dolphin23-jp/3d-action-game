@@ -260,14 +260,39 @@ function partyTab(g: Game, p: HTMLElement, editing: number): void {
       button(prow, `呼出${pi + 1}`, () => {
         const order: number[] = [];
         for (const sid of pr.species) {
-          const idx = party.findIndex((m, k) => m.species.id === sid && !order.includes(k));
+          const idx = w.sides[0].party.findIndex((id, k) => w.actors[id].species.id === sid && !order.includes(k));
           if (idx >= 0) order.push(idx);
+          else {
+            const bIdx = g.save.box.findIndex((m) => m.species === sid);
+            if (bIdx >= 0) {
+              const curIds = w.sides[0].party;
+              if (curIds.length >= TUNE.partyMax) {
+                const evictIdx = curIds.findIndex((id, k) => !order.includes(k) && !w.actors[id].favorite && w.sides[0].party.some((oid, ok) => ok !== k && !w.actors[oid].fainted));
+                if (evictIdx >= 0) {
+                  const evicted = w.removeFromParty(evictIdx);
+                  if (evicted) {
+                    g.save.box.push(evicted);
+                    for (let oi = 0; oi < order.length; oi++) if (order[oi] > evictIdx) order[oi]--;
+                  }
+                }
+              }
+              if (w.sides[0].party.length < TUNE.partyMax) {
+                const [pulled] = g.save.box.splice(bIdx, 1);
+                if (w.addToParty(pulled)) {
+                  g.boxMember(pulled);
+                  order.push(w.sides[0].party.length - 1);
+                } else {
+                  g.save.box.splice(bIdx, 0, pulled);
+                }
+              }
+            }
+          }
         }
-        party.forEach((_, k) => { if (!order.includes(k)) order.push(k); });
-        if (order.length === party.length) {
+        w.sides[0].party.forEach((_, k) => { if (!order.includes(k)) order.push(k); });
+        if (order.length === w.sides[0].party.length) {
           w.reorderParty(order);
           g.partyChanged(); g.sfx.swap();
-          g.hud.say(`プリセット ${pi + 1} の並びに切替！`, 1.6, true);
+          g.hud.say(`プリセット ${pi + 1} の編成に切替！`, 1.6, true);
           openMainMenu(g, 'party');
         }
       });
@@ -300,7 +325,16 @@ function bagTab(g: Game, p: HTMLElement, using: number): void {
           s.items[id]--; g.sfx.dodge(true); g.hud.say('けむりだま！戦闘から離脱した！', 1.8, true);
           g.persist(); g.hud.toggleMenu(false);
         } else {
-          const tg = w.actors.find((a) => a.side !== 0 && a.onField && !a.fainted && !a.boss);
+          const tr = w.trainer;
+          let tg = undefined as typeof w.actors[number] | undefined;
+          let bestD = 18 * 18;
+          if (tr) {
+            for (const a of w.actors) {
+              if (a.side === 0 || !a.onField || a.fainted || a.boss || w.sides[a.side]?.mode !== 'herd') continue;
+              const dd = (a.x - tr.x) * (a.x - tr.x) + (a.z - tr.z) * (a.z - tr.z);
+              if (dd < bestD) { bestD = dd; tg = a; }
+            }
+          }
           if (!tg || !w.applyBait(tg.id)) { g.sfx.deny(); g.hud.say('近くに野生がいない', 1.2, true); return; }
           s.items[id]--; g.sfx.rest(); g.hud.say(`${tg.species.name}にエサを投げた！警戒が解けた！`, 1.8, true);
           g.persist(); g.hud.toggleMenu(false);
@@ -688,8 +722,11 @@ function dexTab(g: Game, p: HTMLElement, filter: 'all' | 'caught' | 'uncaught' |
     button(fbar, fl, () => { g.sfx.select(); openMainMenu(g, 'dex', -1, undefined, fk); }, filter === fk);
   }
   const grid = h('div', 'dex', p);
+  const moreWrap = h('div', 'row', p);
+  let limit = 60;
   const renderGrid = (): void => {
     grid.innerHTML = '';
+    moreWrap.innerHTML = '';
     const q = dexSearchQuery.trim().toLowerCase();
     const list = all.filter((sp) => {
       if (filter === 'caught' && (d[sp.id] ?? 0) < 2) return false;
@@ -703,7 +740,7 @@ function dexTab(g: Game, p: HTMLElement, filter: 'all' | 'caught' | 'uncaught' |
       }
       return true;
     });
-    for (const sp of list) {
+    for (const sp of list.slice(0, limit)) {
       const v = d[sp.id] ?? 0;
       const isShiny = !!flags[`shiny_${sp.id}`];
       const c = h('div', v >= 2 ? '' : v === 1 ? 'seen' : 'none', grid);
@@ -717,8 +754,14 @@ function dexTab(g: Game, p: HTMLElement, filter: 'all' | 'caught' | 'uncaught' |
       }
       c.onclick = () => { g.sfx.select(); openMainMenu(g, 'dex', -1, sp.id); };
     }
+    if (list.length > limit) {
+      button(moreWrap, `もっと見る（残り ${list.length - limit} 種）`, () => {
+        limit += 60;
+        renderGrid();
+      }, true);
+    }
   };
-  inp.addEventListener('input', () => { dexSearchQuery = inp.value; renderGrid(); });
+  inp.addEventListener('input', () => { dexSearchQuery = inp.value; limit = 60; renderGrid(); });
   renderGrid();
 }
 
@@ -779,7 +822,8 @@ function dexDetail(g: Game, p: HTMLElement, speciesId: string): void {
       const holder = new THREE.Group();
       sc.add(holder);
       const deliveredRoot = ModelView.getDeliveredRoot(sp.id);
-      const previewObj = deliveredRoot ? deliveredRoot.clone(true) : ModelView.forSpecies(sp).group.clone(true);
+      const fallbackView = deliveredRoot ? null : ModelView.forSpecies(sp);
+      const previewObj = deliveredRoot ? deliveredRoot.clone(true) : fallbackView!.group.clone(true);
       holder.add(previewObj);
       let raf = 0;
       let alive = true;
@@ -793,7 +837,9 @@ function dexDetail(g: Game, p: HTMLElement, speciesId: string): void {
       activeDexCleanup = () => {
         alive = false;
         cancelAnimationFrame(raf);
+        if (fallbackView) fallbackView.dispose();
         ren.dispose();
+        ren.forceContextLoss();
       };
     } catch {
       box3d.innerHTML = '';
@@ -851,17 +897,22 @@ function dexDetail(g: Game, p: HTMLElement, speciesId: string): void {
 }
 
 function hubTab(g: Game, p: HTMLElement): void {
-  h('div', 'note', p, 'やりこみ施設・異変レーダー・バトルガイド。どこからでもすぐに挑戦できます！');
+  const explore = g.world.mode === 'explore';
+  h('div', 'note', p, explore
+    ? 'やりこみ施設・異変レーダー・バトルガイド。どこからでもすぐに挑戦できます！'
+    : 'やりこみ施設・異変レーダー・バトルガイド。（※戦闘中は遺跡・アリーナ・異変ワープは利用できません）');
   const grid = h('div', 'gm-card-grid', p);
-  const mkCard = (title: string, sub: string, desc: string, fn: () => void): void => {
+  const mkCard = (title: string, sub: string, desc: string, fn: () => void, disabled = false): void => {
     const btn = document.createElement('button');
     btn.className = 'gm-card';
+    btn.disabled = disabled;
+    if (disabled) btn.style.opacity = '0.45';
     btn.innerHTML = `<strong>${title}</strong><small>${sub}</small><p>${desc}</p>`;
-    btn.onclick = () => { g.sfx.select(); disposeDex3d(); g.hud.toggleMenu(false); fn(); };
+    btn.onclick = () => { if (disabled) { g.sfx.deny(); return; } g.sfx.select(); disposeDex3d(); g.hud.toggleMenu(false); fn(); };
     grid.appendChild(btn);
   };
-  mkCard('星晶ローグライク遺跡', `最高 ${g.save.rogueBestFloor ?? 0}F`, '15種のレリックで構築する無限階層ダンジョン！3階ごとにヌシ戦。', () => g.openRogue());
-  mkCard('AI アリーナ＆リプレイ', `レート ${g.save.arenaRating ?? 1000}`, '12の強豪メタチームと即時対戦・3D観戦・直近5戦リプレイ再生。', () => g.openArena());
+  mkCard('星晶ローグライク遺跡', `最高 ${g.save.rogueBestFloor ?? 0}F`, '15種のレリックで構築する無限階層ダンジョン！3階ごとにヌシ戦。', () => g.openRogue(), !explore);
+  mkCard('AI アリーナ＆リプレイ', `レート ${g.save.arenaRating ?? 1000}`, '12の強豪メタチームと即時対戦・3D観戦・直近5戦リプレイ再生。', () => g.openArena(), !explore);
   mkCard('星晶牧場', `放牧 ${(g.save.ranch ?? []).length}/8`, '預かり所の仲間を最大8体放牧。2分ごとに素材自動回収＆絆UP！', () => g.openRanch());
   mkCard('フォトアルバム', '図鑑表紙設定可', '撮影した3D写真を閲覧し、図鑑のカスタム表紙として登録できます。', () => g.openAlbum());
 
@@ -870,8 +921,9 @@ function hubTab(g: Game, p: HTMLElement): void {
     const ob = g.save.outbreak;
     const row = h('div', 'row', p);
     button(row, `異変の現地（${ZONES[ob.zone]?.name ?? ob.zone}）へワープ`, () => {
+      if (!explore) { g.sfx.deny(); return; }
       g.sfx.swap(); disposeDex3d(); g.hud.toggleMenu(false); g.warpTo(ob.zone);
-    }, true);
+    }, true, !explore);
   }
 
   h('div', 'note', p, '⚡ 8種＋α 属性コンボガイド：\n・やけど＋みず → 蒸発コンボ！(1.3x)\n・やけど＋くさ/ひこう → 烈風炎上！(1.25x)\n・まひ＋ほのお → 過負荷爆発！(1.3x・体勢削り+)\n・まひ＋みず → 通電水流！(1.25x)\n・どく＋ほのお → 毒霧爆燃！(1.3x)\n・こおり＋ほのお → 融解爆発！(1.35x・体勢削り+)\n・ねむり＋攻撃 → ねおき直撃！(1.35x)\n・ゆき＋格闘/岩/鋼 → 氷雪粉砕！ ／ あめ＋でんき → 豪雨雷撃！ ／ すなあらし＋岩/地 → 砂塵粉砕！');
@@ -946,6 +998,7 @@ function optsTab(g: Game, p: HTMLElement): void {
     if (!raw) return;
     const parsed = importSaveJson(raw);
     if (!parsed) { g.sfx.deny(); g.hud.say('セーブ JSON の 形式が 正しくありません', 2.0, true); return; }
+    g.ephemeral = true;
     storeSave(parsed, curSlot);
     g.hud.say('セーブデータを 復元しました！ 再読み込みします…', 2.0, true);
     window.setTimeout(() => location.reload(), 600);
@@ -960,7 +1013,7 @@ function optsTab(g: Game, p: HTMLElement): void {
   });
   h('div', 'note', p, [
     'そうさ（タッチ）：左で 移動、右を なぞると カメラ。右上の ミニマップを タップで ワールドマップ。',
-    'そうさ（キー）：WASD 移動 ／ J こうげき・はなす ／ K かいひ ／ U I O P わざ ／ Q E 交代 ／ F いけ・もどれ ／ R カプセル ／ X 玉替 ／ H クイック回復 ／ G 作戦切替 ／ Z しのび足 ／ Tab 狙い ／ Esc メニュー。',
+    'そうさ（キー）：WASD 移動 ／ J こうげき・はなす ／ K かいひ ／ ;・M ガード ／ U I O P わざ ／ Q E 交代 ／ F いけ・もどれ ／ L 星晶リンク ／ N 共闘アシスト ／ R カプセル ／ X 玉替 ／ H クイック回復 ／ G 作戦切替 ／ Z しのび足 ／ Y フォト ／ ` カメラリセット ／ Tab 狙い ／ Esc メニュー。',
     'モンスターライド（探索時）：Shift 乗る・降りる ／ V ライド切替 ／ Space ジャンプ・滑空・飛行上昇 ／ C 飛行下降。',
     'ゲームパッド：左スティック 移動、右スティック カメラ、□ こうげき・はなす、× かいひ・ジャンプ、△ ○ R1 R2 わざ、L1 L2 交代、L3 カプセル。',
     'セーブは 自動（場所移動・キャンプ・捕獲・勝利・メニュー閉）＋ 手動セーブ・3 スロット対応。',

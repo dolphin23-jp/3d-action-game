@@ -450,8 +450,8 @@ export class VfxManager {
       this.playMesh('fx_shockwave_ring', x, y + 0.15, z, 0, { dur: 0.45, s0: 0.7, s1: 2.3, spinY: 3, tint: 0x78dcff });
       this.playFlipbook('fx_water_splash', x, y + 0.5, z, 1.4, 2.4, 0.4, 0x88e8ff, 0.35);
     } else if (kind === 'glide' || kind === 'fly') {
-      this.playMesh('fx_wind_vortex', x, y + 0.2, z, 0, { dur: 0.5, s0: 0.8, s1: 2.6, spinY: 9, rise: 0.5, tint: 0xd8f4ff });
-      this.playFlipbook('fx_wind_tornado', x, y + 0.7, z, 1.5, 2.8, 0.42, 0xc8f0ff, 0.4);
+      this.playMesh('fx_tornado_funnel', x, y + 0.2, z, 0, { dur: 0.5, s0: 0.8, s1: 2.6, spinY: 9, rise: 0.5, tint: 0xd8f4ff });
+      this.playFlipbook('fx_wind_vortex', x, y + 0.7, z, 1.5, 2.8, 0.42, 0xc8f0ff, 0.4);
     } else {
       this.playFlipbook('fx_dash_dust', x, y + 0.35, z, 1.0, 1.9, 0.34, 0xf2e4cc, 0.2);
     }

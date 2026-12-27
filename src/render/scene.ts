@@ -129,7 +129,8 @@ export interface ViewOptions {
 }
 
 /** これより 遠い モンスターは、軽い 形で 描く（m） */
-const LOD_DIST = 22;
+const LOD_NEAR = 21;
+const LOD_FAR = 25;
 
 export class SceneView {
   renderer: THREE.WebGLRenderer;
@@ -378,6 +379,17 @@ export class SceneView {
     this.resize();
   }
 
+  private disposeObjTree(obj: THREE.Object3D): void {
+    obj.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (m.isMesh) {
+        m.geometry?.dispose();
+        if (Array.isArray(m.material)) for (const mt of m.material) mt.dispose();
+        else m.material?.dispose();
+      }
+    });
+  }
+
   /** ゾーンを 切りかえる：地形・草木・建物・人を つくり直す */
   setZone(zone: Zone, world: World): void {
     this.zone = zone;
@@ -385,9 +397,9 @@ export class SceneView {
     this.animAcc.clear();
     for (const d of this.decals) d.lastKey = '';
     this.terrain?.dispose();
-    for (const v of this.views.values()) this.scene.remove(v.group);
+    for (const v of this.views.values()) { this.scene.remove(v.group); v.dispose(); }
     this.views.clear(); this.speciesOf.clear();
-    if (this.rideView) { this.scene.remove(this.rideView.group); this.rideView = null; this.rideSpeciesId = ''; }
+    if (this.rideView) { this.scene.remove(this.rideView.group); this.rideView.dispose(); this.rideView = null; this.rideSpeciesId = ''; }
     this.flashes.length = 0;
     this.scars.length = 0;
     this.fxLightT = this.fxLightDur;
@@ -408,7 +420,7 @@ export class SceneView {
     this.campfire.visible = !!camp;
     if (camp) this.campfire.position.set(camp.x, zone.heightAt(camp.x, camp.z), camp.z);
 
-    for (const a of this.exitArrows) { this.scene.remove(a); }
+    for (const a of this.exitArrows) { this.scene.remove(a); this.disposeObjTree(a); }
     this.exitArrows = zone.exits.map((e) => {
       const m = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.7, 4).rotateX(Math.PI), new THREE.MeshBasicMaterial({ color: 0x9fe8ff, transparent: true, opacity: 0.9 }));
       m.position.set(e.x, zone.heightAt(e.x, e.z) + 2.6, e.z);
@@ -417,7 +429,7 @@ export class SceneView {
     });
 
     // 上昇気流リング（3段の回転リング＋風の柱）
-    for (const tg of this.thermalGroups) this.scene.remove(tg.group);
+    for (const tg of this.thermalGroups) { this.scene.remove(tg.group); this.disposeObjTree(tg.group); }
     this.thermalGroups = zone.thermals.map((th) => {
       const g = new THREE.Group();
       g.position.set(th.x, th.y, th.z);
@@ -448,7 +460,7 @@ export class SceneView {
       mat_herb: 0x52e878, mat_berry: 0xff7098, mat_ore: 0xf4b242,
       mat_crystal: 0x68e4ff, mat_feather: 0xeaf4ff, mat_shell: 0x60f0d8,
     };
-    for (const gm of this.gatherMeshes) this.scene.remove(gm.mesh);
+    for (const gm of this.gatherMeshes) { this.scene.remove(gm.mesh); this.disposeObjTree(gm.mesh); }
     this.gatherMeshes = zone.gatherables.map((gn) => {
       const m = new THREE.Mesh(
         new THREE.OctahedronGeometry(0.42, 0),
@@ -459,7 +471,7 @@ export class SceneView {
       return { key: gn.key, mesh: m, baseY: gn.y + 0.75 };
     });
     // 封印クリスタルゲート（スイッチ起動で実際に消滅・解放される物理エネルギー障壁）
-    for (const gm of this.gateMeshes) this.scene.remove(gm.mesh);
+    for (const gm of this.gateMeshes) { this.scene.remove(gm.mesh); this.disposeObjTree(gm.mesh); }
     this.gateMeshes = zone.switches.map((sw) => {
       const g = new THREE.Group();
       g.position.set(sw.gateX, sw.gateY, sw.gateZ);
@@ -482,7 +494,7 @@ export class SceneView {
     const GM_COL: Record<string, number> = {
       vine: 0x3ea84f, boulder: 0x8a7d72, ice_wall: 0x76dcff, crystal: 0xb682ff, dark_seal: 0x5c3e82,
     };
-    for (const gm of this.gimmickMeshes) this.scene.remove(gm.group);
+    for (const gm of this.gimmickMeshes) { this.scene.remove(gm.group); this.disposeObjTree(gm.group); }
     this.gimmickMeshes = zone.gimmicks.map((gm) => {
       const g = new THREE.Group();
       g.position.set(gm.x, gm.y, gm.z);
@@ -505,9 +517,9 @@ export class SceneView {
       this.scene.add(g);
       return { id: gm.id, group: g, baseY: gm.y };
     });
-    for (const rv of this.ranchViews) this.scene.remove(rv.view.group);
+    for (const rv of this.ranchViews) { this.scene.remove(rv.view.group); rv.view.dispose(); }
     this.ranchViews = [];
-    if (this.outbreakBeacon) { this.scene.remove(this.outbreakBeacon); this.outbreakBeacon = null; }
+    if (this.outbreakBeacon) { this.scene.remove(this.outbreakBeacon); this.disposeObjTree(this.outbreakBeacon); this.outbreakBeacon = null; }
 
     if (!this.raceGroup.parent) this.scene.add(this.raceGroup);
     this.clearRaceRings();
@@ -539,7 +551,7 @@ export class SceneView {
   /** 町の放牧牧場に表示するモンスターを同期する（最大 8 体） */
   syncRanch(speciesIds: string[]): void {
     const center = this.zone?.ranchCenter;
-    for (const rv of this.ranchViews) this.scene.remove(rv.view.group);
+    for (const rv of this.ranchViews) { this.scene.remove(rv.view.group); rv.view.dispose(); }
     this.ranchViews = [];
     if (!center || speciesIds.length === 0) return;
     speciesIds.slice(0, 8).forEach((sid, i) => {
@@ -558,7 +570,7 @@ export class SceneView {
 
   /** 大量発生ビーコン（光の柱）を設置／消去する */
   setOutbreakBeacon(pos: { x: number; z: number; color: number } | null): void {
-    if (this.outbreakBeacon) { this.scene.remove(this.outbreakBeacon); this.outbreakBeacon = null; }
+    if (this.outbreakBeacon) { this.scene.remove(this.outbreakBeacon); this.disposeObjTree(this.outbreakBeacon); this.outbreakBeacon = null; }
     if (!pos || !this.zone) return;
     const g = new THREE.Group();
     const y = this.zone.heightAt(pos.x, pos.z);
@@ -756,7 +768,7 @@ export class SceneView {
     const dYaw = -dx * 0.0052 * s;
     const dPitch = dy * 0.004 * s * (this.opts.invertY ? -1 : 1);
     this.yaw += dYaw;
-    this.pitch = Math.min(1.15, Math.max(0.1, this.pitch + dPitch));
+    this.pitch = Math.min(1.12, Math.max(0.1, this.pitch + dPitch));
     this.camYawVel = dYaw * 14;
     this.camPitchVel = dPitch * 12;
     this.dragIdle = 0;
@@ -909,10 +921,12 @@ export class SceneView {
     for (const [id, v] of this.views) {
       if (this.speciesOf.get(id) !== speciesId) continue;
       this.scene.remove(v.group);
+      v.dispose();
       this.views.delete(id);
     }
     if (this.rideSpeciesId === speciesId && this.rideView) {
       this.scene.remove(this.rideView.group);
+      this.rideView.dispose();
       this.rideView = null;
       this.rideSpeciesId = '';
     }
@@ -1162,7 +1176,7 @@ export class SceneView {
         case 'evolve': {
           const a = world.actors[e.id];
           const v = this.views.get(a.id);
-          if (v) { this.scene.remove(v.group); this.views.delete(a.id); }
+          if (v) { this.scene.remove(v.group); v.dispose(); this.views.delete(a.id); }
           if (a.onField) {
             const ay = this.zone.heightAt(a.x, a.z);
             this.flashes.push({ x: a.x, z: a.z, r: 6, color: this.col.set(0xffffff).clone(), t: 0, dur: 0.9 });
@@ -1306,11 +1320,13 @@ export class SceneView {
       const px = prev[a.id * 2], pz = prev[a.id * 2 + 1];
       if (Math.abs(px - x) + Math.abs(pz - z) < 3) { x = px + (x - px) * alpha; z = pz + (z - pz) * alpha; }
       if (Math.abs(x - cam.x) + Math.abs(z - cam.z) > 190) { if (existing) existing.group.visible = false; continue; }
-      if (existing && this.speciesOf.get(a.id) !== a.species.id) { this.scene.remove(existing.group); this.views.delete(a.id); }
+      if (existing && this.speciesOf.get(a.id) !== a.species.id) { this.scene.remove(existing.group); existing.dispose(); this.views.delete(a.id); }
       const v = this.view(a);
       v.group.visible = true;
       const distSq = (x - cam.x) * (x - cam.x) + (z - cam.z) * (z - cam.z);
-      v.setFar(distSq > LOD_DIST * LOD_DIST);
+      const lodTh = v.wasFar ? LOD_NEAR : LOD_FAR;
+      v.wasFar = distSq > lodTh * lodTh;
+      v.setFar(v.wasFar);
       const y = zone.heightAt(x, z);
       v.place(x, y, z, a.fx, a.fz, dt, a.boss);
       const isIdleWild = a.side !== 0 && !world.isEngaged(a) && a.state !== 'faint';
@@ -1467,7 +1483,10 @@ export class SceneView {
       const a = (p.face * Math.PI) / 180;
       let fx = Math.sin(a), fz = Math.cos(a);
       if (tr && (tr.x - p.x) * (tr.x - p.x) + (tr.z - p.z) * (tr.z - p.z) < 49) { fx = tr.x - p.x; fz = tr.z - p.z; }
-      v.setFar((p.x - cam.x) * (p.x - cam.x) + (p.z - cam.z) * (p.z - cam.z) > LOD_DIST * LOD_DIST);
+      const pDistSq = (p.x - cam.x) * (p.x - cam.x) + (p.z - cam.z) * (p.z - cam.z);
+      const pLodTh = v.wasFar ? LOD_NEAR : LOD_FAR;
+      v.wasFar = pDistSq > pLodTh * pLodTh;
+      v.setFar(v.wasFar);
       v.place(p.x, p.y, p.z, fx, fz, dt * 0.35);
       v.animateHuman(0, time + i * 1.7, dt);
       blob(p.x, p.y, p.z, 0.45);
@@ -1482,8 +1501,11 @@ export class SceneView {
       const ang = time * 0.25 + rv.phase;
       const rx = rv.x + Math.cos(ang) * 1.4;
       const rz = rv.z + Math.sin(ang) * 1.4;
-      rv.view.place(rx, zone.heightAt(rx, rz), rz, -Math.sin(ang), Math.cos(ang), dt);
-      blob(rx, zone.heightAt(rx, rz), rz, 0.55);
+      const ry = zone.heightAt(rx, rz);
+      rv.view.place(rx, ry, rz, -Math.sin(ang), Math.cos(ang), dt);
+      rv.view.body.position.y = Math.abs(Math.sin(time * 2.2 + rv.phase)) * 0.06;
+      rv.view.stepMixerOnly?.(dt);
+      blob(rx, ry, rz, 0.55);
     }
     this.blobs.count = blobN;
 
@@ -1658,7 +1680,7 @@ export class SceneView {
     this.dragIdle += dt;
     if (this.dragIdle > 0.02 && (Math.abs(this.camYawVel) > 0.002 || Math.abs(this.camPitchVel) > 0.002)) {
       this.yaw += this.camYawVel * dt;
-      this.pitch = Math.max(-0.22, Math.min(1.02, this.pitch + this.camPitchVel * dt));
+      this.pitch = Math.max(0.1, Math.min(1.12, this.pitch + this.camPitchVel * dt));
       const damp = Math.exp(-8.5 * dt);
       this.camYawVel *= damp;
       this.camPitchVel *= damp;
@@ -1675,9 +1697,15 @@ export class SceneView {
       this.yaw = this.cinematicCam.yaw;
       this.pitch = this.cinematicCam.pitch;
       lookYOffset = 1.3;
-    } else if (this.photoCam && tr) {
-      fx = this.trainerView.group.position.x; fz = this.trainerView.group.position.z;
-      wantY = zone.heightAt(fx, fz) + tr.alt + this.photoCam.offsetY;
+    } else if (this.photoCam && (tr || (act && act.onField))) {
+      const leadView = act && act.onField ? this.views.get(act.id) : undefined;
+      if (leadView && act && act.onField) {
+        fx = leadView.group.position.x; fz = leadView.group.position.z;
+        wantY = zone.heightAt(fx, fz) + this.photoCam.offsetY;
+      } else {
+        fx = this.trainerView.group.position.x; fz = this.trainerView.group.position.z;
+        wantY = zone.heightAt(fx, fz) + (tr?.alt ?? 0) + this.photoCam.offsetY;
+      }
       wantDist = this.photoCam.dist;
       this.yaw = this.photoCam.yaw;
       this.pitch = this.photoCam.pitch;

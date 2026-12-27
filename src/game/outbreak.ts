@@ -51,7 +51,8 @@ export function maybeSpawnOutbreak(save: SaveData, force = false): OutbreakTypeD
     return outbreakByKind(save.outbreak.kind) ?? null;
   }
   const slot = Math.floor(now / OUTBREAK_INTERVAL_SEC);
-  if (!force && slot < 1) {
+  const phase = now % OUTBREAK_INTERVAL_SEC;
+  if (!force && (slot < 1 || phase >= OUTBREAK_DURATION_SEC)) {
     save.outbreak = undefined;
     return null;
   }
@@ -61,7 +62,7 @@ export function maybeSpawnOutbreak(save: SaveData, force = false): OutbreakTypeD
     kind: pick.kind,
     zone: pick.zone,
     species: [...pick.species],
-    expiresAt: now + OUTBREAK_DURATION_SEC,
+    expiresAt: force ? now + OUTBREAK_DURATION_SEC : slot * OUTBREAK_INTERVAL_SEC + OUTBREAK_DURATION_SEC,
   };
   return pick;
 }

@@ -97,6 +97,7 @@ export class Hud {
   private root: HTMLElement;
   private atk!: Btn;
   private dodge!: Btn;
+  private guardBtn!: Btn;
   private moves: Btn[] = [];
   private swaps: Btn[] = [];
   private stance!: Btn;
@@ -182,12 +183,12 @@ export class Hud {
     this.fxDmg = el('fx-dmg', fxWrap);
     this.fxLowHp = el('fx-lowhp', fxWrap);
     this.fxFocus = el('fx-focus', fxWrap);
-    const mk = (x: number, y: number, r: number, bit: number, label: string, cls = '', w?: number, h?: number, onTap?: () => void): Btn => {
+    const mk = (x: number, y: number, r: number, bit: number, label: string, cls = '', w?: number, h?: number, onTap?: () => void, skipBind = false): Btn => {
       const e = el(`btn ${cls}`, root);
       const ic = el('ic', e);
       const cd = el('cd', e);
       const lbl = el('lbl', e, label);
-      input.bindButton(e, bit, onTap);
+      if (!skipBind) input.bindButton(e, bit, onTap);
       const b: Btn = { el: e, ic, icon: '', cd, lbl, x, y, r, w, h, last: label, wasReady: true };
       this.all.push(b);
       return b;
@@ -198,21 +199,22 @@ export class Hud {
     this.moves = [
       mk(176, 122, 31, BTN.M1, ''), mk(128, 178, 31, BTN.M2, ''), mk(60, 182, 31, BTN.M3, ''), mk(238, 70, 31, BTN.M4, ''),
     ];
-    this.swaps = [mk(70, 262, 0, BTN.SWAP1, '', 'swap', 112, 54), mk(190, 262, 0, BTN.SWAP2, '', 'swap', 112, 54)];
+    this.swaps = [mk(64, 238, 0, BTN.SWAP1, '', 'swap', 108, 44), mk(178, 238, 0, BTN.SWAP2, '', 'swap', 108, 44)];
     for (const s of this.swaps) el('hp', s.el, '<i></i>');
-    this.stance = mk(246, 152, 28, BTN.STANCE, 'いけ！');
-    this.ball = mk(308, 92, 27, BTN.BALL, '', 'ball');
-    this.ballCycleBtn = mk(364, 92, 20, 0, '切替', 'kbd-btn', undefined, undefined, () => this.onBallCycleButton());
-    this.quickHealBtn = mk(314, 166, 25, 0, '回復', '', undefined, undefined, () => this.onQuickHealButton());
-    this.crouchBtn = mk(374, 166, 22, 0, 'しのび', '', undefined, undefined, () => this.onCrouchButton());
-    this.tacticBtn = mk(374, 166, 22, 0, '作戦', '', undefined, undefined, () => this.onTacticButton());
-    this.linkBtn = mk(312, 228, 26, BTN.LINK, '星晶', 'link-btn');
-    this.assistBtn = mk(374, 228, 22, BTN.ASSIST, '共闘', 'assist-btn');
-    this.photoBtn = mk(72, 0, 18, 0, '📷', 'photo-btn', undefined, undefined, () => this.onPhotoButton());
-    this.lock = mk(236, 236, 22, 0, '', '', undefined, undefined, () => { input.lockPressed = true; });
-    this.rideBtn = mk(314, 166, 28, 0, 'ライド', '', undefined, undefined, () => this.onRideButton());
-    this.rideCycleBtn = mk(314, 230, 22, 0, '切替', '', undefined, undefined, () => this.onRideCycleButton());
-    this.descBtn = mk(244, 48, 26, BTN.DESCEND, '下降');
+    this.stance = mk(246, 148, 26, BTN.STANCE, 'いけ！');
+    this.guardBtn = mk(298, 46, 24, BTN.GUARD, 'ガード', 'guard-btn');
+    this.ball = mk(298, 104, 25, 0, '', 'ball', undefined, undefined, undefined, true);
+    this.ballCycleBtn = mk(300, 314, 18, 0, '切替', 'kbd-btn', undefined, undefined, () => this.onBallCycleButton());
+    this.quickHealBtn = mk(300, 162, 23, 0, '回復', '', undefined, undefined, undefined, true);
+    this.crouchBtn = mk(246, 214, 21, 0, 'しのび', '', undefined, undefined, () => this.onCrouchButton());
+    this.tacticBtn = mk(238, 290, 19, 0, '作戦', '', undefined, undefined, () => this.onTacticButton());
+    this.linkBtn = mk(300, 218, 23, BTN.LINK, '星晶', 'link-btn');
+    this.assistBtn = mk(300, 268, 20, BTN.ASSIST, '共闘', 'assist-btn');
+    this.photoBtn = mk(28, 72, 18, 0, '📷', 'photo-btn', undefined, undefined, () => this.onPhotoButton());
+    this.lock = mk(258, 238, 20, 0, '', '', undefined, undefined, () => { input.lockPressed = true; });
+    this.rideBtn = mk(298, 162, 26, 0, 'ライド', '', undefined, undefined, () => this.onRideButton());
+    this.rideCycleBtn = mk(298, 224, 21, 0, '切替', '', undefined, undefined, () => this.onRideCycleButton());
+    this.descBtn = mk(236, 48, 25, BTN.DESCEND, '下降');
     this.menuBtn = mk(28, 0, 20, 0, '≡', '', undefined, undefined, () => this.onMenuButton());
     this.setIcon(this.atk, iconUrl('icon_attack'));
     this.setIcon(this.dodge, iconUrl('icon_dodge'));
@@ -221,10 +223,10 @@ export class Hud {
     this.setIcon(this.lock, iconUrl('icon_lock'));
     this.setIcon(this.rideBtn, iconUrl('tool_ride'));
 
-    // 長押しホイール（0.35秒長押しでカプセル・回復/補助を選択）
+    // タップで即使用／0.35秒長押しで選択ホイール（誤消費を防ぐため短押しは pointerup で発動）
     this.wheelEl = el('quick-wheel', root);
-    this.attachLongPress(this.ball.el, () => this.openWheel('ball'));
-    this.attachLongPress(this.quickHealBtn.el, () => this.openWheel('heal'));
+    this.bindTapOrLongPress(this.ball.el, () => input.pulseButton(BTN.BALL), () => this.openWheel('ball'));
+    this.bindTapOrLongPress(this.quickHealBtn.el, () => this.onQuickHealButton(), () => this.openWheel('heal'));
 
     this.me = el('me', root);
     this.mePic = document.createElement('img');
@@ -308,16 +310,30 @@ export class Hud {
 
   private lastCtx: HudCtx | null = null;
 
-  private attachLongPress(target: HTMLElement, onHold: () => void): void {
+  private bindTapOrLongPress(target: HTMLElement, onShortTap: () => void, onHold: () => void): void {
     let timer = 0;
-    target.addEventListener('pointerdown', () => {
+    let activeId = -1;
+    let held = false;
+    target.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'touch') { this.inputRef.usingTouch = true; this.inputRef.inputMode = 'touch'; }
+      activeId = e.pointerId;
+      held = false;
+      target.classList.add('down');
       window.clearTimeout(timer);
-      timer = window.setTimeout(() => onHold(), 350);
+      timer = window.setTimeout(() => { held = true; onHold(); }, 350);
+      e.preventDefault();
+      e.stopPropagation();
     });
-    const cancel = (): void => { window.clearTimeout(timer); };
-    target.addEventListener('pointerup', cancel);
-    target.addEventListener('pointercancel', cancel);
-    target.addEventListener('pointerleave', cancel);
+    const finish = (e: PointerEvent, fire: boolean): void => {
+      if (e.pointerId !== activeId) return;
+      activeId = -1;
+      target.classList.remove('down');
+      window.clearTimeout(timer);
+      if (fire && !held) onShortTap();
+    };
+    target.addEventListener('pointerup', (e) => finish(e, true));
+    target.addEventListener('pointercancel', (e) => finish(e, false));
+    target.addEventListener('pointerleave', (e) => finish(e, false));
   }
 
   private openWheel(kind: 'ball' | 'heal'): void {
@@ -349,11 +365,14 @@ export class Hud {
     const U = Math.min(1.5, Math.max(0.78, Math.min(window.innerHeight / 400, window.innerWidth / 760))) * (this.opts.hudScale || 1);
     for (const b of this.all) {
       const s = b.el.style;
-      if (b === this.menuBtn || b === this.photoBtn) {
-        s.right = `calc(${b.x * U}px + var(--sar))`; s.top = `calc(${26 * U}px + var(--sat))`; s.left = 'auto';
+      if (b === this.menuBtn) {
+        s.right = `calc(${b.x * U}px + var(--sar))`; s.top = `calc(${26 * U}px + var(--sat))`; s.left = 'auto'; s.bottom = 'auto';
+        s.transform = 'translate(50%, -50%)';
+      } else if (b === this.photoBtn) {
+        s.right = `calc(${b.x * U}px + var(--sar))`; s.top = `calc(${b.y * U}px + var(--sat))`; s.left = 'auto'; s.bottom = 'auto';
         s.transform = 'translate(50%, -50%)';
       } else {
-        s.right = `calc(${b.x * U}px + var(--sar))`; s.bottom = `calc(${b.y * U}px + var(--sab))`;
+        s.right = `calc(${b.x * U}px + var(--sar))`; s.bottom = `calc(${b.y * U}px + var(--sab))`; s.left = 'auto'; s.top = 'auto';
         s.transform = 'translate(50%, 50%)';
       }
       const w = (b.w ?? b.r * 2) * U, h = (b.h ?? b.r * 2) * U;
@@ -629,12 +648,17 @@ export class Hud {
       this.ballCycleBtn.el.style.display = this.inputRef.usingTouch ? 'none' : 'flex';
       const heals = ctx.heals ?? 0;
       this.quickHealBtn.el.style.display = battle ? 'flex' : 'none';
+      this.guardBtn.el.style.display = battle ? 'flex' : 'none';
       this.tacticBtn.el.style.display = battle ? 'flex' : 'none';
       this.linkBtn.el.style.display = battle ? 'flex' : 'none';
       this.assistBtn.el.style.display = battle ? 'flex' : 'none';
+      this.lock.el.style.display = battle ? 'flex' : 'none';
       this.photoBtn.el.style.display = battle ? 'none' : 'flex';
       this.crouchBtn.el.style.display = !battle && !world.rideSpecies ? 'flex' : 'none';
       if (battle) {
+        const guarding = (act.guardFrames ?? 0) > 0;
+        this.guardBtn.el.classList.toggle('ride-on', guarding);
+        this.setLabel(this.guardBtn, `ガード<span class="sub kbd-hint">; / M</span>`);
         this.setLabel(this.quickHealBtn, `回復<span class="sub">×${heals}</span>`);
         this.quickHealBtn.el.classList.toggle('off', heals <= 0 || act.fainted || act.hp >= act.maxHp);
         const tLbl = world.tactic === 'aggressive' ? 'ガンガン' : world.tactic === 'defensive' ? 'まもり' : '温存';
@@ -662,7 +686,7 @@ export class Hud {
       }
       for (let i = 0; i < 4; i++) {
         const b = this.moves[i], mv = act.moves[i];
-        if (!mv) { b.el.style.display = 'none'; continue; }
+        if (!battle || !mv) { b.el.style.display = 'none'; continue; }
         b.el.style.display = 'flex';
         let effBadge = '';
         if (battle && tg && tg.onField && !tg.fainted && mv.category !== 'status') {
@@ -687,7 +711,7 @@ export class Hud {
       for (let i = 0; i < 2; i++) {
         const b = this.swaps[i];
         const ti = targets[i];
-        if (ti === undefined) { b.el.style.display = 'none'; continue; }
+        if (!battle || ti === undefined) { b.el.style.display = 'none'; continue; }
         const mate = world.actors[side.party[side.tag[ti]]];
         b.el.style.display = 'flex';
         this.setLabel(b, `${mate.species.name}<span class="sub">Lv${mate.level} ${mate.types.map((t) => TYPE_NAMES[t]).join('・')}</span>`);
@@ -915,7 +939,7 @@ export class Hud {
     ctx.save();
     if (rotate) {
       ctx.translate(W * 0.5, W * 0.5);
-      ctx.rotate(camYaw);
+      ctx.rotate(camYaw + Math.PI);
       ctx.translate(-W * 0.5, -W * 0.5);
     }
     ctx.drawImage(this.mmBg, 0, 0);

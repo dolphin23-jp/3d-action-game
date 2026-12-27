@@ -240,14 +240,29 @@ export class Environment {
     const elev = ((a.elev + (b.elev - a.elev) * k) * Math.PI) / 180;
     const az = 0.9 + t * Math.PI * 1.2;
     this.sunDir.set(Math.cos(elev) * Math.sin(az), Math.sin(elev), Math.cos(elev) * Math.cos(az));
-    // シャドウマップのテクセルスナップ（移動時の影エッジちらつきを抑制）
+    // シャドウマップのライト空間テクセルスナップ（移動時の影エッジちらつきを抑制）
     const mapSize = Math.max(256, this.sun.shadow.mapSize.x || 1536);
     const texel = 60 / mapSize;
-    const sfx = snapToTexel(fx, texel);
-    const sfy = snapToTexel(fy, texel);
-    const sfz = snapToTexel(fz, texel);
+    const dLen = Math.hypot(this.sunDir.x, this.sunDir.y, this.sunDir.z) || 1;
+    const lx = this.sunDir.x / dLen, ly = this.sunDir.y / dLen, lz = this.sunDir.z / dLen;
+    // right = normalize(cross(worldUp, sunDir))
+    let rx = lz, ry = 0, rz = -lx;
+    const rLen = Math.hypot(rx, ry, rz) || 1;
+    rx /= rLen; rz /= rLen;
+    // up = cross(sunDir, right)
+    const ux = ly * rz - lz * ry;
+    const uy = lz * rx - lx * rz;
+    const uz = lx * ry - ly * rx;
+    const projR = fx * rx + fy * ry + fz * rz;
+    const projU = fx * ux + fy * uy + fz * uz;
+    const projL = fx * lx + fy * ly + fz * lz;
+    const sr = snapToTexel(projR, texel);
+    const su = snapToTexel(projU, texel);
+    const sfx = rx * sr + ux * su + lx * projL;
+    const sfy = ry * sr + uy * su + ly * projL;
+    const sfz = rz * sr + uz * su + lz * projL;
     this.sun.target.position.set(sfx, sfy, sfz);
-    this.sun.position.set(sfx + this.sunDir.x * 80, sfy + this.sunDir.y * 80, sfz + this.sunDir.z * 80);
+    this.sun.position.set(sfx + lx * 80, sfy + ly * 80, sfz + lz * 80);
     // 草・水の 明るさ（光の 計算を しない 材質に 渡す）
     this.ambient.copy(this.sunColor).multiplyScalar(sunI * 0.26).add(this.c1.copy(this.hemi.color).multiplyScalar(hemiI * 0.3));
     this.sky.scale.setScalar(300);

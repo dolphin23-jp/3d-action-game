@@ -108,6 +108,7 @@ export function openPhotoMode(ctx: {
   onCamera: (cam: { yaw: number; pitch: number; dist: number; offsetY: number; filter?: string } | null) => void;
   onPose: (pose: PhotoPose) => void;
   onShutter: () => void;
+  captureFrame?: (filterCss: string) => string;
   onSaved: (photoId: string) => void;
   onClose: () => void;
 }): void {
@@ -139,7 +140,7 @@ export function openPhotoMode(ctx: {
     </div>`;
   document.body.appendChild(hud);
 
-  let dragging = false, lx = 0, ly = 0;
+  let dragging = false, lx = 0, ly = 0, closed = false;
   const onDown = (e: PointerEvent): void => { dragging = true; lx = e.clientX; ly = e.clientY; };
   const onMove = (e: PointerEvent): void => {
     if (!dragging) return;
@@ -149,16 +150,23 @@ export function openPhotoMode(ctx: {
     applyCam();
   };
   const onUp = (): void => { dragging = false; };
+  const onKey = (e: KeyboardEvent): void => {
+    if (e.key === 'Escape') { e.preventDefault(); cleanup(); }
+  };
   ctx.canvas.addEventListener('pointerdown', onDown);
   window.addEventListener('pointermove', onMove);
   window.addEventListener('pointerup', onUp);
+  window.addEventListener('keydown', onKey);
 
   const cleanup = (): void => {
+    if (closed) return;
+    closed = true;
     ctx.canvas.style.filter = 'none';
     ctx.onCamera(null);
     ctx.canvas.removeEventListener('pointerdown', onDown);
     window.removeEventListener('pointermove', onMove);
     window.removeEventListener('pointerup', onUp);
+    window.removeEventListener('keydown', onKey);
     hud.remove();
     ctx.onClose();
   };
@@ -182,8 +190,27 @@ export function openPhotoMode(ctx: {
     else if (act === 'shutter') {
       ctx.onShutter();
       const id = `ph_${Date.now()}_${ctx.speciesId}`;
+      const fCss = PHOTO_FILTERS[filterIdx].css;
       let dataUrl = '';
-      try { dataUrl = ctx.canvas.toDataURL('image/jpeg', 0.82); } catch { dataUrl = ''; }
+      try {
+        if (ctx.captureFrame) {
+          dataUrl = ctx.captureFrame(fCss);
+        } else if (fCss && fCss !== 'none') {
+          const off = document.createElement('canvas');
+          off.width = ctx.canvas.width;
+          off.height = ctx.canvas.height;
+          const g2 = off.getContext('2d');
+          if (g2) {
+            g2.filter = fCss;
+            g2.drawImage(ctx.canvas, 0, 0);
+            dataUrl = off.toDataURL('image/jpeg', 0.82);
+          } else {
+            dataUrl = ctx.canvas.toDataURL('image/jpeg', 0.82);
+          }
+        } else {
+          dataUrl = ctx.canvas.toDataURL('image/jpeg', 0.82);
+        }
+      } catch { dataUrl = ''; }
       if (dataUrl) {
         await savePhotoBlob({ id, speciesId: ctx.speciesId, dataUrl, createdAt: Date.now() });
         ctx.onSaved(id);
@@ -195,6 +222,7 @@ export function openPhotoMode(ctx: {
 export async function openPhotoAlbum(ctx: {
   save: SaveData;
   onChange: () => void;
+  onClose?: () => void;
 }): Promise<void> {
   if (typeof document === 'undefined') return;
   document.getElementById('album-modal')?.remove();
@@ -215,10 +243,22 @@ export async function openPhotoAlbum(ctx: {
     : '<p class="gm-muted">まだ写真がありません。フォトモードで撮影しましょう！</p>';
   wrap.innerHTML = `<div class="gm-modal"><h3>フォトアルバム（${photos.length} 枚）</h3><div class="gm-photo-grid">${grid}</div><div class="gm-actions"><button class="gm-btn" data-act="close">閉じる</button></div></div>`;
   document.body.appendChild(wrap);
+  let closed = false;
+  const close = (notify = true): void => {
+    if (closed) return;
+    closed = true;
+    window.removeEventListener('keydown', onKey);
+    wrap.remove();
+    if (notify) ctx.onClose?.();
+  };
+  const onKey = (e: KeyboardEvent): void => {
+    if (e.key === 'Escape') { e.preventDefault(); close(true); }
+  };
+  window.addEventListener('keydown', onKey);
   wrap.addEventListener('click', async (e) => {
     const el = (e.target as HTMLElement).closest('button');
     if (!el) return;
-    if (el.getAttribute('data-act') === 'close') { wrap.remove(); return; }
+    if (el.getAttribute('data-act') === 'close') { close(true); return; }
     const cov = el.getAttribute('data-cover');
     const sp = el.getAttribute('data-sp');
     if (cov && sp) {
@@ -230,7 +270,7 @@ export async function openPhotoAlbum(ctx: {
     const del = el.getAttribute('data-del');
     if (del) {
       await deletePhotoBlob(del);
-      wrap.remove();
+      close(false);
       void openPhotoAlbum(ctx);
     }
   });

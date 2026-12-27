@@ -405,6 +405,7 @@ export function buildTerrain(zone: Zone): TerrainView {
     };
     const make = (geo: THREE.BufferGeometry, list: number[], scale: (p: Prop) => number, tall: (p: Prop) => number): THREE.InstancedMesh => {
       const im = new THREE.InstancedMesh(geo, landMat, list.length);
+      im.userData.shared = true;
       list.forEach((pi, k) => { const p = zone.props[pi]; im.setMatrixAt(k, place(p, scale(p), tall(p))); });
       im.instanceMatrix.needsUpdate = true;
       im.computeBoundingSphere();
@@ -469,6 +470,7 @@ export function buildTerrain(zone: Zone): TerrainView {
     zone.placed.forEach((q, i) => { if (g[q.model]) { const l = by.get(q.model) ?? []; l.push(i); by.set(q.model, l); } });
     for (const [model, list] of by) {
       const im = new THREE.InstancedMesh(g[model]!, landMat, list.length);
+      im.userData.shared = true;
       list.forEach((qi, k) => {
         const q = zone.placed[qi];
         quat.setFromAxisAngle(up, (q.rot * Math.PI) / 180);

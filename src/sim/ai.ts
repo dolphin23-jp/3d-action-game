@@ -15,7 +15,7 @@ import type { World } from './world';
 export function aiCreate(seed: number, level: number): AiMem {
   return {
     rng: rngCreate(seed), level, wait: 30 + (seed % 60), strafe: seed % 2 ? 1 : -1, strafeT: 90,
-    seenThreat: -1, homeX: 0, homeZ: 0, wanderX: 0, wanderZ: 0, wanderT: seed % 200,
+    seenThreat: -1, dodgePlan: false, homeX: 0, homeZ: 0, wanderX: 0, wanderZ: 0, wanderT: seed % 200,
   };
 }
 
@@ -97,15 +97,22 @@ export function aiThink(w: World, a: Actor, out: InputFrame): void {
       if (!swapPlan) {
         if (th.id !== m.seenThreat) {
           m.seenThreat = th.id;
-          // この 攻撃を 避けるか どうかを 1 度だけ 決める
+          // この 攻撃を 避けるか どうかを 1 度だけ 決める（strafeT とは独立させる）
           const dodgeP = tactic === 'defensive' ? 0.92 : lvl >= 3 ? 0.85 : 0.55;
-          m.strafeT = rngNext(m.rng) < dodgeP ? -1 : m.strafeT;
+          m.dodgePlan = rngNext(m.rng) < dodgeP;
         }
-        if (m.strafeT === -1 && th.frames <= 8 && a.dodges > 0) {
-          out.buttons |= BTN.DODGE;
-          out.mx = -uz * m.strafe; out.mz = ux * m.strafe;
-          m.strafeT = 60;
-          return;
+        if (m.dodgePlan && th.frames <= 8) {
+          if (a.dodges > 0) {
+            out.buttons |= BTN.DODGE;
+            out.mx = -uz * m.strafe; out.mz = ux * m.strafe;
+            m.dodgePlan = false;
+            return;
+          }
+          if (lvl >= 2 && a.state === 'idle' && (a.guardFrames ?? 0) <= 0) {
+            out.buttons |= BTN.GUARD;
+            m.dodgePlan = false;
+            return;
+          }
         }
       }
     }
@@ -121,8 +128,8 @@ export function aiThink(w: World, a: Actor, out: InputFrame): void {
     return;
   }
 
-  // ── 星晶リンク（Lv2+ / アシストの味方がゲージ満タン時に発動） ──
-  if ((lvl >= 2 || a.isAlly) && !a.isAlly && side.mode === 'tag' && (side.linkGauge ?? 0) >= 100 && d < 20 && a.state === 'idle') {
+  // ── 星晶リンク（Lv2+ のタッグAIがゲージ満タン時に発動） ──
+  if (lvl >= 2 && !a.isAlly && side.mode === 'tag' && (side.linkGauge ?? 0) >= 100 && d < 20 && a.state === 'idle') {
     out.buttons |= BTN.LINK;
     return;
   }
@@ -209,7 +216,7 @@ export function aiThink(w: World, a: Actor, out: InputFrame): void {
           else if (cw === 'sunny' && mv.type === 'fire') bonus *= 1.22;
           else if (cw === 'snow' && (mv.type === 'ice' || mv.type === 'fighting' || mv.type === 'rock' || mv.type === 'steel')) bonus *= 1.2;
           else if (cw === 'sandstorm' && (mv.type === 'rock' || mv.type === 'ground')) bonus *= 1.2;
-          if (myField && myField.kind === mv.type) bonus *= 1.25;
+          if (myField && (myField.kind === mv.type || (myField.kind === 'mist' && mv.type === 'fairy'))) bonus *= 1.25;
           // ブレイク中は高威力技を優先
           if (tg.state === 'break' && mv.power >= 60) bonus *= 1.35;
         }

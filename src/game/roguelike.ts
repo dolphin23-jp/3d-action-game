@@ -87,16 +87,21 @@ export function generateRogueFloor(floor: number, seed: number): RogueFloorDef {
 export function pickRelicChoices(owned: string[], seed: number): string[] {
   const ownedSet = new Set(owned);
   const avail = ROGUE_RELICS.filter((r) => !ownedSet.has(r.id));
-  const src = avail.length >= 3 ? avail : ROGUE_RELICS;
+  if (avail.length === 0) return [];
+  const want = Math.min(3, avail.length);
   const out: string[] = [];
   let k = 0;
-  while (out.length < 3 && k < 50) {
-    const idx = hash2(seed, k++, 313) % src.length;
-    const id = src[idx].id;
+  while (out.length < want && k < 80) {
+    const idx = hash2(seed, k++, 313) % avail.length;
+    const id = avail[idx].id;
     if (!out.includes(id)) out.push(id);
   }
   return out;
 }
+
+const WEATHER_JP: Record<string, string> = {
+  sunny: 'はれ', rain: 'あめ', snow: 'ゆき', sandstorm: 'すなあらし', wind: 'そよかぜ', fog: 'きり',
+};
 
 export type RogueNodeKind = 'battle' | 'elite' | 'camp' | 'merchant';
 
@@ -131,13 +136,13 @@ export function generateFloorChoices(floor: number, seed: number): RogueFloorCho
   }
   const r = hash2(floor, seed, 887) % 3;
   const second: RogueFloorChoice = r === 0
-    ? { kind: 'camp', title: '星灯のキャンプ', desc: '手持ち全員の HP を全回復し、少し賞金を得る。', rewardHint: '全員全回復' }
+    ? { kind: 'camp', title: '星灯のキャンプ', desc: '手持ち全員の HP を全回復して先へ進む。', rewardHint: '全員全回復' }
     : r === 1
-      ? { kind: 'merchant', title: '旅の星晶商人', desc: '賞金を払わず即座にレリックを 1 つ補充できる。', rewardHint: 'レリック即獲得' }
+      ? { kind: 'merchant', title: '旅の星晶商人', desc: '600円でレリックを 1 つ購入できる。', rewardHint: '600円 / レリック' }
       : { kind: 'elite', title: '強敵・精鋭の部屋', desc: '通常より強い相手に挑む。勝利で賞金 1.6 倍！', rewardHint: '賞金 1.6 倍' };
   const third: RogueFloorChoice = r === 1
-    ? { kind: 'camp', title: '星灯のキャンプ', desc: '手持ち全員の HP を全回復し、少し賞金を得る。', rewardHint: '全員全回復' }
-    : { kind: 'merchant', title: '旅の星晶商人', desc: 'ランダムなレリックを 1 つ追加獲得する。', rewardHint: 'レリック即獲得' };
+    ? { kind: 'camp', title: '星灯のキャンプ', desc: '手持ち全員の HP を全回復して先へ進む。', rewardHint: '全員全回復' }
+    : { kind: 'merchant', title: '旅の星晶商人', desc: '600円でレリックを 1 つ購入できる。', rewardHint: '600円 / レリック' };
   return [
     { kind: 'battle', title: `遺跡 ${floor}F 通常戦`, desc: '標準の階層戦。勝利で 3 択レリック。', rewardHint: 'レリック 3 択' },
     second,
@@ -156,6 +161,7 @@ export function openRogueHub(ctx: {
   onStartFloor: (floor: RogueFloorDef, kind?: RogueNodeKind) => void;
   onPickRelic: (relicId: string) => void;
   onReset: () => void;
+  onClose?: () => void;
 }): void {
   if (typeof document === 'undefined') return;
   const old = document.getElementById('rogue-modal');
@@ -191,7 +197,7 @@ export function openRogueHub(ctx: {
         <p>${c.desc}</p>
       </button>`).join('');
     bodyHtml = `
-      <div class="gm-row"><span>最高到達: <b>${ctx.bestFloor}F</b></span><span>現在階層: <b>${cur.floor}F（${cur.weather}）</b></span></div>
+      <div class="gm-row"><span>最高到達: <b>${ctx.bestFloor}F</b></span><span>現在階層: <b>${cur.floor}F（${WEATHER_JP[cur.weather] ?? cur.weather}）</b></span></div>
       <div class="gm-chips">${ownedHtml}</div>
       ${synHtml}
       <div class="gm-card-grid">${branchHtml}</div>
@@ -204,14 +210,22 @@ export function openRogueHub(ctx: {
 
   wrap.innerHTML = `<div class="gm-modal"><h3>星晶ローグライク遺跡</h3>${bodyHtml}</div>`;
   document.body.appendChild(wrap);
+  const cleanup = (): void => {
+    window.removeEventListener('keydown', onKey);
+    wrap.remove();
+  };
+  const onKey = (e: KeyboardEvent): void => {
+    if (e.code === 'Escape') { e.stopPropagation(); cleanup(); ctx.onClose?.(); }
+  };
+  window.addEventListener('keydown', onKey);
   wrap.addEventListener('click', (e) => {
     const el = (e.target as HTMLElement).closest('button');
     if (!el) return;
     const rid = el.getAttribute('data-relic');
-    if (rid) { wrap.remove(); ctx.onPickRelic(rid); return; }
+    if (rid) { cleanup(); ctx.onPickRelic(rid); return; }
     const nk = el.getAttribute('data-node') as RogueNodeKind | null;
     if (nk) {
-      wrap.remove();
+      cleanup();
       const def = nk === 'elite' && !cur.isBoss
         ? { ...cur, label: `精鋭 ${cur.floor}F`, aiLevel: Math.min(3, cur.aiLevel + 1), rewardGold: Math.round(cur.rewardGold * 1.6), enemyParty: cur.enemyParty.map((m) => ({ ...m, level: m.level + 3 })) }
         : cur;
@@ -219,8 +233,8 @@ export function openRogueHub(ctx: {
       return;
     }
     const act = el.getAttribute('data-act');
-    if (act === 'go') { wrap.remove(); ctx.onStartFloor(cur, cur.isBoss ? 'elite' : 'battle'); }
-    else if (act === 'reset') { wrap.remove(); ctx.onReset(); }
-    else if (act === 'close') wrap.remove();
+    if (act === 'go') { cleanup(); ctx.onStartFloor(cur, cur.isBoss ? 'elite' : 'battle'); }
+    else if (act === 'reset') { cleanup(); ctx.onReset(); }
+    else if (act === 'close') { cleanup(); ctx.onClose?.(); }
   });
 }

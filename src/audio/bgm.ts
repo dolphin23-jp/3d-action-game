@@ -104,8 +104,14 @@ export class Bgm {
     this.ducked = on;
     if (!this.cur || !this.ctx || !this.enabled) return;
     const t = this.ctx.currentTime;
-    this.cur.filter.frequency.setTargetAtTime(on ? 900 : 18000, t, 0.12);
-    this.cur.gain.gain.setTargetAtTime(on ? this.volume * 0.48 : this.volume, t, 0.12);
+    const fParam = this.cur.filter.frequency;
+    const gParam = this.cur.gain.gain;
+    fParam.cancelScheduledValues(t);
+    fParam.setValueAtTime(fParam.value, t);
+    fParam.linearRampToValueAtTime(on ? 900 : 18000, t + 0.18);
+    gParam.cancelScheduledValues(t);
+    gParam.setValueAtTime(gParam.value, t);
+    gParam.linearRampToValueAtTime(on ? this.volume * 0.48 : this.volume, t + 0.18);
   }
 
   /** 戦闘の緊張度（0〜1）に応じた再生テンポ変化（1.0 → 1.045） */

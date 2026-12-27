@@ -1,6 +1,7 @@
 /**
  * AI アリーナ：12 の強豪メタチームとの即時シミュレーション対戦・3D AI 観戦・直近 5 戦リプレイ再生。
  */
+import { SPECIES } from '../sim/defs';
 import { simulateBattle } from '../sim/headless';
 import type { PartyMember, WeatherId } from '../sim/state';
 import type { ReplayRecord, SaveData } from './save';
@@ -69,7 +70,7 @@ export function runInstantArenaMatch(
   const team = ARENA_TEAMS[Math.max(0, Math.min(ARENA_TEAMS.length - 1, teamIdx))];
   const p = playerParty.slice(0, 3).map((m) => ({ ...m, hpFrac: 1 }));
   const f = team.party.map((m) => ({ ...m, hpFrac: 1 }));
-  const res = simulateBattle(p, f, 2, team.aiLevel, seed, 240);
+  const res = simulateBattle(p, f, 2, team.aiLevel, seed, 240, team.weather);
   return {
     id: `rp_${seed}_${team.id}`,
     label: `vs ${team.name}`,
@@ -115,7 +116,7 @@ export function decodePartyCode(code: string): PartyMember[] | null {
     if (!Array.isArray(raw) || raw.length === 0 || raw.length > 3) return null;
     const out: PartyMember[] = [];
     for (const r of raw) {
-      if (!r || typeof r.s !== 'string' || !/^[a-z0-9_]{2,32}$/.test(r.s)) return null;
+      if (!r || typeof r.s !== 'string' || !/^[a-z0-9_]{2,32}$/.test(r.s) || !SPECIES[r.s]) return null;
       const lv = typeof r.l === 'number' && Number.isFinite(r.l) ? Math.max(1, Math.min(100, Math.round(r.l))) : 30;
       const m: PartyMember = { species: r.s, level: lv };
       if (typeof r.n === 'string') m.nature = r.n as PartyMember['nature'];
@@ -136,6 +137,7 @@ export function openArenaHub(ctx: {
   onPlay?: (teamIdx: number) => void;
   onChallengeCode?: (party: PartyMember[]) => void;
   onReplay: (rec: ReplayRecord) => void;
+  onClose?: () => void;
 }): void {
   if (typeof document === 'undefined') return;
   const old = document.getElementById('arena-modal');
@@ -154,6 +156,7 @@ export function openArenaHub(ctx: {
         ${ctx.onPlay ? `<button class="gm-btn small primary" data-play="${i}">対戦</button>` : ''}
         <button class="gm-btn small" data-sim="${i}">即時</button>
         <button class="gm-btn small" data-spec="${i}">観戦</button>
+        <button class="gm-btn small" data-spec2="${i}">観戦2×</button>
       </div>
     </div>`).join('');
 
@@ -168,7 +171,7 @@ export function openArenaHub(ctx: {
   const myCode = encodePartyCode(ctx.save.party);
   wrap.innerHTML = `<div class="gm-modal">
     <h3>AI アリーナ＆リプレイ</h3>
-    <div class="gm-row"><span>レート: <b>${rating}</b></span><span>連勝: <b>${streak}</b></span></div>
+    <div class="gm-row"><span>レート: <b id="arena-rating">${rating}</b></span><span>連勝: <b id="arena-streak">${streak}</b></span></div>
     <div class="gm-scroll">${teamsHtml}</div>
     <div class="gm-row" style="gap:6px;flex-wrap:wrap">
       <button class="gm-btn small" data-act="copycode">編成コードをコピー</button>
@@ -179,12 +182,20 @@ export function openArenaHub(ctx: {
     <div class="gm-actions"><button class="gm-btn" data-act="close">閉じる</button></div>
   </div>`;
   document.body.appendChild(wrap);
+  const cleanup = (): void => {
+    window.removeEventListener('keydown', onKey);
+    wrap.remove();
+  };
+  const onKey = (e: KeyboardEvent): void => {
+    if (e.code === 'Escape') { e.stopPropagation(); cleanup(); ctx.onClose?.(); }
+  };
+  window.addEventListener('keydown', onKey);
 
   wrap.addEventListener('click', (e) => {
     const el = (e.target as HTMLElement).closest('button');
     if (!el) return;
     const act = el.getAttribute('data-act');
-    if (act === 'close') { wrap.remove(); return; }
+    if (act === 'close') { cleanup(); ctx.onClose?.(); return; }
     if (act === 'copycode') {
       try { void navigator.clipboard?.writeText(myCode); } catch { /* noop */ }
       const box = document.createElement('div');
@@ -198,15 +209,19 @@ export function openArenaHub(ctx: {
       if (!code) return;
       const party = decodePartyCode(code);
       if (!party) { window.alert('編成コードの形式が正しくありません。'); return; }
-      wrap.remove();
+      cleanup();
       ctx.onChallengeCode(party);
       return;
     }
     const pl = el.getAttribute('data-play');
-    if (pl !== null && ctx.onPlay) { wrap.remove(); ctx.onPlay(Number(pl)); return; }
+    if (pl !== null && ctx.onPlay) { cleanup(); ctx.onPlay(Number(pl)); return; }
     const si = el.getAttribute('data-sim');
     if (si !== null) {
       const rec = ctx.onInstant(Number(si));
+      const rt = wrap.querySelector('#arena-rating');
+      const st = wrap.querySelector('#arena-streak');
+      if (rt) rt.textContent = String(ctx.save.arenaRating ?? 1000);
+      if (st) st.textContent = String(ctx.save.arenaStreak ?? 0);
       const box = document.createElement('div');
       box.className = 'gm-toast';
       box.textContent = `${rec.label}: ${rec.winner === 0 ? '勝利！' : rec.winner === 1 ? '敗北…' : '引き分け'} (${rec.durationSec}秒 / hash:${rec.hash.toString(16)})`;
@@ -214,8 +229,10 @@ export function openArenaHub(ctx: {
       return;
     }
     const sp = el.getAttribute('data-spec');
-    if (sp !== null) { wrap.remove(); ctx.onSpectate(Number(sp), 1); return; }
+    if (sp !== null) { cleanup(); ctx.onSpectate(Number(sp), 1); return; }
+    const sp2 = el.getAttribute('data-spec2');
+    if (sp2 !== null) { cleanup(); ctx.onSpectate(Number(sp2), 2); return; }
     const rp = el.getAttribute('data-rep');
-    if (rp !== null) { const r = replays[Number(rp)]; if (r) { wrap.remove(); ctx.onReplay(r); } }
+    if (rp !== null) { const r = replays[Number(rp)]; if (r) { cleanup(); ctx.onReplay(r); } }
   });
 }
