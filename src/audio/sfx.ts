@@ -234,8 +234,28 @@ export class Sfx {
       const f0 = sig.baseHz * sizeScale * shift;
       const fm = sig.midHz * sizeScale * shift;
       const f1 = sig.endHz * sizeScale * shift;
-      this.tone(sig.wave, f0, fm, sig.dur * 0.6, boss ? 0.18 : 0.11, 0, spatial);
-      this.tone('triangle', fm, f1, sig.dur * 0.8, boss ? 0.14 : 0.09, sig.gap, spatial);
+      const c = this.ctx;
+      if (c && this.enabled && this.volume > 0.001 && c.state === 'running') {
+        const playVib = (typeOsc: OscillatorType, fa: number, fb: number, dur: number, vol: number, delay: number): void => {
+          const t = c.currentTime + delay;
+          const o = c.createOscillator(), g = c.createGain();
+          const lfo = c.createOscillator(), lg = c.createGain();
+          const att = this.connectDest(g, spatial);
+          o.type = typeOsc;
+          o.frequency.setValueAtTime(Math.max(20, fa), t);
+          o.frequency.exponentialRampToValueAtTime(Math.max(20, fb), t + dur);
+          lfo.frequency.setValueAtTime(sig.vibHz, t);
+          lg.gain.setValueAtTime(sig.vibDepth * sizeScale, t);
+          lfo.connect(lg).connect(o.frequency);
+          g.gain.setValueAtTime(vol * this.volume * att, t);
+          g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+          o.connect(g);
+          lfo.start(t); o.start(t);
+          lfo.stop(t + dur + 0.02); o.stop(t + dur + 0.02);
+        };
+        playVib(sig.wave, f0, fm, sig.dur * 0.6, boss ? 0.18 : 0.11, 0);
+        playVib('triangle', fm, f1, sig.dur * 0.8, boss ? 0.14 : 0.09, sig.gap);
+      }
       if (boss) this.burst(0.32, 0.2, 220, 0.02, spatial);
       return;
     }

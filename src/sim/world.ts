@@ -115,6 +115,12 @@ export class World {
     return this.relics.has(id);
   }
 
+  hasSynergy(id: 'syn_destroyer' | 'syn_fortress' | 'syn_phantom'): boolean {
+    if (id === 'syn_destroyer') return this.relics.has('relic_atk') && this.relics.has('relic_poise');
+    if (id === 'syn_fortress') return this.relics.has('relic_def') && this.relics.has('relic_regen');
+    return this.relics.has('relic_crit') && this.relics.has('relic_dodge');
+  }
+
   constructor(cfg: WorldConfig) {
     this.seed = cfg.seed;
     this.rng = rngCreate(cfg.seed);
@@ -380,6 +386,7 @@ export class World {
       }
     } else {
       a.nightSleeping = false;
+      if (!a.ai) a.ai = aiCreate(rngInt(this.rng, 1, 0x7fffffff), Math.max(1, s.aiLevel || 2));
       aiThink(this, a, inp);
     }
     a.pressed = inp.buttons & ~a.prevButtons;
@@ -518,6 +525,7 @@ export class World {
       let hit = false;
       for (const e of this.actors) {
         if (!this.alive(e) || !this.hostile(a, e)) continue;
+        if (!this.isEngaged(e) && dist(a.x, a.z, e.x, e.z) > 22) continue;
         this.boost(e, 'atk', -1);
         hit = true;
       }
@@ -550,6 +558,10 @@ export class World {
     if (foe.poise <= 0 && foe.state !== 'break') {
       foe.state = 'break'; foe.t = 0; foe.attack = null;
       this.events.push({ t: 'break', id: foe.id });
+      if (act.ability === 'break_rush') {
+        s.swapCd = 0;
+        this.events.push({ t: 'ability', id: act.id, ability: 'break_rush', label: ABILITY_DEFS.break_rush.name });
+      }
     }
     // 味方全員を少し回復
     for (const id of s.party) {
@@ -630,6 +642,7 @@ export class World {
       this.addStatus(a, 'frz', 55);
       this.boost(a, 'spe', -1);
     } else if (h.kind === 'web') {
+      this.addStatus(a, 'par', 45);
       this.boost(a, 'spe', -1);
     }
   }
@@ -734,7 +747,7 @@ export class World {
     const cdStep = a.cdRate * (a.status === 'par' ? 0.8 : 1) * comboCdMul * relicCdMul * weatherAbMul;
     for (let i = 0; i < a.cd.length; i++) if (a.cd[i] > 0) a.cd[i] = Math.max(0, a.cd[i] - cdStep);
     if (a.dodges < TUNE.dodgeCharges) {
-      a.dodgeRegen += a.cdRate * (isPlayer && this.hasRelic('relic_dodge') ? 1.25 : 1);
+      a.dodgeRegen += a.cdRate * (isPlayer && this.hasRelic('relic_dodge') ? (this.hasSynergy('syn_phantom') ? 1.4 : 1.25) : 1);
       if (a.dodgeRegen >= TUNE.dodgeRegen) { a.dodgeRegen = 0; a.dodges++; }
     }
     if (a.invul > 0) a.invul--;
@@ -787,10 +800,16 @@ export class World {
         this.events.push({ t: 'heal', id: a.id, amount: amt });
       }
       if (isPlayer && this.hasRelic('relic_regen') && a.hp < a.maxHp && this.frame % 240 === 0) {
-        const amt = Math.max(1, Math.floor(a.maxHp * 0.05));
+        const amt = Math.max(1, Math.floor(a.maxHp * (this.hasSynergy('syn_fortress') ? 0.07 : 0.05)));
         a.hp = Math.min(a.maxHp, a.hp + amt);
         this.events.push({ t: 'heal', id: a.id, amount: amt });
       }
+    }
+
+    // 全モンスター標準のガード／ジャストガード
+    if (this.mode === 'battle' && a.state === 'idle' && (a.pressed & BTN.GUARD) && (a.guardFrames ?? 0) <= 0) {
+      a.guardFrames = 26;
+      a.justGuardWindow = 12;
     }
 
     // 押した ボタンを 先行うけつけに 入れる
@@ -845,6 +864,7 @@ export class World {
     let m = len(inp.mx, inp.mz);
     if (m < 0.05) return;
     let nx = inp.mx / m, nz = inp.mz / m;
+    if ((a.guardFrames ?? 0) > 0) m *= 0.35;
     // こんらん：移動方向がゆらぐ
     if (a.status === 'cnf') {
       const wob = sinDeg((this.frame * 7 + a.id * 43) % 360) * 0.65;
@@ -1040,6 +1060,10 @@ export class World {
       this.events.push({ t: 'fieldZone', kind: sh.fieldKind, x: a.x, z: a.z, radius: sh.radius });
     } else if (sh.kind === 'guard') {
       a.guardFrames = Math.max(a.guardFrames ?? 0, sh.frames);
+      a.justGuardWindow = Math.max(a.justGuardWindow ?? 0, 14);
+      for (const ef of m.effects ?? []) {
+        if (ef.kind === 'boost' && ef.who === 'self') this.boost(a, ef.stat, ef.stages);
+      }
     } else if (sh.kind === 'self') {
       for (const ef of m.effects ?? []) {
         if (ef.kind === 'heal') {
@@ -1119,12 +1143,14 @@ export class World {
 
     // ガード／ジャストガード判定（ガード不可技・怒りボス大技はジャストガードか回避のみ有効）
     const isUnblockable = !!m.unblockable || (att.boss && !!att.enraged && m.power >= 90);
+    let normalGuarded = false;
     if ((def.guardFrames ?? 0) > 0 && m.category !== 'status') {
       const just = (def.justGuardWindow ?? 0) > 0;
       if (!isUnblockable || just) {
         const ds = this.sides[def.side];
         this.events.push({ t: 'guard', id: def.id, just });
         if (just) {
+          if (this.sides[def.side].mode === 'herd' && !def.engaged) this.engageGroup(def);
           def.counterT = TUNE.justDodgeCounterFrames;
           ds.linkGauge = Math.min(100, (ds.linkGauge ?? 0) + 18);
           if (att.state !== 'break') {
@@ -1133,10 +1159,15 @@ export class World {
             if (att.poise <= 0) {
               att.state = 'break'; att.t = 0; att.attack = null; att.combo = 0;
               this.events.push({ t: 'break', id: att.id });
+              if (def.ability === 'break_rush') {
+                ds.swapCd = 0;
+                this.events.push({ t: 'ability', id: def.id, ability: 'break_rush', label: ABILITY_DEFS.break_rush.name });
+              }
             }
           }
           return;
         }
+        normalGuarded = true;
       }
     }
 
@@ -1150,14 +1181,14 @@ export class World {
       return;
     }
     if (def.ability === 'water_absorb' && m.type === 'water') {
-      const heal = Math.max(1, Math.floor(def.maxHp * 0.14));
+      const heal = Math.max(1, Math.floor(def.maxHp * 0.12));
       def.hp = Math.min(def.maxHp, def.hp + heal);
       this.events.push({ t: 'heal', id: def.id, amount: heal });
       this.events.push({ t: 'ability', id: def.id, ability: 'water_absorb', label: ABILITY_DEFS.water_absorb.name });
       return;
     }
     if (def.ability === 'volt_absorb' && m.type === 'electric') {
-      const heal = Math.max(1, Math.floor(def.maxHp * 0.14));
+      const heal = Math.max(1, Math.floor(def.maxHp * 0.12));
       def.hp = Math.min(def.maxHp, def.hp + heal);
       this.events.push({ t: 'heal', id: def.id, amount: heal });
       this.events.push({ t: 'ability', id: def.id, ability: 'volt_absorb', label: ABILITY_DEFS.volt_absorb.name });
@@ -1184,11 +1215,13 @@ export class World {
       return;
     }
 
-    const critBonus = (att.side === 0 && att.bond >= 40 ? 0.05 : 0) + (isPlayerAtt && this.hasRelic('relic_crit') ? 0.10 : 0);
+    const isStatusZero = m.category === 'status' && m.power === 0;
+    const critBonus = (att.side === 0 && att.bond >= 40 ? 0.05 : 0)
+      + (isPlayerAtt && this.hasRelic('relic_crit') ? (this.hasSynergy('syn_phantom') ? 0.18 : 0.10) : 0);
     const critP = TUNE.critChance + critBonus;
-    const critRoll = def.state === 'break' ? 0 : rngNext(this.rng);
-    const crit = def.state === 'break' || critRoll < critP;
-    const bondCrit = def.state !== 'break' && crit && critRoll >= TUNE.critChance && att.bond >= 40;
+    const critRoll = isStatusZero ? 1 : def.state === 'break' ? 0 : rngNext(this.rng);
+    const crit = !isStatusZero && (def.state === 'break' || critRoll < critP);
+    const bondCrit = !isStatusZero && def.state !== 'break' && crit && critRoll >= TUNE.critChance && att.bond >= 40;
     const phys = m.category === 'physical';
     const isContact = m.shape.kind === 'arc' || m.shape.kind === 'dash';
     let A = (phys ? att.stats.atk : att.stats.spa) * stageMul(phys ? att.boosts.atk : att.boosts.spa);
@@ -1196,7 +1229,7 @@ export class World {
 
     const lvDiff = att.level - def.level;
     const effLv = Math.abs(lvDiff) > 22 ? def.level + (lvDiff > 0 ? 22 + (lvDiff - 22) * 0.45 : -22 + (lvDiff + 22) * 0.45) : att.level;
-    let dmg = Math.floor(Math.floor((Math.floor((2 * Math.max(1, effLv)) / 5 + 2) * m.power * A) / Math.max(1, D)) / 50) + 2;
+    let dmg = isStatusZero ? 0 : Math.floor(Math.floor((Math.floor((2 * Math.max(1, effLv)) / 5 + 2) * m.power * A) / Math.max(1, D)) / 50) + 2;
     let mul = (85 + rngInt(this.rng, 0, 15)) / 100;
     if (crit) mul *= TUNE.critMul * (att.ability === 'sniper_eye' ? 1.25 : 1);
     if (att.types.includes(m.type)) mul *= att.ability === 'adaptability' ? 1.75 : TUNE.stab;
@@ -1209,7 +1242,7 @@ export class World {
       if (fz.kind === 'electric' && m.type === 'electric') mul *= 1.25;
       if (fz.kind === 'grass' && m.type === 'grass') mul *= 1.25;
       if (fz.kind === 'psychic' && m.type === 'psychic') mul *= 1.25;
-      if (fz.kind === 'mist' && m.type === 'dragon') mul *= 0.75;
+      if (fz.kind === 'mist' && m.type === 'dragon') mul *= 0.5;
     }
 
     // 夜の生態ボーナス（ゴースト・あく・むし・フェアリー）
@@ -1218,28 +1251,30 @@ export class World {
     }
 
     // 天候＆状態異常コンボ（決定論的コンボ）
-    if (def.status === 'brn' && m.type === 'water') {
-      mul *= 1.3; combo = '蒸発コンボ！'; def.status = null; def.statusResist = TUNE.statusResistFrames;
-    } else if (def.status === 'brn' && (m.type === 'grass' || m.type === 'flying')) {
-      mul *= 1.25; combo = '烈風炎上！';
-    } else if (def.status === 'par' && m.type === 'fire') {
-      mul *= 1.3; combo = '過負荷爆発！'; def.status = null; def.statusResist = TUNE.statusResistFrames; comboPoiseBonus += 12;
-    } else if (def.status === 'par' && m.type === 'water') {
-      mul *= 1.25; combo = '通電水流！';
-    } else if (def.status === 'psn' && m.type === 'fire') {
-      mul *= 1.3; combo = '毒霧爆燃！'; def.status = null; def.statusResist = TUNE.statusResistFrames;
-    } else if (def.status === 'frz' && m.type === 'fire') {
-      mul *= 1.35; combo = '融解爆発！'; def.status = null; def.statusResist = TUNE.statusResistFrames; comboPoiseBonus += 12;
-    } else if (def.status === 'slp') {
-      mul *= 1.35; combo = 'ねおき直撃！'; def.status = null; def.statusResist = TUNE.statusResistFrames;
-    } else if (cw === 'snow' && (m.type === 'fighting' || m.type === 'rock' || m.type === 'steel')) {
-      mul *= 1.18; combo = '氷雪粉砕！'; comboPoiseBonus += 10;
-    } else if (cw === 'rain' && m.type === 'electric') {
-      mul *= 1.18; combo = '豪雨雷撃！'; comboPoiseBonus += 8;
-    } else if (cw === 'sandstorm' && (m.type === 'rock' || m.type === 'ground')) {
-      mul *= 1.18; combo = '砂塵粉砕！'; comboPoiseBonus += 8;
+    if (!isStatusZero) {
+      if (def.status === 'brn' && m.type === 'water') {
+        mul *= 1.3; combo = '蒸発コンボ！'; def.status = null; def.statusResist = TUNE.statusResistFrames;
+      } else if (def.status === 'brn' && (m.type === 'grass' || m.type === 'flying')) {
+        mul *= 1.25; combo = '烈風炎上！';
+      } else if (def.status === 'par' && m.type === 'fire') {
+        mul *= 1.3; combo = '過負荷爆発！'; def.status = null; def.statusResist = TUNE.statusResistFrames; comboPoiseBonus += 12;
+      } else if (def.status === 'par' && m.type === 'water') {
+        mul *= 1.25; combo = '通電水流！';
+      } else if (def.status === 'psn' && m.type === 'fire') {
+        mul *= 1.3; combo = '毒霧爆燃！'; def.status = null; def.statusResist = TUNE.statusResistFrames;
+      } else if (def.status === 'frz' && m.type === 'fire') {
+        mul *= 1.35; combo = '融解爆発！'; def.status = null; def.statusResist = TUNE.statusResistFrames; comboPoiseBonus += 12;
+      } else if (def.status === 'slp') {
+        mul *= 1.35; combo = 'ねおき直撃！'; def.status = null; def.statusResist = TUNE.statusResistFrames;
+      } else if (cw === 'snow' && (m.type === 'fighting' || m.type === 'rock' || m.type === 'steel')) {
+        mul *= 1.18; combo = '氷雪粉砕！'; comboPoiseBonus += 10;
+      } else if (cw === 'rain' && m.type === 'electric') {
+        mul *= 1.18; combo = '豪雨雷撃！'; comboPoiseBonus += 8;
+      } else if (cw === 'sandstorm' && (m.type === 'rock' || m.type === 'ground')) {
+        mul *= 1.18; combo = '砂塵粉砕！'; comboPoiseBonus += 8;
+      }
     }
-    const isCounter = att.counterT > 0 && m.category !== 'status';
+    const isCounter = !isStatusZero && att.counterT > 0 && m.category !== 'status';
     if (isCounter) {
       att.counterT = 0;
       mul *= 1.22;
@@ -1247,7 +1282,7 @@ export class World {
     }
 
     // 攻撃側とくせい
-    if (att.ability === 'counter_soul' && att.attack?.slot === -2) mul *= 1.4;
+    if (att.ability === 'counter_soul' && inst.slot === -2) mul *= 1.4;
     if (att.ability === 'technician' && m.power <= 50) mul *= 1.25;
     if (att.ability === 'tough_claws' && isContact) mul *= 1.2;
     if (att.ability === 'flash_fire' && att.flashFire && m.type === 'fire') mul *= 1.25;
@@ -1258,12 +1293,12 @@ export class World {
     }
 
     // 防御側とくせい・天候・ガード軽減
-    if ((def.guardFrames ?? 0) > 0 && !isUnblockable) mul *= 0.25;
+    if (normalGuarded) mul *= 0.25;
     if (cw === 'snow' && def.types.includes('ice')) mul *= 0.84;
     if (cw === 'sandstorm' && def.types.includes('rock') && !phys) mul *= 0.84;
     if (def.ability === 'thick_fat' && (m.type === 'fire' || m.type === 'ice')) mul *= 0.65;
 
-    // もちもの・レリック補正
+    // もちもの・レリック・シナジー補正
     if (phys && att.heldItem === 'power_band') mul *= 1.15;
     if (!phys && att.heldItem === 'wise_glasses') mul *= 1.15;
     if (phys && att.heldItem === 'choice_band') mul *= 1.35;
@@ -1278,61 +1313,66 @@ export class World {
       if (phys && this.hasRelic('relic_atk')) mul *= 1.18;
       if (!phys && this.hasRelic('relic_spa')) mul *= 1.18;
       if (def.boss && this.hasRelic('relic_boss')) mul *= 1.22;
+      if (this.hasSynergy('syn_destroyer')) mul *= 1.15;
     }
-    if (isPlayerDef && this.hasRelic('relic_def')) mul *= 0.85;
+    if (isPlayerDef && this.hasRelic('relic_def')) mul *= this.hasSynergy('syn_fortress') ? 0.765 : 0.85;
     if (phys && att.status === 'brn') mul *= 0.5;
-    dmg = Math.max(1, Math.floor(dmg * mul));
+    dmg = isStatusZero ? 0 : Math.max(1, Math.floor(dmg * mul));
 
     // コンボ＆星晶リンクゲージ加算
-    attSide.comboHits = (attSide.comboHits ?? 0) + 1;
-    attSide.comboTimer = 210;
+    if (!isStatusZero) {
+      attSide.comboHits = (attSide.comboHits ?? 0) + 1;
+      attSide.comboTimer = 210;
+    }
     const linkAdd = (crit || eff > 1 || combo ? 18 : 10) * (isPlayerAtt && this.hasRelic('relic_link') ? 1.5 : 1);
     attSide.linkGauge = Math.min(100, (attSide.linkGauge ?? 0) + linkAdd);
 
-    // 不屈の芯／きあいのタスキ／絆の根性（HP 1 耐え）
-    if (def.ability === 'sturdy' && !def.sturdyUsed && def.hp >= def.maxHp * 0.95 && def.hp - dmg <= 0) {
-      dmg = Math.max(1, def.hp - 1);
-      def.hp = 1; def.sturdyUsed = true;
-      this.events.push({ t: 'hit', from: att.id, to: def.id, dmg, eff, crit, x: def.x, z: def.z, type: m.type, combo });
-      this.events.push({ t: 'ability', id: def.id, ability: 'sturdy', label: ABILITY_DEFS.sturdy.name });
-    } else if (def.heldItem === 'focus_sash' && !def.sashUsed && def.hp >= def.maxHp * 0.85 && def.hp - dmg <= 0) {
-      dmg = Math.max(1, def.hp - 1);
-      def.hp = 1; def.sashUsed = true;
-      this.events.push({ t: 'hit', from: att.id, to: def.id, dmg, eff, crit, x: def.x, z: def.z, type: m.type, combo });
-      this.events.push({ t: 'sash', id: def.id });
-    } else if (def.side === 0 && def.bond >= 90 && !def.bondUsed && def.hp > 1 && def.hp - dmg <= 0) {
-      dmg = Math.max(1, def.hp - 1);
-      def.hp = 1; def.bondUsed = true;
-      this.events.push({ t: 'hit', from: att.id, to: def.id, dmg, eff, crit, x: def.x, z: def.z, type: m.type, combo });
-      this.events.push({ t: 'bond', id: def.id, kind: 'endure' });
-    } else {
-      def.hp = Math.max(0, def.hp - dmg);
-      this.events.push({ t: 'hit', from: att.id, to: def.id, dmg, eff, crit, x: def.x, z: def.z, type: m.type, combo });
-    }
-    if (bondCrit) this.events.push({ t: 'bond', id: att.id, kind: 'crit' });
+    if (!isStatusZero) {
+      // 不屈の芯／きあいのタスキ／絆の根性（HP 1 耐え）
+      if (def.ability === 'sturdy' && !def.sturdyUsed && def.hp >= def.maxHp * 0.95 && def.hp - dmg <= 0) {
+        dmg = Math.max(1, def.hp - 1);
+        def.hp = 1; def.sturdyUsed = true;
+        this.events.push({ t: 'hit', from: att.id, to: def.id, dmg, eff, crit, x: def.x, z: def.z, type: m.type, combo });
+        this.events.push({ t: 'ability', id: def.id, ability: 'sturdy', label: ABILITY_DEFS.sturdy.name });
+      } else if (def.heldItem === 'focus_sash' && !def.sashUsed && def.hp >= def.maxHp * 0.85 && def.hp - dmg <= 0) {
+        dmg = Math.max(1, def.hp - 1);
+        def.hp = 1; def.sashUsed = true;
+        this.events.push({ t: 'hit', from: att.id, to: def.id, dmg, eff, crit, x: def.x, z: def.z, type: m.type, combo });
+        this.events.push({ t: 'sash', id: def.id });
+      } else if (def.side === 0 && def.bond >= 90 && !def.bondUsed && def.hp > 1 && def.hp - dmg <= 0) {
+        dmg = Math.max(1, def.hp - 1);
+        def.hp = 1; def.bondUsed = true;
+        this.events.push({ t: 'hit', from: att.id, to: def.id, dmg, eff, crit, x: def.x, z: def.z, type: m.type, combo });
+        this.events.push({ t: 'bond', id: def.id, kind: 'endure' });
+      } else {
+        def.hp = Math.max(0, def.hp - dmg);
+        this.events.push({ t: 'hit', from: att.id, to: def.id, dmg, eff, crit, x: def.x, z: def.z, type: m.type, combo });
+      }
+      if (bondCrit) this.events.push({ t: 'bond', id: att.id, kind: 'crit' });
 
-    // 吸血レリック
-    if (isPlayerAtt && this.hasRelic('relic_vamp') && att.hp < att.maxHp) {
-      const vamp = Math.max(1, Math.floor(dmg * 0.1));
-      att.hp = Math.min(att.maxHp, att.hp + vamp);
-    }
+      // 吸血レリック
+      if (isPlayerAtt && this.hasRelic('relic_vamp') && att.hp < att.maxHp) {
+        const vamp = Math.max(1, Math.floor(dmg * 0.1));
+        att.hp = Math.min(att.maxHp, att.hp + vamp);
+      }
 
-    // 接触反射とくせい
-    if (isContact && att.hp > 1) {
-      if (def.ability === 'static_body') this.addStatus(att, 'par', 35);
-      if (def.ability === 'flame_body') this.addStatus(att, 'brn', 35);
-      if (def.ability === 'poison_point') this.addStatus(att, 'psn', 35);
-    }
+      // 接触反射とくせい
+      if (isContact && att.hp > 1) {
+        if (def.ability === 'static_body') this.addStatus(att, 'par', 35);
+        if (def.ability === 'flame_body') this.addStatus(att, 'brn', 35);
+        if (def.ability === 'poison_point') this.addStatus(att, 'psn', 35);
+      }
 
-    // いのちのしずく：攻撃成功時に HP を 6% 消費（HP 1 未満にはならない）
-    if (att.heldItem === 'life_orb' && att.hp > 1) {
-      att.hp = Math.max(1, att.hp - Math.max(1, Math.floor(att.maxHp * 0.06)));
+      // いのちのしずく：攻撃成功時に HP を 6% 消費（HP 1 未満にはならない）
+      if (att.heldItem === 'life_orb' && att.hp > 1) {
+        att.hp = Math.max(1, att.hp - Math.max(1, Math.floor(att.maxHp * 0.06)));
+      }
     }
 
     if (def.hp <= 0) { this.faint(def); return; }
 
     // ヌシ部位破壊（破壊すると封印技が1つ使えなくなり体勢を大きく削る）
-    if (def.boss && def.bossPart && !def.bossPart.broken) {
+    if (!isStatusZero && def.boss && def.bossPart && !def.bossPart.broken) {
       def.bossPart.hp = Math.max(0, def.bossPart.hp - dmg);
       if (def.bossPart.hp <= 0) {
         def.bossPart.broken = true;
@@ -1364,19 +1404,26 @@ export class World {
     // 追加の 効果
     for (const ef of m.effects ?? []) {
       if (ef.kind === 'status') {
-        const bMul = isPlayerAtt && this.hasRelic('relic_status') ? 1.45 : 1;
+        const bMul = (isPlayerAtt && this.hasRelic('relic_status') ? 1.45 : 1) * (normalGuarded ? 0.35 : 1);
         this.addStatus(def, ef.status, Math.round(ef.build * bMul));
-      } else if (ef.kind === 'boost') this.boost(ef.who === 'self' ? att : def, ef.stat, ef.stages);
+      } else if (ef.kind === 'boost') {
+        this.boost(ef.who === 'self' ? att : def, ef.stat, ef.stages);
+      } else if (ef.kind === 'heal' && dmg > 0 && att.hp < att.maxHp) {
+        const hAmt = Math.max(1, Math.min(att.maxHp - att.hp, Math.floor(Math.max(dmg, att.maxHp * 0.25) * ef.frac)));
+        att.hp += hAmt;
+        this.events.push({ t: 'heal', id: att.id, amount: hAmt });
+      }
     }
 
     // 体勢（弱点ブレイクボーナス：ばつぐん時は ×1.35、雨＋電気コンボ・カウンター・5連コンボ・こおり2倍削り・鉄壁の体幹）
-    if (def.state !== 'break') {
+    if (!isStatusZero && def.state !== 'break') {
       let cut = (m.poise + comboPoiseBonus) * eff * (eff > 1 ? 1.35 : 1);
       if (cw === 'rain' && m.type === 'electric') cut *= 1.3;
       if (def.status === 'frz') cut *= 2.0;
       if ((attSide.comboHits ?? 0) >= 5) cut *= 1.1;
-      if (isPlayerAtt && this.hasRelic('relic_poise')) cut *= 1.25;
+      if (isPlayerAtt && this.hasRelic('relic_poise')) cut *= this.hasSynergy('syn_destroyer') ? 1.4 : 1.25;
       if (isCounter) cut *= 1.35;
+      if (normalGuarded) cut *= 0.35;
       if (def.breakResist > 0) cut *= TUNE.breakResistMul;
       if (def.ability === 'iron_stance') cut *= 0.75;
       if (def.heldItem === 'focus_charm') cut *= 0.75;
@@ -1391,8 +1438,8 @@ export class World {
         }
         return;
       }
-      // のけぞり（大型と、のけぞらない 技の 最中は 止まらない）
-      const armored = def.boss || (def.state === 'attack' && def.attack?.move.armor);
+      // のけぞり（大型・通常ガード中・サイコフィールド中と、のけぞらない 技の 最中は 止まらない）
+      const armored = def.boss || normalGuarded || fz?.kind === 'psychic' || (def.state === 'attack' && def.attack?.move.armor);
       if (!armored && def.staggerImmune <= 0 && def.state !== 'dodge' && def.state !== 'enter'
         && (m.poise >= TUNE.staggerPoise || this.sides[def.side].mode === 'herd')) {
         def.state = 'stagger'; def.t = 0; def.attack = null; def.combo = 0;
@@ -1561,8 +1608,8 @@ export class World {
         const a = catchValue(t.species.catchRate, t.hp, t.maxHp, effBonus, t.status, t.state === 'break', behind || stealth);
         b.chance = shakeChance(a);
         b.phase = 'shake'; b.t = 0; b.shakes = 0; b.x = t.x; b.z = t.z;
-        t.onField = false; t.attack = null; t.combo = 0; t.moving = 0;
         if (!t.engaged) this.engageGroup(t);
+        t.onField = false; t.attack = null; t.combo = 0; t.moving = 0;
         this.events.push({ t: 'ballIn', ball: b.id, target: t.id, behind, stealth });
         continue;
       }
@@ -1836,6 +1883,7 @@ export class World {
     const ps = this.sides[0];
     const a = this.actors[ps.party[index]];
     if (!a) return false;
+    const before = a.hp;
     if (revive) {
       if (!a.fainted) return false;
       a.fainted = false; a.hp = Math.max(1, Math.floor(a.maxHp * frac)); a.poise = a.maxPoise;
@@ -1845,7 +1893,7 @@ export class World {
       if (a.fainted || a.hp >= a.maxHp) return false;
       a.hp = Math.min(a.maxHp, a.hp + Math.ceil(a.maxHp * frac));
     }
-    this.events.push({ t: 'heal', id: a.id, amount: 0 });
+    this.events.push({ t: 'heal', id: a.id, amount: Math.max(1, Math.round(a.hp - before)) });
     return true;
   }
 
@@ -1911,10 +1959,17 @@ export class World {
       } else {
         // 補った 1 体が そのまま 出る
         const inc = this.actors[s.party[s.tag[s.active]]];
+        if (inc.isAlly) { inc.isAlly = false; inc.assistTimer = 0; }
+        if (s.allyActorId === inc.id) s.allyActorId = -1;
+        inc.lockedMoveSlot = undefined; inc.attack = null; inc.buf = 0;
         inc.onField = true; inc.x = a.x; inc.z = a.z; inc.fx = a.fx; inc.fz = a.fz;
         inc.state = 'enter'; inc.t = 0; inc.prevButtons = a.prevButtons;
         a.onField = false;
         this.events.push({ t: 'swap', side: s.id, from: a.id, to: inc.id, just: false, misread: false });
+        this.triggerEnterAbility(inc);
+        for (const h of this.hazards) {
+          if (h.side !== inc.side && dist(inc.x, inc.z, h.x, h.z) <= h.radius + inc.radius) this.applyHazard(inc, h);
+        }
       }
       s.swapCd = 0;
     }
@@ -2289,10 +2344,12 @@ export class World {
   private engageGroup(e: Actor): void {
     const firstEngaged = !this.battleEnterAbilityDone;
     let leadFoeTriggered = false;
+    let bossJoined = false;
     for (const o of this.actors) {
       if (o.side !== e.side || !this.alive(o) || o.engaged) continue;
       if (o === e || (o.group === e.group && e.group >= 0 && dist(o.x, o.z, e.x, e.z) < 30)) {
         o.engaged = true; o.returning = false; o.nightSleeping = false;
+        if (o.boss) bossJoined = true;
         this.events.push({ t: 'engage', id: o.id });
         if (!leadFoeTriggered && (o === e || o.boss)) {
           leadFoeTriggered = true;
@@ -2300,6 +2357,7 @@ export class World {
         }
       }
     }
+    if (bossJoined && this.mode === 'battle') this.summonAssist(0, true);
     if (firstEngaged) {
       this.battleEnterAbilityDone = true;
       const pLead = this.playerActive();

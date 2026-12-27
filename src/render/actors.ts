@@ -238,10 +238,12 @@ export class ModelView {
   /** 納品された モデルが 浮いている（浮く 高さは モデルに 入っている。ふわふわ 上下だけ 足す） */
   floats = false;
   mats: THREE.MeshToonMaterial[] = [];
+  private ownedMats: THREE.Material[] = [];
   /** 近くで 描く 形（輪郭線つき）と、遠くで 描く 軽い 形 */
   private full: THREE.Object3D[] = [];
   private low: THREE.Object3D[] = [];
   private far = false;
+  wasFar = false;
   height: number;
   hover: number;
   flash = 0;
@@ -273,11 +275,31 @@ export class ModelView {
     if (geo) {
       const mat = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonGradient() });
       this.mats.push(mat);
+      this.ownedMats.push(mat);
       const mesh = new THREE.Mesh(geo, mat);
       mesh.castShadow = true;
       this.body.add(mesh, new THREE.Mesh(geo, outlineMat));
     }
     this.group.add(this.body);
+  }
+
+  /** インスタンス固有の複製材質と AnimationMixer キャッシュを解放 */
+  dispose(): void {
+    if (this.mixer) {
+      this.mixer.stopAllAction();
+      this.mixer.uncacheRoot(this.group);
+      this.mixer = null;
+    }
+    for (const m of this.ownedMats) m.dispose();
+    this.ownedMats.length = 0;
+    this.mats.length = 0;
+  }
+
+  /** 放牧モンスターなど簡易表示時の AnimationMixer 更新 */
+  stepMixerOnly(dt: number): void {
+    if (!this.mixer) return;
+    if (this.curClip !== 'move' && this.hasClip('move')) this.playClip('move', 0.85, 0.2);
+    this.mixer.update(Math.min(dt, 0.05));
   }
 
   /** 納品された モデルを 登録する（その 種族は、これ以後 仮モデルの かわりに これで 出る） */
@@ -452,6 +474,7 @@ export class ModelView {
   static forSpecies(sp: SpeciesDef): ModelView {
     const d = delivered.get(sp.id);
     if (d) {
+      d.lastUsed = ++modelTick;
       // 表示の 高さは サイズクラスに 合わせる（図鑑の 高さとは 別。小さい 種族も 操作しやすい 大きさに）
       // 浮いている 種族は、体の 大きさ（いちばん 下から 上まで）を 合わせ、浮く 高さは そのぶん 上に 足す
       const H = SIZE_HEIGHT[sp.size];
@@ -496,6 +519,7 @@ export class ModelView {
           mat.customProgramCacheKey = src.customProgramCacheKey;
           mat.defines = { ...src.defines };
           if (tint !== undefined) mat.color.multiply(new THREE.Color(tint));
+          this.ownedMats.push(mat);
         }
         own.set(src, mat);
         this.mats.push(mat);
@@ -838,6 +862,10 @@ export class ModelView {
           clip = this.pickClip('orbit_cast', 'antler_rear', 'skill_spot', 'special', 'attack_b');
         } else if (sk === 'self') {
           clip = this.pickClip('mirror_guard', 'belly_drum', 'joy_twirl', 'pulse_rise', 'skill_buff', 'idle');
+        } else if (sk === 'guard') {
+          clip = this.pickClip('counter_ready', 'mirror_guard', 'guard', 'idle');
+        } else if (sk === 'trap' || sk === 'field') {
+          clip = this.pickClip('special', 'roar', 'attack_b', 'idle');
         } else {
           clip = (m.combo === 3 || m.power >= 55)
             ? this.pickClip('blade_combo', 'attack_b', 'attack_a')
@@ -859,7 +887,7 @@ export class ModelView {
           this.monsterClipT = Math.max(0, this.monsterClipT - dt);
           clip = this.monsterClip;
           fade = 0.1;
-        } else if (a.counterT > 0 && a.moving <= 0.15 && this.hasClip('counter_ready')) {
+        } else if ((a.counterT > 0 || (a.guardFrames ?? 0) > 0) && a.moving <= 0.15 && this.hasClip('counter_ready')) {
           clip = 'counter_ready';
           fade = 0.08;
         } else if (a.moving > 0.07) {

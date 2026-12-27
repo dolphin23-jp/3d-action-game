@@ -28,6 +28,8 @@ export const BTN = {
   LINK: 4096,
   /** アシスト召喚／ヌシ戦2体共闘 */
   ASSIST: 8192,
+  /** 全モンスター標準のガード／ジャストガード */
+  GUARD: 16384,
 } as const;
 
 export type WeatherId = 'sunny' | 'rain' | 'snow' | 'sandstorm' | 'wind' | 'fog';
@@ -73,6 +75,8 @@ export interface AiMem {
   strafeT: number;
   /** すでに 反応を きめた 攻撃の id */
   seenThreat: number;
+  /** 回避を予約しているか（strafeT と分離） */
+  dodgePlan?: boolean;
   homeX: number;
   homeZ: number;
   wanderX: number;

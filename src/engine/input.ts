@@ -7,6 +7,7 @@ import { BTN } from '../sim/state';
 
 const KEY_BTN: Record<string, number> = {
   KeyJ: BTN.ATTACK, KeyK: BTN.DODGE, Space: BTN.DODGE | BTN.JUMP,
+  Semicolon: BTN.GUARD, KeyM: BTN.GUARD,
   KeyU: BTN.M1, KeyI: BTN.M2, KeyO: BTN.M3, KeyP: BTN.M4,
   Digit1: BTN.M1, Digit2: BTN.M2, Digit3: BTN.M3, Digit4: BTN.M4,
   KeyC: BTN.DESCEND,
@@ -78,6 +79,14 @@ export class Input {
     this.knob = document.createElement('div'); this.knob.className = 'stick-knob';
     root.append(this.base, this.knob);
 
+    const cancelActivePointers = (): void => {
+      this.stickId = -1;
+      this.tStickX = 0;
+      this.tStickY = 0;
+      this.base.style.display = this.knob.style.display = 'none';
+      this.camId = -1;
+    };
+
     root.addEventListener('pointerdown', (e) => {
       if ((e.target as HTMLElement).closest('.btn, .menu, .tag-e, .dlg, .fade')) return;
       if (e.pointerType === 'touch') { this.usingTouch = true; this.inputMode = 'touch'; }
@@ -85,8 +94,11 @@ export class Input {
       if (left && this.stickId < 0 && e.pointerType !== 'mouse') {
         this.stickId = e.pointerId;
         if (this.stickMode === 'fixed') {
-          this.stickOX = 92;
-          this.stickOY = window.innerHeight - 108;
+          const cs = getComputedStyle(document.documentElement);
+          const sal = parseFloat(cs.getPropertyValue('--sal')) || 0;
+          const sab = parseFloat(cs.getPropertyValue('--sab')) || 0;
+          this.stickOX = 92 + sal;
+          this.stickOY = window.innerHeight - (108 + sab);
         } else {
           this.stickOX = e.clientX;
           this.stickOY = e.clientY;
@@ -134,8 +146,12 @@ export class Input {
       if ((e.target as HTMLElement).closest?.('.menu')) return;
       this.zoomDelta += e.deltaY > 0 ? 1 : -1;
     }, { passive: true });
+    root.addEventListener('touchstart', (e) => {
+      if (e.touches.length >= 2) cancelActivePointers();
+    }, { passive: true });
     root.addEventListener('touchmove', (e) => {
-      if (e.touches.length === 2) {
+      if (e.touches.length >= 2) {
+        cancelActivePointers();
         const dx = e.touches[0].clientX - e.touches[1].clientX;
         const dy = e.touches[0].clientY - e.touches[1].clientY;
         const d = Math.hypot(dx, dy);
@@ -191,6 +207,12 @@ export class Input {
     });
     window.addEventListener('keyup', (e) => this.keys.delete(e.code));
     window.addEventListener('blur', () => { this.keys.clear(); this.touchButtons = 0; });
+  }
+
+  /** 短時間だけボタンを押したことにする（タップ離し時のエッジ検出用） */
+  pulseButton(bit: number, ms = 75): void {
+    this.touchButtons |= bit;
+    window.setTimeout(() => { this.touchButtons &= ~bit; }, ms);
   }
 
   /** 画面の ボタンを 入力に つなぐ。bit が 0 なら onTap だけ 呼ぶ */

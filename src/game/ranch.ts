@@ -62,6 +62,8 @@ export function openRanchMenu(ctx: {
   save: SaveData;
   onChange: () => void;
   onNotify: (msg: string) => void;
+  onCollect?: (itemsCount: number) => void;
+  onClose?: () => void;
 }): void {
   if (typeof document === 'undefined') return;
   const old = document.getElementById('ranch-modal');
@@ -101,15 +103,30 @@ export function openRanchMenu(ctx: {
   render();
   document.body.appendChild(wrap);
 
+  let closed = false;
+  const close = (): void => {
+    if (closed) return;
+    closed = true;
+    window.removeEventListener('keydown', onKey);
+    wrap.remove();
+    ctx.onClose?.();
+  };
+  const onKey = (e: KeyboardEvent): void => {
+    if (e.key === 'Escape') { e.preventDefault(); close(); }
+  };
+  window.addEventListener('keydown', onKey);
+
   wrap.addEventListener('click', (e) => {
     const el = (e.target as HTMLElement).closest('button');
     if (!el) return;
     const act = el.getAttribute('data-act');
-    if (act === 'close') { wrap.remove(); return; }
+    if (act === 'close') { close(); return; }
     if (act === 'collect') {
       const { drops, bondGain } = collectRanchDrops(save);
+      const total = Object.values(drops).reduce((a, b) => a + b, 0);
       const summary = Object.entries(drops).map(([k, n]) => `${ITEMS[k]?.name ?? k}×${n}`).join('・');
       ctx.onNotify(summary ? `牧場回収: ${summary}（絆+${bondGain}）` : 'まだ回収できる素材がありません');
+      if (total > 0) ctx.onCollect?.(total);
       ctx.onChange();
       render();
       return;

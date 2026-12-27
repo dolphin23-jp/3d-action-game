@@ -1,7 +1,7 @@
 /**
  * 画面なしで 戦闘を 回す（DESIGN §5）。勝率の 計測・調整・テストに 使う。
  */
-import type { PartyMember } from './state';
+import type { PartyMember, WeatherId } from './state';
 import { HZ } from './tuning';
 import { World, arenaGround } from './world';
 
@@ -17,9 +17,9 @@ export interface BattleResult {
 }
 
 export function simulateBattle(
-  teamA: PartyMember[], teamB: PartyMember[], levelA: number, levelB: number, seed: number, maxSeconds = 300,
+  teamA: PartyMember[], teamB: PartyMember[], levelA: number, levelB: number, seed: number, maxSeconds = 300, weather?: WeatherId,
 ): BattleResult {
-  const w = new World({ seed, ground: arenaGround(22), player: teamA, playerCtrl: levelA, foe: { party: teamB, aiLevel: levelB } });
+  const w = new World({ seed, ground: arenaGround(22), player: teamA, playerCtrl: levelA, foe: { party: teamB, aiLevel: levelB }, weather });
   const just: [number, number] = [0, 0];
   const max = maxSeconds * HZ;
   while (!w.over && w.frame < max) {

@@ -19,9 +19,11 @@ function fail(e: unknown): void {
 
 try {
   const game = new Game(canvas, ui);
+  ui.classList.add('title-screen');
   (window as unknown as { __game: Game }).__game = game;
   const begin = (fresh: boolean): void => {
     title.style.display = 'none';
+    ui.classList.remove('title-screen');
     game.start(fresh);
   };
   const renderTitle = (): void => {
@@ -102,7 +104,7 @@ try {
   });
   // 自動テスト・計測用：?auto=1 で タップなしに 始める
   const auto = new URLSearchParams(location.search).has('auto');
-  void hydrateSavesFromIdb().then(() => game.boot()).then(() => {
+  void hydrateSavesFromIdb().then(() => { game.reloadActiveSave(); return game.boot(); }).then(() => {
     pollUpdate();
     if (auto) begin(false);
     else renderTitle();

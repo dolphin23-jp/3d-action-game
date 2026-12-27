@@ -88,6 +88,19 @@ export const ITEMS: Record<string, ItemDef> = {
   tm_kouri_ibuki: { id: 'tm_kouri_ibuki', name: '技：こおりのいぶき', desc: '【技マシン】凍結技「こおりのいぶき」を覚えさせる。', price: 3000, icon: 'badge_snow', tm: 'kouri_ibuki', needBadge: 2 },
   tm_nemuri_uta: { id: 'tm_nemuri_uta', name: '技：ねむりのうた', desc: '【技マシン】催眠技「ねむりのうた」を覚えさせる。', price: 3000, icon: 'item_crystal_shard', tm: 'nemuri_uta', needBadge: 2 },
   tm_hoshi_ryuusei: { id: 'tm_hoshi_ryuusei', name: '技：ほしりゅうせい', desc: '【技マシン】竜の奥義「ほしりゅうせい」を覚えさせる。', price: 4200, icon: 'item_crystal_shard', tm: 'hoshi_ryuusei', needBadge: 3 },
+  tm_ayashii_hikari: { id: 'tm_ayashii_hikari', name: '技：あやしいひかり', desc: '【技マシン】こんらん技「あやしいひかり」を覚えさせる。', price: 2400, icon: 'item_crystal_shard', tm: 'ayashii_hikari', needBadge: 1 },
+  tm_mikiri_gaeshi: { id: 'tm_mikiri_gaeshi', name: '技：みきりがえし', desc: '【技マシン】反撃ガード「みきりがえし」を覚えさせる。', price: 2600, icon: 'badge_volcano', tm: 'mikiri_gaeshi', needBadge: 1 },
+  tm_teppeki_guard: { id: 'tm_teppeki_guard', name: '技：てっぺきガード', desc: '【技マシン】防御上昇ガード「てっぺきガード」を覚えさせる。', price: 2600, icon: 'badge_meadow', tm: 'teppeki_guard', needBadge: 1 },
+  tm_denji_net: { id: 'tm_denji_net', name: '技：でんじネット', desc: '【技マシン】設置技「でんじネット」を覚えさせる。', price: 2400, icon: 'badge_sky', tm: 'denji_net', needBadge: 1 },
+  tm_kouri_wana: { id: 'tm_kouri_wana', name: '技：こおりのわな', desc: '【技マシン】設置技「こおりのわな」を覚えさせる。', price: 2400, icon: 'badge_snow', tm: 'kouri_wana', needBadge: 1 },
+  tm_mist_field: { id: 'tm_mist_field', name: '技：ミストフィールド', desc: '【技マシン】陣地技「ミストフィールド」を覚えさせる。', price: 2800, icon: 'badge_sky', tm: 'mist_field', needBadge: 2 },
+  tm_psycho_field: { id: 'tm_psycho_field', name: '技：サイコフィールド', desc: '【技マシン】陣地技「サイコフィールド」を覚えさせる。', price: 2800, icon: 'item_crystal_shard', tm: 'psycho_field', needBadge: 2 },
+  tm_fubuki_yobi: { id: 'tm_fubuki_yobi', name: '技：ふぶきよび', desc: '【技マシン】天候技「ふぶきよび」を覚えさせる。', price: 2600, icon: 'badge_snow', tm: 'fubuki_yobi', needBadge: 2 },
+  tm_suna_okoshi: { id: 'tm_suna_okoshi', name: '技：すなおこし', desc: '【技マシン】天候技「すなおこし」を覚えさせる。', price: 2600, icon: 'item_sun_stone', tm: 'suna_okoshi', needBadge: 2 },
+  tm_kiri_yobi: { id: 'tm_kiri_yobi', name: '技：きりよび', desc: '【技マシン】天候技「きりよび」を覚えさせる。', price: 2600, icon: 'badge_harbor', tm: 'kiri_yobi', needBadge: 2 },
+  tm_yume_kui: { id: 'tm_yume_kui', name: '技：ゆめくいのはどう', desc: '【技マシン】吸収念波「ゆめくいのはどう」を覚えさせる。', price: 3200, icon: 'item_crystal_shard', tm: 'yume_kui', needBadge: 2 },
+  tm_nemuri_gona: { id: 'tm_nemuri_gona', name: '技：ねむりごな', desc: '【技マシン】催眠技「ねむりごな」を覚えさせる。', price: 2400, icon: 'badge_meadow', tm: 'nemuri_gona', needBadge: 1 },
+  tm_mou_doku: { id: 'tm_mou_doku', name: '技：もうどくしぶき', desc: '【技マシン】猛毒技「もうどくしぶき」を覚えさせる。', price: 2800, icon: 'badge_harbor', tm: 'mou_doku', needBadge: 2 },
 
   // ── 性格ミント（手持ちの せいかくを 変更・全 9 種） ──
   mint_brave: { id: 'mint_brave', name: 'いじっぱりミント', desc: '【ミント】せいかくを「いじっぱり（こうげき↑・とくこう↓）」に変える。', price: 2400, icon: 'item_full_heal', mint: 'ijippari', needBadge: 2 },
@@ -121,6 +134,9 @@ export const SHOP = [
   'vit_hp', 'vit_atk', 'vit_def', 'vit_spa', 'vit_spd', 'vit_spe', 'vit_reset',
   'tm_guard', 'tm_doku_bishi', 'tm_iwa_wana', 'tm_eleki_field', 'tm_grass_field',
   'tm_nihonbare', 'tm_amagoi', 'tm_kouri_ibuki', 'tm_nemuri_uta', 'tm_hoshi_ryuusei',
+  'tm_ayashii_hikari', 'tm_mikiri_gaeshi', 'tm_teppeki_guard', 'tm_denji_net', 'tm_kouri_wana',
+  'tm_mist_field', 'tm_psycho_field', 'tm_fubuki_yobi', 'tm_suna_okoshi', 'tm_kiri_yobi',
+  'tm_yume_kui', 'tm_nemuri_gona', 'tm_mou_doku',
   'mint_brave', 'mint_modest', 'mint_timid', 'mint_bold', 'mint_jolly', 'mint_impish', 'mint_calm', 'mint_brave_atk', 'mint_quiet',
 ];
 export const BALLS = ['capsule', 'good_capsule', 'great_capsule', 'ultra_capsule', 'stealth_capsule'];
@@ -128,7 +144,13 @@ export const HEALS = ['potion', 'good_potion', 'elixir'];
 export const UTILITY_ITEMS = ['item_bait', 'item_smoke'];
 export const HELD_ITEMS = ['power_band', 'wise_glasses', 'leftovers', 'focus_charm', 'swift_feather', 'focus_sash', 'life_orb', 'amulet_coin', 'choice_band', 'choice_specs', 'assault_vest', 'weakness_berry'];
 export const VITAMINS = ['vit_hp', 'vit_atk', 'vit_def', 'vit_spa', 'vit_spd', 'vit_spe', 'vit_reset'];
-export const TMS = ['tm_guard', 'tm_doku_bishi', 'tm_iwa_wana', 'tm_eleki_field', 'tm_grass_field', 'tm_nihonbare', 'tm_amagoi', 'tm_kouri_ibuki', 'tm_nemuri_uta', 'tm_hoshi_ryuusei'];
+export const TMS = [
+  'tm_guard', 'tm_doku_bishi', 'tm_iwa_wana', 'tm_eleki_field', 'tm_grass_field',
+  'tm_nihonbare', 'tm_amagoi', 'tm_kouri_ibuki', 'tm_nemuri_uta', 'tm_hoshi_ryuusei',
+  'tm_ayashii_hikari', 'tm_mikiri_gaeshi', 'tm_teppeki_guard', 'tm_denji_net', 'tm_kouri_wana',
+  'tm_mist_field', 'tm_psycho_field', 'tm_fubuki_yobi', 'tm_suna_okoshi', 'tm_kiri_yobi',
+  'tm_yume_kui', 'tm_nemuri_gona', 'tm_mou_doku',
+];
 export const MINTS = ['mint_brave', 'mint_modest', 'mint_timid', 'mint_bold', 'mint_jolly', 'mint_impish', 'mint_calm', 'mint_brave_atk', 'mint_quiet'];
 export const MATERIALS = ['mat_herb', 'mat_berry', 'mat_ore', 'mat_crystal', 'mat_feather', 'mat_shell'];
 

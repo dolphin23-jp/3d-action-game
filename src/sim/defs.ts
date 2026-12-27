@@ -1234,6 +1234,77 @@ for (const raw of PHASE2_SPECIES) {
   SPECIES[sp.id] = sp;
 }
 
+// ── 未到達 39 技を適性タイプ種族の習得表へ配分（ponha Lv1〜16 は不変） ──
+const EXTRA_LEARN_BY_TYPE: [string, string, number][] = [
+  ['mikiri_gaeshi', 'fighting', 28],
+  ['teppeki_guard', 'steel', 26],
+  ['kouri_wana', 'ice', 24],
+  ['denji_net', 'electric', 24],
+  ['mist_field', 'fairy', 28],
+  ['psycho_field', 'psychic', 28],
+  ['fubuki_yobi', 'ice', 32],
+  ['suna_okoshi', 'rock', 30],
+  ['kiri_yobi', 'ghost', 30],
+  ['zettaireido_ha', 'ice', 44],
+  ['nemuri_gona', 'grass', 22],
+  ['ayashii_hikari', 'ghost', 20],
+  ['mou_doku', 'poison', 34],
+  ['yume_kui', 'psychic', 36],
+  ['denkou_ishi', 'normal', 26],
+  ['kaen_uzumaki', 'fire', 34],
+  ['mizu_tataki', 'water', 32],
+  ['kusa_ranbu', 'grass', 38],
+  ['inazuma_giri', 'electric', 36],
+  ['kaze_ranbu', 'flying', 34],
+  ['shinsoku_geri', 'fighting', 38],
+  ['iwakudaki', 'fighting', 26],
+  ['mushikui_kiba', 'bug', 24],
+  ['daichi_kousen', 'ground', 36],
+  ['ganban_otoshi', 'rock', 38],
+  ['yami_tsume', 'dark', 28],
+  ['seishin_yaiba', 'psychic', 38],
+  ['tetsu_kabe', 'steel', 36],
+  ['reikon_wave', 'ghost', 36],
+  ['star_shower', 'fairy', 42],
+  ['ryuu_mai', 'dragon', 38],
+  ['ryuu_ou_ha', 'dragon', 48],
+  ['doku_no_tsume', 'poison', 24],
+  ['kagami_uchi', 'steel', 34],
+  ['hi_no_arashi', 'fire', 46],
+  ['kaminari_no_ya', 'electric', 46],
+  ['tsunami_ha', 'water', 46],
+  ['shinen_kiri', 'dark', 44],
+  ['kou_ri_dash', 'ice', 32],
+];
+{
+  const allSp = Object.values(SPECIES);
+  const byType = new Map<string, SpeciesDef[]>();
+  for (const sp of allSp) {
+    if (sp.id === 'ponha') continue;
+    for (const ty of sp.types) {
+      const list = byType.get(ty) ?? [];
+      list.push(sp);
+      byType.set(ty, list);
+    }
+  }
+  for (let i = 0; i < EXTRA_LEARN_BY_TYPE.length; i++) {
+    const [mid, ty, lv] = EXTRA_LEARN_BY_TYPE[i];
+    if (!MOVES[mid]) continue;
+    const pool = byType.get(ty) ?? [];
+    if (pool.length === 0) continue;
+    // 同じタイプの代表的な種族（最大 5 体）へ配布し、野生・NPC・プレイヤーで出現させる
+    const step = Math.max(1, Math.floor(pool.length / 5));
+    for (let k = 0; k < pool.length; k += step) {
+      const sp = pool[k];
+      if (!sp.learn.some(([, id]) => id === mid)) {
+        const added: readonly [number, string] = [lv, mid];
+        sp.learn = [...sp.learn, added].sort((a, b) => a[0] - b[0]);
+      }
+      if (k >= step * 4) break;
+    }
+  }
+}
+
 /** その レベルで 使える 技（覚えた 順の、新しい 4 つ） */
 export function movesAtLevel(s: SpeciesDef, level: number): string[] {
   const known = knownMoves(s, level);
