@@ -121,6 +121,8 @@ export interface ActionMove {
   effects?: MoveEffect[];
   /** 通常攻撃の 何段目か（1〜3）。技は 0 */
   combo?: number;
+  /** ガード不可（ジャストガードまたは回避で対処） */
+  unblockable?: boolean;
 }
 
 export type RideKind = 'land' | 'water' | 'glide' | 'fly';
@@ -281,7 +283,7 @@ export const MOVES: Record<string, ActionMove> = {
   daichi_unari: M({
     id: 'daichi_unari', name: 'だいちうなり', type: 'ground', category: 'physical', power: 80,
     startup: 56, active: 5, recovery: 44, cooldown: 600,
-    shape: { kind: 'ring', radius: 6.5 }, poise: 32, armor: true,
+    shape: { kind: 'ring', radius: 6.5 }, poise: 32, armor: true, unblockable: true,
   }),
   jinari_dama: M({
     id: 'jinari_dama', name: 'じなりだま', type: 'ground', category: 'physical', power: 65,
@@ -564,12 +566,12 @@ export const MOVES: Record<string, ActionMove> = {
   ryuu_tosshin: M({
     id: 'ryuu_tosshin', name: 'りゅうとっしん', type: 'dragon', category: 'physical', power: 90,
     startup: 28, active: 12, recovery: 32, cooldown: 540,
-    shape: { kind: 'dash', dist: 11, width: 1.8 }, poise: 30, armor: true,
+    shape: { kind: 'dash', dist: 11, width: 1.8 }, poise: 30, armor: true, unblockable: true,
   }),
   hoshi_ryuusei: M({
     id: 'hoshi_ryuusei', name: 'ほしりゅうせい', type: 'dragon', category: 'special', power: 98,
     startup: 40, active: 5, recovery: 32, cooldown: 680,
-    shape: { kind: 'spot', radius: 3.6, range: 17 }, poise: 34, armor: true,
+    shape: { kind: 'spot', radius: 3.6, range: 17 }, poise: 34, armor: true, unblockable: true,
   }),
   // ── はがね・いわ・あく・フェアリー強化 ──
   kagami_kousen: M({
@@ -581,7 +583,7 @@ export const MOVES: Record<string, ActionMove> = {
   ganseki_hou: M({
     id: 'ganseki_hou', name: 'がんせきほう', type: 'rock', category: 'physical', power: 90,
     startup: 36, active: 1, recovery: 30, cooldown: 540,
-    shape: { kind: 'shot', speed: 24, radius: 0.78, range: 19 }, poise: 30, armor: true,
+    shape: { kind: 'shot', speed: 24, radius: 0.78, range: 19 }, poise: 30, armor: true, unblockable: true,
   }),
   kuro_hadou: M({
     id: 'kuro_hadou', name: 'くろいはどう', type: 'dark', category: 'special', power: 75,
@@ -1300,9 +1302,18 @@ export function expGain(base: number, foeLv: number, myLv: number, share: number
  * 捕まる 見こみ（0〜1）。前作の 式（a の 値 → ゆれの 判定）を、ゆれ 3 回に した もの。
  * a = (3最大HP − 2HP) × 捕まえやすさ × カプセル ÷ 3最大HP × 状態 × ブレイク（DESIGN §4.21）
  */
-export function catchValue(catchRate: number, hp: number, maxHp: number, ball: number, status: boolean, broken: boolean, behind: boolean): number {
+export function catchValue(
+  catchRate: number,
+  hp: number,
+  maxHp: number,
+  ball: number,
+  status: boolean | StatusId | null,
+  broken: boolean,
+  behind: boolean,
+): number {
   let a = ((3 * maxHp - 2 * hp) * catchRate * ball) / (3 * maxHp);
-  if (status) a *= 1.5;
+  if (status === 'slp' || status === 'frz') a *= 2.0;
+  else if (status) a *= 1.5;
   if (broken) a *= 2.5;
   if (behind) a *= 1.5;
   return a;

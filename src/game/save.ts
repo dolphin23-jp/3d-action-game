@@ -18,8 +18,43 @@ export interface ReplayRecord {
   hash: number;
 }
 
+export interface SaveStats {
+  partBreaks?: number;
+  linkBursts?: number;
+  justGuards?: number;
+  ranchCollects?: number;
+  photosTaken?: number;
+  outbreakWins?: number;
+  arenaWins?: number;
+  gimmicksSolved?: number;
+}
+
+export interface PartyPreset {
+  name: string;
+  species: string[];
+}
+
+export interface RogueRunSave {
+  active: boolean;
+  floor: number;
+  seed: number;
+  relics: string[];
+  pendingChoices: string[];
+  nodeKind?: string;
+}
+
+export interface WaypointSave {
+  zone: string;
+  x: number;
+  z: number;
+  label?: string;
+}
+
+export const SAVE_SCHEMA = 2;
+
 export interface SaveData {
   v: 1;
+  schema?: number;
   party: PartyMember[];
   box: PartyMember[];
   items: Record<string, number>;
@@ -49,6 +84,16 @@ export interface SaveData {
   replays?: ReplayRecord[];
   /** 星晶ローグライク遺跡の最高到達階層 */
   rogueBestFloor?: number;
+  /** 進行中の星晶ローグライク遺跡ラン状態 */
+  rogueRun?: RogueRunSave;
+  /** 手持ちパーティープリセット（最大 3 枠） */
+  partyPresets?: (PartyPreset | null)[];
+  /** ワールドマップのウェイポイントピン */
+  waypoint?: WaypointSave | null;
+  /** 達成済みチュートリアル里程標 */
+  tutorials?: Record<string, boolean>;
+  /** やりこみ統計カウンター */
+  stats?: SaveStats;
   /** 現在の星晶異変イベント（JSON シリアライズ可能な状態） */
   outbreak?: {
     id: string;
@@ -63,6 +108,7 @@ export const SLOT_COUNT = 3;
 const LEGACY_KEY = '3dag.save.v1';
 const ACTIVE_KEY = '3dag.save.slot';
 const slotKey = (slot: number): string => `3dag.save.v1.slot${slot}`;
+export const backupSlotKey = (slot: number): string => `3dag.save.v1.slot${slot}.bak`;
 
 const IDB_NAME = '3dag_saves_db';
 const IDB_STORE = 'slots';
@@ -146,14 +192,33 @@ export async function hydrateSavesFromIdb(): Promise<number> {
   return restored;
 }
 
+export function migrateSave(raw: SaveData): SaveData {
+  const s = raw;
+  s.schema = SAVE_SCHEMA;
+  s.box ??= [];
+  s.items ??= {};
+  s.flags ??= {};
+  s.dex ??= {};
+  s.ball ??= 'capsule';
+  s.money ??= 1000;
+  s.tod ??= 0.14;
+  s.time ??= 0;
+  s.zone ??= 'town';
+  s.x ??= -1;
+  s.z ??= -1;
+  s.partyPresets ??= [null, null, null];
+  s.tutorials ??= {};
+  s.stats ??= {};
+  if (s.waypoint === undefined) s.waypoint = null;
+  return s;
+}
+
 function parseSave(raw: string | null): SaveData | null {
   if (!raw) return null;
   try {
     const s = JSON.parse(raw) as SaveData;
     if (s.v !== 1 || !Array.isArray(s.party) || s.party.length === 0) return null;
-    s.box ??= []; s.items ??= {}; s.flags ??= {}; s.dex ??= {}; s.ball ??= 'capsule';
-    s.money ??= 1000; s.tod ??= 0.14; s.time ??= 0; s.zone ??= 'town'; s.x ??= -1; s.z ??= -1;
-    return s;
+    return migrateSave(s);
   } catch {
     return null;
   }
@@ -193,7 +258,18 @@ export function loadSave(slot = getActiveSlot()): SaveData | null {
   }
   try {
     if (typeof localStorage === 'undefined') return null;
-    return parseSave(localStorage.getItem(slotKey(slot)));
+    const primary = parseSave(localStorage.getItem(slotKey(slot)));
+    if (primary) return primary;
+    // 主スロットが破損していたら .bak から自動復旧
+    const backup = parseSave(localStorage.getItem(backupSlotKey(slot)));
+    if (backup) {
+      const recovered = JSON.stringify(backup);
+      memCache.set(slot, backup);
+      localStorage.setItem(slotKey(slot), recovered);
+      if (slot === 0) localStorage.setItem(LEGACY_KEY, recovered);
+      return JSON.parse(recovered) as SaveData;
+    }
+    return null;
   } catch {
     return null;
   }
@@ -206,9 +282,14 @@ export function listSaves(): (SaveData | null)[] {
 
 export function storeSave(s: SaveData, slot = getActiveSlot()): boolean {
   try {
+    s.schema = SAVE_SCHEMA;
     const raw = JSON.stringify(s);
     memCache.set(slot, parseSave(raw));
     if (typeof localStorage !== 'undefined') {
+      const prev = localStorage.getItem(slotKey(slot));
+      if (prev && parseSave(prev)) {
+        try { localStorage.setItem(backupSlotKey(slot), prev); } catch { /* quota noop */ }
+      }
       localStorage.setItem(slotKey(slot), raw);
       if (slot === 0) localStorage.setItem(LEGACY_KEY, raw);
     }
@@ -225,6 +306,7 @@ export function clearSave(slot = getActiveSlot()): void {
   try {
     if (typeof localStorage !== 'undefined') {
       localStorage.removeItem(slotKey(slot));
+      localStorage.removeItem(backupSlotKey(slot));
       if (slot === 0) localStorage.removeItem(LEGACY_KEY);
     }
   } catch { /* 消せなくても 困らない */ }
@@ -241,8 +323,9 @@ export function importSaveJson(raw: string): SaveData | null {
 
 export function newSave(starter: string, level: number, zone: string, x: number, z: number): SaveData {
   return {
-    v: 1, party: [{ species: starter, level, bond: 10 }], box: [], items: { capsule: 5, potion: 3 }, money: 1000,
+    v: 1, schema: SAVE_SCHEMA, party: [{ species: starter, level, bond: 10 }], box: [], items: { capsule: 5, potion: 3 }, money: 1000,
     flags: {}, dex: { [starter]: 2 }, zone, x, z, tod: 0.14, time: 0, ball: 'capsule',
     ranch: [], ranchLastCollect: 0, arenaRating: 1000, arenaStreak: 0, replays: [], rogueBestFloor: 0,
+    partyPresets: [null, null, null], waypoint: null, tutorials: {}, stats: {},
   };
 }

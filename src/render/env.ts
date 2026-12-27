@@ -113,6 +113,12 @@ void main(){
 
 const lerpKey = (a: number, b: number, k: number, out: THREE.Color, tmp: THREE.Color): THREE.Color => out.setHex(a).lerp(tmp.setHex(b), k);
 
+/** ワールド座標をライト空間の 1 テクセル単位へスナップする（シャドウシマー防止） */
+export function snapToTexel(val: number, texelWorldSize: number): number {
+  if (texelWorldSize <= 0) return val;
+  return Math.round(val / texelWorldSize) * texelWorldSize;
+}
+
 export class Environment {
   /** 0〜1（0 が 朝） */
   tod = 0.14;
@@ -223,13 +229,25 @@ export class Environment {
     this.sun.color.copy(this.sunColor); this.sun.intensity = sunI;
     lerpKey(a.hemiSky, b.hemiSky, k, this.hemi.color, this.tmp);
     lerpKey(a.hemiGround, b.hemiGround, k, this.hemi.groundColor, this.tmp);
+    // バイオーム連動の地面照り返し（火山の溶岩照り返し・夜の月光シアン等）
+    if (this.biomeMix > 0.25 && this.biomeTint.getHex() === 0xff9c68) {
+      this.hemi.groundColor.lerp(this.tmp.setHex(0xb84824), 0.35);
+    } else if (this.night > 0.5) {
+      this.hemi.color.lerp(this.tmp.setHex(0x88b4ff), 0.2 * this.night);
+    }
     this.hemi.intensity = hemiI;
     // 光の 向き：方角は ゆっくり 回り、高さは 時間帯で 変わる
     const elev = ((a.elev + (b.elev - a.elev) * k) * Math.PI) / 180;
     const az = 0.9 + t * Math.PI * 1.2;
     this.sunDir.set(Math.cos(elev) * Math.sin(az), Math.sin(elev), Math.cos(elev) * Math.cos(az));
-    this.sun.target.position.set(fx, fy, fz);
-    this.sun.position.set(fx + this.sunDir.x * 80, fy + this.sunDir.y * 80, fz + this.sunDir.z * 80);
+    // シャドウマップのテクセルスナップ（移動時の影エッジちらつきを抑制）
+    const mapSize = Math.max(256, this.sun.shadow.mapSize.x || 1536);
+    const texel = 60 / mapSize;
+    const sfx = snapToTexel(fx, texel);
+    const sfy = snapToTexel(fy, texel);
+    const sfz = snapToTexel(fz, texel);
+    this.sun.target.position.set(sfx, sfy, sfz);
+    this.sun.position.set(sfx + this.sunDir.x * 80, sfy + this.sunDir.y * 80, sfz + this.sunDir.z * 80);
     // 草・水の 明るさ（光の 計算を しない 材質に 渡す）
     this.ambient.copy(this.sunColor).multiplyScalar(sunI * 0.26).add(this.c1.copy(this.hemi.color).multiplyScalar(hemiI * 0.3));
     this.sky.scale.setScalar(300);
