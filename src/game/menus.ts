@@ -2,21 +2,35 @@
  * メニューの 中身（手持ち・バッグ・ちず・ずかん・設定・店・預かり所・最初の 1 匹）。
  * 画面の 部品を 組み立てて、押された ときに 計算の 側の 入口（World の 公開の 関数）を 呼ぶ だけ。
  */
-import { MOVES, NATURES, SPECIES, expForLevel, knownMoves } from '../sim/defs';
+import * as THREE from 'three';
+import { ModelView } from '../render/actors';
+import { ABILITY_DEFS } from '../sim/abilities';
+import { EV_MAX_STAT, EV_MAX_TOTAL, MOVES, NATURES, SPECIES, expForLevel, knownMoves, moveDescription, type Stats } from '../sim/defs';
 import type { Actor, PartyMember } from '../sim/state';
 import { TUNE } from '../sim/tuning';
 import { TYPE_COLORS, TYPE_NAMES } from '../sim/types';
-import { iconUrl, portraitUrl } from '../ui/hud';
+import { iconUrl, portraitUrl, type HudPreset } from '../ui/hud';
 import { STARTERS, ZONE_ORDER, ZONES } from '../world/zones';
 import type { Game } from './game';
 import { BALLS, ITEMS, MATERIALS, RECIPES, SHOP } from './items';
 import { bondRank, openCampBonding } from './camp';
+import { outbreakSummary } from './outbreak';
+import { loadPhotoBlob } from './photo';
 import { QUESTS, claimQuest, claimableCount, isClaimed } from './quests';
 import { RACE_COURSES } from './race';
 import { SLOT_COUNT, exportSaveJson, getActiveSlot, importSaveJson, listSaves, setActiveSlot, storeSave } from './save';
 import { DEX_MILESTONES, STORY_EVENTS, claimDexMilestone, playStoryEvent } from './story';
 
-export type Tab = 'party' | 'bag' | 'craft' | 'map' | 'quests' | 'dex' | 'opts';
+export type Tab = 'party' | 'bag' | 'craft' | 'map' | 'quests' | 'dex' | 'hub' | 'opts';
+
+let activeDexCleanup: (() => void) | null = null;
+/** メニューを閉じる際やタブ切替時に 3D 図鑑プレビューの WebGL コンテキストを解放する */
+export function disposeDex3d(): void {
+  if (activeDexCleanup) {
+    activeDexCleanup();
+    activeDexCleanup = null;
+  }
+}
 
 const BIOME_BADGE: Record<string, string> = {
   meadow: 'badge_meadow',
@@ -97,16 +111,17 @@ function moveText(id: string): string {
 
 let dexSearchQuery = '';
 export function openMainMenu(g: Game, tab: Tab = 'party', sub = -1, dexId?: string, dexFilter: 'all' | 'caught' | 'uncaught' | 'ride' | 'shiny' = 'all'): void {
+  disposeDex3d();
   g.hud.setMenu((p) => {
     head(g, p, 'メニュー');
     const tabs = h('div', 'tabs', p);
     const claimable = claimableCount(g.save);
-    const names: [Tab, string][] = [['party', 'てもち'], ['bag', 'バッグ'], ['craft', 'クラフト'], ['map', 'ちず'], ['quests', 'クエスト'], ['dex', 'ずかん'], ['opts', 'せってい']];
+    const names: [Tab, string][] = [['party', 'てもち'], ['bag', 'バッグ'], ['craft', 'クラフト'], ['map', 'ちず'], ['quests', 'クエスト'], ['dex', 'ずかん'], ['hub', 'あそび'], ['opts', 'せってい']];
     for (const [t, n] of names) {
       const b = button(tabs, n, () => { g.sfx.select(); openMainMenu(g, t); }, t === tab);
       if (t === 'quests' && claimable > 0) h('span', 'tab-dot', b);
     }
-    button(tabs, 'とじる', () => g.hud.toggleMenu(false));
+    button(tabs, 'とじる', () => { disposeDex3d(); g.hud.toggleMenu(false); });
     if (tab === 'party') partyTab(g, p, sub);
     else if (tab === 'bag') bagTab(g, p, sub);
     else if (tab === 'craft') craftTab(g, p);
@@ -116,9 +131,12 @@ export function openMainMenu(g: Game, tab: Tab = 'party', sub = -1, dexId?: stri
       if (dexId && SPECIES[dexId]) dexDetail(g, p, dexId);
       else dexTab(g, p, dexFilter);
     }
+    else if (tab === 'hub') hubTab(g, p);
     else optsTab(g, p);
   });
 }
+
+const EV_LABELS: [keyof Stats, string][] = [['hp', 'HP'], ['atk', '攻撃'], ['def', '防御'], ['spa', '特攻'], ['spd', '特防'], ['spe', '素早']];
 
 function partyTab(g: Game, p: HTMLElement, editing: number): void {
   const w = g.world, party = g.party();
@@ -126,8 +144,22 @@ function partyTab(g: Game, p: HTMLElement, editing: number): void {
   party.forEach((a, i) => {
     const e0 = expForLevel(a.species.growth, a.level), e1 = expForLevel(a.species.growth, a.level + 1);
     const evo = a.species.evo ? `／ Lv${a.species.evo.level}で 進化` : '';
+    const ab = a.ability ? ABILITY_DEFS[a.ability] : undefined;
+    const abText = ab ? `<br>特性：<b>${ab.name}</b> — ${ab.desc}` : '';
     const rideFeel = a.species.ride ? `<br>ライド：${a.species.ride.feel}` : '';
-    const { acts } = actorCard(p, a, `HP ${Math.max(0, Math.ceil(a.hp))}/${a.maxHp}　つぎの レベルまで ${Math.max(0, e1 - a.exp)}（${Math.round(((a.exp - e0) / Math.max(1, e1 - e0)) * 100)}%）${evo}<br>${a.moves.map((m) => m.name).join('・')}${rideFeel}`);
+    const { info, acts } = actorCard(p, a, `HP ${Math.max(0, Math.ceil(a.hp))}/${a.maxHp}　つぎの レベルまで ${Math.max(0, e1 - a.exp)}（${Math.round(((a.exp - e0) / Math.max(1, e1 - e0)) * 100)}%）${evo}${abText}<br>${a.moves.map((m) => m.name).join('・')}${rideFeel}`);
+    const evs = a.evs ?? {};
+    const evTot = EV_LABELS.reduce((sum, [k]) => sum + (evs[k] ?? 0), 0);
+    if (evTot > 0 || editing === i) {
+      const eg = h('div', 'ev-grid', info);
+      for (const [k, label] of EV_LABELS) {
+        const val = evs[k] ?? 0;
+        const cell = h('div', 'ev-cell', eg);
+        cell.innerHTML = `${label} ${val}<div class="ev-bar"><i style="width:${Math.round((val / EV_MAX_STAT) * 100)}%"></i></div>`;
+      }
+      const tot = h('div', 'note', info, `努力値合計 ${evTot} / ${EV_MAX_TOTAL}`);
+      tot.style.margin = '2px 0';
+    }
     if (a.heldItem && ITEMS[a.heldItem]) {
       button(acts, '外す', () => {
         const prev = w.setHeldItem(i, undefined);
@@ -159,12 +191,14 @@ function partyTab(g: Game, p: HTMLElement, editing: number): void {
       openMainMenu(g, 'party');
     }, false, !explore || i === 0 || a.fainted);
     if (editing === i) {
-      const known = knownMoves(a.species, a.level);
+      const known = [...new Set([...knownMoves(a.species, a.level), ...(a.extraMoves ?? [])])];
       const cur = a.moves.map((m) => m.id);
       h('div', 'note', p, `使う 技を 4 つまで えらぶ（覚えている 技 ${known.length}）。押すと 入れかわる。${explore ? '' : '戦いの あいだは 変えられない。'}`);
       const chips = h('div', 'chips', p);
       for (const id of known) {
-        const m = MOVES[id], on = cur.includes(id);
+        const m = MOVES[id];
+        if (!m) continue;
+        const on = cur.includes(id);
         const b = button(chips, m.name, () => {
           let next = on ? cur.filter((x) => x !== id) : [...cur, id];
           if (next.length > 4) next = next.slice(1);
@@ -174,6 +208,7 @@ function partyTab(g: Game, p: HTMLElement, editing: number): void {
         }, on, !explore);
         b.style.borderLeftColor = TYPE_COLORS[m.type];
         h('small', '', b, moveText(id));
+        h('div', 'move-desc', b, moveDescription(m));
       }
     }
   });
@@ -198,9 +233,22 @@ function bagTab(g: Game, p: HTMLElement, using: number): void {
       button(acts, '✨発動中', () => {}, true, true);
     } else if (it.mat) {
       button(acts, 'クラフトへ', () => { g.sfx.select(); openMainMenu(g, 'craft'); });
+    } else if (it.utility) {
+      button(acts, '使う', () => {
+        if (it.utility === 'smoke') {
+          if (!w.applySmoke()) { g.sfx.deny(); g.hud.say('いまは使えない', 1.2, true); return; }
+          s.items[id]--; g.sfx.dodge(true); g.hud.say('けむりだま！戦闘から離脱した！', 1.8, true);
+          g.persist(); g.hud.toggleMenu(false);
+        } else {
+          const tg = w.actors.find((a) => a.side !== 0 && a.onField && !a.fainted && !a.boss);
+          if (!tg || !w.applyBait(tg.id)) { g.sfx.deny(); g.hud.say('近くに野生がいない', 1.2, true); return; }
+          s.items[id]--; g.sfx.rest(); g.hud.say(`${tg.species.name}にエサを投げた！警戒が解けた！`, 1.8, true);
+          g.persist(); g.hud.toggleMenu(false);
+        }
+      });
     } else if (it.held) {
       button(acts, '持たせる', () => { g.sfx.select(); openMainMenu(g, 'bag', using === k ? -1 : k); }, using === k, !explore);
-    } else if (it.mint) {
+    } else if (it.mint || it.ev || it.tm) {
       button(acts, 'つかう', () => { g.sfx.select(); openMainMenu(g, 'bag', using === k ? -1 : k); }, using === k, !explore);
     } else {
       button(acts, 'つかう', () => { g.sfx.select(); openMainMenu(g, 'bag', using === k ? -1 : k); }, using === k);
@@ -228,7 +276,31 @@ function bagTab(g: Game, p: HTMLElement, using: number): void {
           openMainMenu(g, 'bag', s.items[id] > 0 ? k : -1);
         }, false, !explore || a.nature === it.mint);
       });
-    } else if (using === k && !it.ball && !it.mat && !it.keyItem) {
+    } else if (using === k && it.ev) {
+      g.party().forEach((a, i) => {
+        const { acts: ac } = actorCard(p, a, it.ev!.reset ? '全努力値を0にリセット' : `${it.ev!.stat?.toUpperCase()} 努力値 +${it.ev!.delta}`);
+        button(ac, '使う', () => {
+          const ok = it.ev!.reset ? w.resetEvs(i) : w.addEv(i, it.ev!.stat!, it.ev!.delta ?? 32);
+          if (!ok) { g.sfx.deny(); return; }
+          s.items[id]--;
+          g.sfx.levelUp(); g.partyChanged();
+          openMainMenu(g, 'bag', s.items[id] > 0 ? k : -1);
+        }, false, !explore);
+      });
+    } else if (using === k && it.tm) {
+      const mv = MOVES[it.tm];
+      g.party().forEach((a, i) => {
+        const has = (a.extraMoves ?? []).includes(it.tm!) || a.moves.some((m) => m.id === it.tm);
+        const { acts: ac } = actorCard(p, a, mv ? `${mv.name}: ${moveDescription(mv)}` : it.tm!);
+        button(ac, has ? '習得済' : '覚える', () => {
+          if (!w.teachMove(i, it.tm!, a.moves.length >= 4 ? 3 : undefined)) { g.sfx.deny(); return; }
+          s.items[id]--;
+          g.sfx.levelUp(); g.partyChanged();
+          g.hud.say(`${a.species.name}は「${mv?.name ?? it.tm}」を覚えた！`, 2.4, true);
+          openMainMenu(g, 'bag', s.items[id] > 0 ? k : -1);
+        }, false, !explore || has);
+      });
+    } else if (using === k && !it.ball && !it.mat && !it.keyItem && !it.utility) {
       g.party().forEach((a, i) => {
         const ok = it.revive ? a.fainted : !a.fainted && a.hp < a.maxHp;
         const { acts: ac } = actorCard(p, a, `HP ${Math.max(0, Math.ceil(a.hp))}/${a.maxHp}`);
@@ -542,13 +614,71 @@ function dexDetail(g: Game, p: HTMLElement, speciesId: string): void {
   img.src = portraitUrl(sp.id);
   img.alt = '';
   if (!known) img.style.filter = 'brightness(0) opacity(0.4)';
+  const coverId = g.save.photos?.[sp.id];
+  if (known && coverId) {
+    void loadPhotoBlob(coverId).then((ph) => { if (ph?.dataUrl) img.src = ph.dataUrl; });
+  }
   const meta = h('div', 'dmeta', hd);
   const bst = sp.base.reduce((a, b) => a + b, 0);
   const stLbl = (d[speciesId] ?? 0) >= 2 ? '捕獲済み' : (d[speciesId] ?? 0) === 1 ? '発見済み' : '未発見';
   const shinyTag = isShiny ? ' <span style="color:#ffd848">★色違い発見</span>' : '';
+  const ab = sp.ability ? ABILITY_DEFS[sp.ability] : undefined;
   meta.innerHTML = `<b>${known ? sp.name : '？？？'}</b>　<small>${stLbl}</small>${shinyTag}<br>`
     + `タイプ：${known ? typesOf(sp.id) : '？？？'}　／　サイズ：${sp.size}　／　種族値合計：${known ? bst : '???'}`
+    + (known && ab ? `<br>特性：<b>${ab.name}</b> — ${ab.desc}` : '')
     + `<br>生息地：${habitatsOf(sp.id).join('・') || '進化または 特別な出会い'}`;
+
+  if (known) {
+    // 3D 回転プレビュー（タブ切替・メニュー閉時に確実に解放）
+    const box3d = h('div', 'dex-3d-wrap', p);
+    const cv = document.createElement('canvas');
+    cv.width = 220; cv.height = 160;
+    box3d.appendChild(cv);
+    const ctrl = h('div', 'row', box3d);
+    let spinning = true;
+    button(ctrl, '鳴き声', () => g.sfx.cry(sp.size, sp.types[0], false, sp.id));
+    button(ctrl, '回転切替', () => { spinning = !spinning; });
+    if (coverId) {
+      button(ctrl, '表紙解除', () => {
+        if (g.save.photos) delete g.save.photos[sp.id];
+        g.persist(); openMainMenu(g, 'dex', -1, sp.id);
+      });
+    }
+    try {
+      const ren = new THREE.WebGLRenderer({ canvas: cv, alpha: true, antialias: true });
+      ren.setSize(220, 160, false);
+      const sc = new THREE.Scene();
+      sc.add(new THREE.HemisphereLight(0xffffff, 0x506080, 1.35));
+      const dl = new THREE.DirectionalLight(0xfff5e0, 1.1);
+      dl.position.set(2, 4, 3);
+      sc.add(dl);
+      const cam = new THREE.PerspectiveCamera(40, 220 / 160, 0.1, 40);
+      cam.position.set(0, 1.1, 3.6);
+      cam.lookAt(0, 0.65, 0);
+      const holder = new THREE.Group();
+      sc.add(holder);
+      const deliveredRoot = ModelView.getDeliveredRoot(sp.id);
+      const previewObj = deliveredRoot ? deliveredRoot.clone(true) : ModelView.forSpecies(sp).group.clone(true);
+      holder.add(previewObj);
+      let raf = 0;
+      let alive = true;
+      const loop = (): void => {
+        if (!alive) return;
+        if (spinning) holder.rotation.y += 0.018;
+        ren.render(sc, cam);
+        raf = requestAnimationFrame(loop);
+      };
+      raf = requestAnimationFrame(loop);
+      activeDexCleanup = () => {
+        alive = false;
+        cancelAnimationFrame(raf);
+        ren.dispose();
+      };
+    } catch {
+      box3d.innerHTML = '';
+      h('div', 'note', box3d, '3D プレビューはこの端末では利用できません');
+    }
+  }
 
   if (known && sp.ride) {
     const r = sp.ride;
@@ -592,10 +722,42 @@ function dexDetail(g: Game, p: HTMLElement, speciesId: string): void {
       b.style.opacity = '0.92';
       b.style.borderLeftColor = TYPE_COLORS[m.type];
       h('small', '', b, moveText(mid));
+      h('div', 'move-desc', b, moveDescription(m));
     }
   } else {
     h('div', 'note', p, 'まだ 出会っていない モンスター。生息地を 探してみよう！');
   }
+}
+
+function hubTab(g: Game, p: HTMLElement): void {
+  h('div', 'note', p, 'やりこみ施設・異変レーダー・バトルガイド。どこからでもすぐに挑戦できます！');
+  const grid = h('div', 'gm-card-grid', p);
+  const mkCard = (title: string, sub: string, desc: string, fn: () => void): void => {
+    const btn = document.createElement('button');
+    btn.className = 'gm-card';
+    btn.innerHTML = `<strong>${title}</strong><small>${sub}</small><p>${desc}</p>`;
+    btn.onclick = () => { g.sfx.select(); disposeDex3d(); g.hud.toggleMenu(false); fn(); };
+    grid.appendChild(btn);
+  };
+  mkCard('星晶ローグライク遺跡', `最高 ${g.save.rogueBestFloor ?? 0}F`, '15種のレリックで構築する無限階層ダンジョン！3階ごとにヌシ戦。', () => g.openRogue());
+  mkCard('AI アリーナ＆リプレイ', `レート ${g.save.arenaRating ?? 1000}`, '12の強豪メタチームと即時対戦・3D観戦・直近5戦リプレイ再生。', () => g.openArena());
+  mkCard('星晶牧場', `放牧 ${(g.save.ranch ?? []).length}/8`, '預かり所の仲間を最大8体放牧。2分ごとに素材自動回収＆絆UP！', () => g.openRanch());
+  mkCard('フォトアルバム', '図鑑表紙設定可', '撮影した3D写真を閲覧し、図鑑のカスタム表紙として登録できます。', () => g.openAlbum());
+
+  h('div', 'note', p, `📡 星晶異変レーダー：${outbreakSummary(g.save)}`);
+  if (g.save.outbreak && g.save.outbreak.expiresAt > g.save.time) {
+    const ob = g.save.outbreak;
+    const row = h('div', 'row', p);
+    button(row, `異変の現地（${ZONES[ob.zone]?.name ?? ob.zone}）へワープ`, () => {
+      g.sfx.swap(); disposeDex3d(); g.hud.toggleMenu(false); g.warpTo(ob.zone);
+    }, true);
+  }
+
+  h('div', 'note', p, '⚡ 8種＋α 属性コンボガイド：\n・やけど＋みず → 蒸発コンボ！(1.3x)\n・やけど＋くさ/ひこう → 烈風炎上！(1.25x)\n・まひ＋ほのお → 過負荷爆発！(1.3x・体勢削り+)\n・まひ＋みず → 通電水流！(1.25x)\n・どく＋ほのお → 毒霧爆燃！(1.3x)\n・こおり＋ほのお → 融解爆発！(1.35x・体勢削り+)\n・ねむり＋攻撃 → ねおき直撃！(1.35x)\n・ゆき＋格闘/岩/鋼 → 氷雪粉砕！ ／ あめ＋でんき → 豪雨雷撃！ ／ すなあらし＋岩/地 → 砂塵粉砕！');
+
+  const abList = Object.values(ABILITY_DEFS).map((a) => `<b>${a.name}</b>: ${a.desc}`).join('<br>');
+  const abBox = h('div', 'note', p);
+  abBox.innerHTML = `<b>✨ 全 ${Object.keys(ABILITY_DEFS).length} 種 とくせい一覧</b><div class="gm-scroll short" style="margin-top:4px">${abList}</div>`;
 }
 
 function optsTab(g: Game, p: HTMLElement): void {
@@ -616,6 +778,7 @@ function optsTab(g: Game, p: HTMLElement): void {
   row('カメラ上下', [['標準', false], ['反転', true]], () => o.invertY, (v) => { o.invertY = v; });
   row('カメラの 補助', [['あり', true], ['なし', false]], () => o.camAssist, (v) => { o.camAssist = v; });
   row('戦闘カメラ', [['迫力（近め）', 'close'], ['標準', 'standard']] as [string, typeof o.battleCam][], () => o.battleCam, (v) => { o.battleCam = v; });
+  row('HUD レイアウト', [['標準', 'standard'], ['コンパクト', 'compact'], ['最小', 'minimal']] as [string, HudPreset][], () => g.hud.opts.preset ?? 'standard', (v) => { g.hud.opts.preset = v; });
   row('ボタンサイズ', [['小さめ', 0.85], ['標準', 1], ['大きめ', 1.18]], () => g.hud.opts.hudScale, (v) => { g.hud.opts.hudScale = v; g.hud.layout(); });
   row('交代の ヒント', [['あり', true], ['なし', false]], () => g.hud.opts.swapHint, (v) => { g.hud.opts.swapHint = v; });
   row('性能の 表示', [['あり', true], ['なし', false]], () => g.hud.opts.perf, (v) => { g.hud.opts.perf = v; });

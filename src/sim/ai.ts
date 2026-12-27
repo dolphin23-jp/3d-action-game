@@ -29,13 +29,16 @@ function aiRange(mv: ActionMove, a: Actor, tr: number): [number, number] {
     case 'beam': return [2, sh.length * 0.85];
     case 'ring': return [0, sh.radius * 0.8 + tr];
     case 'spot': return [2.5, sh.range];
+    case 'guard': return [0, 8];
+    case 'trap': return [0, 10];
+    case 'field': return [0, 14];
     default: return [0, 999];
   }
 }
 
 function waitFrames(w: World, a: Actor, m: AiMem): number {
   const herd = w.sides[a.side].mode === 'herd';
-  if (a.boss) return a.enraged ? rngInt(m.rng, 26, 62) : rngInt(m.rng, 45, 100);
+  if (a.boss) return a.enraged ? rngInt(m.rng, 24, 58) : rngInt(m.rng, 45, 100);
   if (herd) return rngInt(m.rng, 90, 200);
   const base = m.level >= 3 ? rngInt(m.rng, 10, 34) : m.level >= 2 ? rngInt(m.rng, 28, 70) : rngInt(m.rng, 55, 120);
   if (a.side === 0 && w.tactic === 'defensive') return Math.round(base * 1.25);
@@ -55,7 +58,7 @@ export function aiThink(w: World, a: Actor, out: InputFrame): void {
   const lvl = a.boss && a.enraged ? Math.max(m.level, 3) : m.level;
   const tactic = a.side === 0 ? w.tactic : 'aggressive';
 
-  if (lvl <= 0) {
+  if (lvl <= 0 && !a.isAlly) {
     // でたらめ
     if (m.wait-- <= 0) { m.wait = rngInt(m.rng, 20, 60); m.strafe = rngInt(m.rng, 0, 7); }
     const ang = (m.strafe * PI) / 4;
@@ -64,19 +67,28 @@ export function aiThink(w: World, a: Actor, out: InputFrame): void {
     return;
   }
 
-  // ── 反応（段階 2 から）：見えている 予兆に 対して、交代で 受けるか、避ける ──
-  if (lvl >= 2 || tactic === 'defensive') {
+  // ── 反応（段階 2 から）：見えている 予兆に 対して、ガード・交代で 受けるか、避ける ──
+  if (lvl >= 2 || tactic === 'defensive' || a.isAlly) {
     const react = tactic === 'defensive' ? 8 : lvl >= 3 ? 10 : 18;
     let th: Threat | null = null;
     for (const t of w.threatsAgainst(a, 28)) if (t.age >= react && (!th || t.frames < th.frames)) th = t;
     if (th) {
+      // ガード技があれば優先的にジャストガードを狙う
+      if (a.state === 'idle' && th.frames <= 18) {
+        const gIdx = a.moves.findIndex((mv, i) => mv.shape.kind === 'guard' && a.cd[i] <= 0
+          && !(a.lockedMoveSlot !== undefined && a.lockedMoveSlot !== i));
+        if (gIdx >= 0 && (tactic === 'defensive' || rngNext(m.rng) < 0.55)) {
+          out.buttons |= MOVE_BTNS[gIdx];
+          return;
+        }
+      }
       let swapPlan = false;
-      const canSwap = a.state !== 'stagger' && a.state !== 'break' && a.state !== 'enter';
+      const canSwap = !a.isAlly && a.state !== 'stagger' && a.state !== 'break' && a.state !== 'enter';
       if (side.mode === 'tag' && side.swapCd <= 0 && canSwap && effectiveness(th.type, a.types) > 0.5) {
         const targets = w.swapTargets(side);
         for (let i = 0; i < targets.length && i < 2; i++) {
           const mate = w.actors[side.party[side.tag[targets[i]]]];
-          if (mate.fainted || effectiveness(th.type, mate.types) > 0.5) continue;
+          if (!mate || mate.fainted || mate.isAlly || effectiveness(th.type, mate.types) > 0.5) continue;
           swapPlan = true;
           if (th.frames <= TUNE.justSwapWindow - 2) out.buttons |= i === 0 ? BTN.SWAP1 : BTN.SWAP2;
           break;
@@ -100,18 +112,22 @@ export function aiThink(w: World, a: Actor, out: InputFrame): void {
   }
 
   if (a.state !== 'idle') {
-    // 通常攻撃の 連続は、近ければ 続ける
-    if (a.state === 'attack' && a.attack?.slot === -1 && d < 3.4 + a.radius + tg.radius) out.buttons |= BTN.ATTACK;
+    // 通常攻撃の 連続は、まだ段が続き、かつ相手に無効化されない場合のみ続ける
+    if (a.state === 'attack' && a.attack?.slot === -1 && a.combo > 0 && a.combo < a.basic.length && d < 3.4 + a.radius + tg.radius) {
+      const bType = a.attack.move.type;
+      const bImmune = effectiveness(bType, tg.types) === 0 || (bType === 'ground' && tg.ability === 'levitate');
+      if (!bImmune) out.buttons |= BTN.ATTACK;
+    }
     return;
   }
 
   // ── 交代（押されている とき） ──
-  if (side.mode === 'tag' && side.swapCd <= 0 && w.frame % 45 === a.id % 45) {
+  if (!a.isAlly && side.mode === 'tag' && side.swapCd <= 0 && w.frame % 45 === a.id % 45) {
     const targets = w.swapTargets(side);
     const myHp = a.hp / a.maxHp;
     for (let i = 0; i < targets.length && i < 2; i++) {
       const mate = w.actors[side.party[side.tag[targets[i]]]];
-      if (mate.fainted) continue;
+      if (!mate || mate.fainted || mate.isAlly) continue;
       const mateHp = mate.hp / mate.maxHp;
       // 相手の タイプ一致の 技に 弱く、仲間が 受けられる
       let weak = 1, mateWeak = 1;
@@ -136,18 +152,41 @@ export function aiThink(w: World, a: Actor, out: InputFrame): void {
       for (let i = 0; i < a.moves.length; i++) {
         const mv = a.moves[i];
         if (a.cd[i] > 0) continue;
+        // 部位破壊で封印された技・こだわり固定以外の技は使わない
+        if (a.bossPart?.broken && i === a.bossPart.sealedSlot) continue;
+        if (a.lockedMoveSlot !== undefined && a.lockedMoveSlot !== i) continue;
         // 作戦「温存」時はブレイク中以外、長い CD の大技を温存する
-        if (tactic === 'conserve' && tg.state !== 'break' && mv.cooldown > 210 && mv.shape.kind !== 'self') continue;
+        if (tactic === 'conserve' && tg.state !== 'break' && mv.cooldown > 210 && mv.shape.kind !== 'self' && mv.shape.kind !== 'guard') continue;
         let sc = 0;
+        if (mv.shape.kind === 'guard') {
+          continue; // ガードは上の反応ブロックで使う
+        }
+        if (mv.shape.kind === 'trap') {
+          const tKind = mv.shape.trapKind;
+          const already = w.hazards.some((h) => h.side === a.side && h.kind === tKind);
+          if (!already && w.hazards.filter((h) => h.side === a.side).length < 2 && d < 9) sc = 55;
+          if (sc > bs) { bs = sc; best = i; }
+          continue;
+        }
+        if (mv.shape.kind === 'field') {
+          if (w.fieldZones.length === 0) sc = 65;
+          if (sc > bs) { bs = sc; best = i; }
+          continue;
+        }
         if (mv.shape.kind === 'self') {
           for (const ef of mv.effects ?? []) {
             if (ef.kind === 'heal' && a.hp / a.maxHp < (tactic === 'defensive' ? 0.65 : 0.45)) sc = 200;
             if (ef.kind === 'boost' && a.boosts[ef.stat] <= 0 && d > 5) sc = tactic === 'defensive' ? 80 : 45;
+            if (ef.kind === 'weather' && w.currentWeather() !== ef.weather) sc = 60;
           }
           if (sc > bs) { bs = sc; best = i; }
           continue;
         }
-        const eff = effectiveness(mv.type, tg.types);
+        let eff = effectiveness(mv.type, tg.types);
+        if (mv.type === 'ground' && tg.ability === 'levitate') eff = 0;
+        if (mv.type === 'water' && tg.ability === 'water_absorb') eff = 0;
+        if (mv.type === 'electric' && tg.ability === 'volt_absorb') eff = 0;
+        if (mv.type === 'fire' && tg.ability === 'flash_fire') eff = 0;
         sc = mv.power * eff * (a.types.includes(mv.type) ? 1.5 : 1) * (0.8 + 0.4 * rngNext(m.rng));
         const [lo, hi] = aiRange(mv, a, tg.radius);
         if (d >= lo && d <= hi) { if (sc > bs) { bs = sc; best = i; } }
@@ -162,9 +201,15 @@ export function aiThink(w: World, a: Actor, out: InputFrame): void {
         const [lo, hi] = aiRange(a.moves[approach], a, tg.radius);
         want = (lo + hi) / 2;
       }
-      // 技が 出せない ときは 通常攻撃
+      // 技が 出せない ときは 通常攻撃（無効化される場合は控える）
+      const bType = a.basic[0].type;
+      const bImmune = effectiveness(bType, tg.types) === 0
+        || (bType === 'ground' && tg.ability === 'levitate')
+        || (bType === 'water' && tg.ability === 'water_absorb')
+        || (bType === 'electric' && tg.ability === 'volt_absorb')
+        || (bType === 'fire' && tg.ability === 'flash_fire');
       const basicReach = melee ? 2.0 + a.radius + tg.radius : 13;
-      if (d <= basicReach && rngNext(m.rng) < (tactic === 'conserve' ? 0.72 : lvl >= 2 ? 0.5 : 0.25)) {
+      if (!bImmune && d <= basicReach && rngNext(m.rng) < (tactic === 'conserve' ? 0.72 : lvl >= 2 ? 0.5 : 0.25)) {
         out.buttons |= BTN.ATTACK;
         m.wait = rngInt(m.rng, 14, 40);
         return;

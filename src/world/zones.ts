@@ -1223,6 +1223,41 @@ export const ZONES: Record<string, ZoneDef> = {
   sky_spire: ZONE_SKY_SPIRE,
 };
 
+// ── 放牧牧場（町）＆ 属性フィールドギミック 12 か所 ──
+ZONE_TOWN.ranchCenter = { x: 174, z: 146 };
+ZONE_FIELD.gimmicks = [
+  { id: 'gm_field_vine', kind: 'vine', x: 210, z: 175, reqTypes: ['fire', 'flying', 'steel', 'bug'], label: 'からみつる草壁', rewardItem: 'good_capsule', rewardQty: 3, rewardGold: 500 },
+  { id: 'gm_field_rock', kind: 'boulder', x: 318, z: 240, reqTypes: ['fighting', 'water', 'ground', 'steel'], label: 'ひびわれた巨岩', rewardItem: 'vit_atk', rewardQty: 1, rewardGold: 600 },
+];
+ZONE_HARBOR.gimmicks = [
+  { id: 'gm_harbor_rock', kind: 'boulder', x: 185, z: 165, reqTypes: ['fighting', 'water', 'ground', 'steel'], label: '潮に固まった岩塊', rewardItem: 'stealth_capsule', rewardQty: 2, rewardGold: 700 },
+];
+ZONE_SEA_CAVE.gimmicks = [
+  { id: 'gm_sea_crystal', kind: 'crystal', x: 192, z: 190, reqTypes: ['electric', 'psychic', 'fairy'], label: '共鳴する青晶柱', rewardItem: 'tm_amagoi', rewardQty: 1, rewardGold: 1200 },
+];
+ZONE_SNOW.gimmicks = [
+  { id: 'gm_snow_ice', kind: 'ice_wall', x: 205, z: 195, reqTypes: ['fire', 'fighting', 'steel'], label: '凍てついた氷壁', rewardItem: 'tm_kouri_ibuki', rewardQty: 1, rewardGold: 1200 },
+];
+ZONE_VOLCANO.gimmicks = [
+  { id: 'gm_volc_rock', kind: 'boulder', x: 192, z: 188, reqTypes: ['fighting', 'water', 'ground', 'steel'], label: '黒曜石の塞ぎ岩', rewardItem: 'tm_nihonbare', rewardQty: 1, rewardGold: 1200 },
+];
+ZONE_SANCTUM.gimmicks = [
+  { id: 'gm_sanc_seal', kind: 'dark_seal', x: 192, z: 202, reqTypes: ['ghost', 'dark', 'fairy', 'psychic'], label: '古の封印碑', rewardItem: 'choice_specs', rewardQty: 1, rewardGold: 1500 },
+  { id: 'gm_sanc_vine', kind: 'vine', x: 162, z: 186, reqTypes: ['fire', 'flying', 'steel', 'bug'], label: '聖域の茨垣', rewardItem: 'vit_spa', rewardQty: 1, rewardGold: 900 },
+];
+ZONE_CANYON.gimmicks = [
+  { id: 'gm_canyon_rock', kind: 'boulder', x: 256, z: 230, reqTypes: ['fighting', 'water', 'ground', 'steel'], label: '赤砂の大岩', rewardItem: 'tm_iwa_wana', rewardQty: 1, rewardGold: 1000 },
+];
+ZONE_MIST.gimmicks = [
+  { id: 'gm_mist_seal', kind: 'dark_seal', x: 245, z: 250, reqTypes: ['ghost', 'dark', 'fairy', 'psychic'], label: '霧の結界石', rewardItem: 'tm_nemuri_uta', rewardQty: 1, rewardGold: 1200 },
+];
+ZONE_RUINS.gimmicks = [
+  { id: 'gm_ruins_crystal', kind: 'crystal', x: 256, z: 245, reqTypes: ['electric', 'psychic', 'fairy'], label: '星晶の観測柱', rewardItem: 'tm_eleki_field', rewardQty: 1, rewardGold: 1400 },
+];
+ZONE_SKY_SPIRE.gimmicks = [
+  { id: 'gm_sky_crystal', kind: 'crystal', x: 192, z: 196, reqTypes: ['electric', 'psychic', 'fairy'], label: '天翔の星碑', rewardItem: 'tm_hoshi_ryuusei', rewardQty: 1, rewardGold: 2000 },
+];
+
 export const ZONE_ORDER = ['town', 'field', 'harbor', 'sea_cave', 'snow', 'volcano', 'sanctum', 'canyon', 'mist', 'ruins', 'sky_spire'] as const;
 
 /** 画面なしの 計測と テストで 使う、きまった 手持ち */

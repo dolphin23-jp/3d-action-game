@@ -41,6 +41,16 @@ function partnerLine(a: Actor, action: 'pet' | 'treat' | 'chat'): string {
   return `${name}（${nat}）は 辺りを きょろきょろ 見回しながら、あなたと 一緒に 旅できることに ワクワクして いる！`;
 }
 
+export const CAMP_CD_PET = 90;
+export const CAMP_CD_BISCUIT = 120;
+export const CAMP_CD_GROUP = 180;
+
+export function campCooldownLeft(flags: Record<string, number>, key: string, nowSec: number, cdSec: number): number {
+  const last = flags[key];
+  if (!last || last <= 0) return 0;
+  return Math.max(0, Math.ceil(last + cdSec - nowSec));
+}
+
 /** キャンプふれあい画面を開く（メニューパネル内に構築） */
 export function openCampBonding(g: Game, idx = 0, reaction = ''): void {
   const party = g.party();
@@ -49,6 +59,13 @@ export function openCampBonding(g: Game, idx = 0, reaction = ''): void {
   const a = party[i];
   const rank = bondRank(a.bond);
   const berries = g.save.items.mat_berry ?? 0;
+  const nowSec = Math.floor(g.save.time ?? 0);
+  const petKey = `camp_pet_${a.species.id}`;
+  const biscuitKey = `camp_biscuit_${a.species.id}`;
+  const groupKey = 'camp_group';
+  const petCd = campCooldownLeft(g.save.flags, petKey, nowSec, CAMP_CD_PET);
+  const biscuitCd = campCooldownLeft(g.save.flags, biscuitKey, nowSec, CAMP_CD_BISCUIT);
+  const groupCd = campCooldownLeft(g.save.flags, groupKey, nowSec, CAMP_CD_GROUP);
 
   // カメラを相棒へ優しく寄せる演出
   const lead = g.world.playerActive();
@@ -109,33 +126,45 @@ export function openCampBonding(g: Game, idx = 0, reaction = ''): void {
 
     const row = document.createElement('div');
     row.className = 'row';
-    const mkBtn = (label: string, on: boolean, fn: () => void): void => {
+    const mkBtn = (label: string, on: boolean, fn: () => void, disabled = false): void => {
       const b = document.createElement('button');
-      if (on) b.className = 'on';
+      if (on && !disabled) b.className = 'on';
+      b.disabled = disabled;
+      if (disabled) b.style.opacity = '0.45';
       b.textContent = label;
       b.onclick = fn;
       row.appendChild(b);
     };
 
     const isLeadOnField = !!lead?.onField && lead === a;
-    mkBtn('✋ やさしく なでる（絆 +8）', true, () => {
+    mkBtn(petCd > 0 ? `✋ なでる（あと ${petCd}秒）` : '✋ やさしく なでる（絆 +8）', true, () => {
+      if (petCd > 0) { g.sfx.deny(); return; }
+      g.save.flags[petKey] = Math.max(1, nowSec);
       g.world.addBond(i, 8);
       g.sfx.pet();
-      g.sfx.cry(a.species.size, a.types[0], false);
+      g.sfx.cry(a.species.size, a.types[0], false, a.species.id);
       if (isLeadOnField && lead) {
         g.scene.emitHearts(lead.x, g.zone.heightAt(lead.x, lead.z), lead.z);
         g.scene.triggerMonsterClip(lead.id, 'happy', 1.25);
       }
       g.persist();
       openCampBonding(g, i, partnerLine(a, 'pet'));
-    });
+    }, petCd > 0);
 
-    mkBtn(berries > 0 ? `🍓 あまい木の実を あげる（所持 ${berries}／絆 +15 & HP回復）` : '🍪 キャンプビスケット（絆 +5）', false, () => {
+    const treatDisabled = berries <= 0 && biscuitCd > 0;
+    const treatLabel = berries > 0
+      ? `🍓 あまい木の実を あげる（所持 ${berries}／絆 +15 & HP回復）`
+      : biscuitCd > 0
+        ? `🍪 ビスケット（あと ${biscuitCd}秒）`
+        : '🍪 キャンプビスケット（絆 +5 & HP15%）';
+    mkBtn(treatLabel, false, () => {
+      if (treatDisabled) { g.sfx.deny(); return; }
       if (berries > 0) {
         g.save.items.mat_berry--;
         g.world.addBond(i, 15);
         g.world.useHeal(i, 0.35, false);
       } else {
+        g.save.flags[biscuitKey] = Math.max(1, nowSec);
         g.world.addBond(i, 5);
         g.world.useHeal(i, 0.15, false);
       }
@@ -146,7 +175,7 @@ export function openCampBonding(g: Game, idx = 0, reaction = ''): void {
       }
       g.persist();
       openCampBonding(g, i, partnerLine(a, 'treat'));
-    });
+    }, treatDisabled);
 
     mkBtn('💬 おしゃべり する', false, () => {
       g.sfx.select();
@@ -154,7 +183,9 @@ export function openCampBonding(g: Game, idx = 0, reaction = ''): void {
       openCampBonding(g, i, partnerLine(a, 'chat'));
     });
 
-    mkBtn('🏕 みんなで ふれあう（全員 HP+25%＆絆+3）', false, () => {
+    mkBtn(groupCd > 0 ? `🏕 みんなで ふれあう（あと ${groupCd}秒）` : '🏕 みんなで ふれあう（全員 HP+25%＆絆+3）', false, () => {
+      if (groupCd > 0) { g.sfx.deny(); return; }
+      g.save.flags[groupKey] = Math.max(1, nowSec);
       for (let k = 0; k < party.length; k++) {
         g.world.addBond(k, 3);
         g.world.useHeal(k, 0.25, false);
@@ -166,13 +197,14 @@ export function openCampBonding(g: Game, idx = 0, reaction = ''): void {
       }
       g.persist();
       openCampBonding(g, i, 'たき火を 囲んで みんなが ぽかぽか リラックスした！ 手持ち全員の HP が回復し、絆が 深まった！');
-    });
+    }, groupCd > 0);
 
     p.appendChild(row);
 
     const tip = document.createElement('div');
     tip.className = 'note';
     tip.textContent = (isLeadOnField ? '' : '※ いま フィールドに 出ているのは 先頭の 相棒です。タブを切り替えても 絆・回復は 選んだ 仲間に 正しく 反映されます。\n')
+      + '「あまい木の実」を持っていれば いつでも おやつが あげられます。なでる・ビスケット・全体ふれあいは 休憩時間が あります。\n'
       + 'なかよし Lv3（40）で 絆の急所、Lv4（65）で 状態異常の自力気合回復、Lv5（90）で 戦闘中 1 度の HP1 根性＆経験値 +10% が 解放されます！';
     p.appendChild(tip);
   });

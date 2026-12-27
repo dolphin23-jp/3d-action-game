@@ -20,6 +20,7 @@ const MAX_DECALS = 36;
 const MAX_SCARS = 10;
 const MAX_SHOTS = 64;
 const MAX_SPARKS = 28;
+const MAX_BLOBS = 128;
 
 const decalVert = `
 attribute vec2 aLocal;
@@ -151,11 +152,18 @@ export class SceneView {
   private thermalGroups: { group: THREE.Group; baseY: number; rings: THREE.Mesh[]; boostAlt: number }[] = [];
   private gatherMeshes: { key: string; mesh: THREE.Mesh; baseY: number }[] = [];
   private gateMeshes: { key: string; mesh: THREE.Group }[] = [];
+  private gimmickMeshes: { id: string; group: THREE.Group; baseY: number }[] = [];
+  private ranchViews: { speciesId: string; view: ModelView; x: number; z: number; phase: number }[] = [];
+  private outbreakBeacon: THREE.Group | null = null;
+  private captureArcLine: THREE.Line | null = null;
+  private captureRingMesh: THREE.Mesh | null = null;
   private raceGroup = new THREE.Group();
   private raceMeshes: THREE.Mesh[] = [];
   private shinyAcc = 0;
   /** カットシーン用カメラ上書き（進化・ボス登場演出） */
   cinematicCam: { x: number; y: number; z: number; yaw: number; pitch: number; dist: number } | null = null;
+  /** フォトモード用カメラ上書き */
+  photoCam: { yaw: number; pitch: number; dist: number; offsetY: number; filter?: string } | null = null;
   private hint: THREE.Mesh;
   /** 話しかけられる 相手の 上に 出す しるしの 位置（なければ null） */
   hintAt: { x: number; y: number; z: number } | null = null;
@@ -264,11 +272,25 @@ export class SceneView {
     this.blobs = new THREE.InstancedMesh(
       new THREE.CircleGeometry(1, 16).rotateX(-Math.PI / 2),
       new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.28, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
-      48,
+      MAX_BLOBS,
     );
     this.blobs.frustumCulled = false;
     this.blobs.renderOrder = 2;
     this.scene.add(this.blobs);
+
+    // 捕獲予測放物線＆リング
+    const arcGeo = new THREE.BufferGeometry();
+    arcGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(17 * 3), 3));
+    this.captureArcLine = new THREE.Line(arcGeo, new THREE.LineBasicMaterial({ color: 0x62f2b0, transparent: true, opacity: 0.85 }));
+    this.captureArcLine.visible = false;
+    this.captureArcLine.frustumCulled = false;
+    this.scene.add(this.captureArcLine);
+    this.captureRingMesh = new THREE.Mesh(
+      new THREE.RingGeometry(0.68, 0.92, 24).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: 0x62f2b0, transparent: true, opacity: 0.78, side: THREE.DoubleSide, depthWrite: false }),
+    );
+    this.captureRingMesh.visible = false;
+    this.scene.add(this.captureRingMesh);
 
     // 予兆（地面に 沿う 板）
     const local = new Float32Array(DECAL_N * DECAL_N * 2);
@@ -431,6 +453,37 @@ export class SceneView {
       this.scene.add(g);
       return { key: sw.key, mesh: g };
     });
+    // フィールド属性ギミック（つる・巨岩・氷壁・結晶・封印碑）
+    const GM_COL: Record<string, number> = {
+      vine: 0x3ea84f, boulder: 0x8a7d72, ice_wall: 0x76dcff, crystal: 0xb682ff, dark_seal: 0x5c3e82,
+    };
+    for (const gm of this.gimmickMeshes) this.scene.remove(gm.group);
+    this.gimmickMeshes = zone.gimmicks.map((gm) => {
+      const g = new THREE.Group();
+      g.position.set(gm.x, gm.y, gm.z);
+      const col = GM_COL[gm.kind] ?? 0x99aacc;
+      const bodyGeo = gm.kind === 'boulder'
+        ? new THREE.DodecahedronGeometry(1.5, 0)
+        : gm.kind === 'vine'
+        ? new THREE.BoxGeometry(2.8, 2.4, 0.9)
+        : gm.kind === 'ice_wall'
+        ? new THREE.ConeGeometry(1.5, 3.2, 6)
+        : new THREE.OctahedronGeometry(1.3, 0);
+      const body = new THREE.Mesh(bodyGeo, new THREE.MeshLambertMaterial({ color: col }));
+      body.position.y = 1.25;
+      const halo = new THREE.Mesh(
+        new THREE.TorusGeometry(1.85, 0.1, 8, 24).rotateX(Math.PI / 2),
+        new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.72 }),
+      );
+      halo.position.y = 0.22;
+      g.add(body, halo);
+      this.scene.add(g);
+      return { id: gm.id, group: g, baseY: gm.y };
+    });
+    for (const rv of this.ranchViews) this.scene.remove(rv.view.group);
+    this.ranchViews = [];
+    if (this.outbreakBeacon) { this.scene.remove(this.outbreakBeacon); this.outbreakBeacon = null; }
+
     if (!this.raceGroup.parent) this.scene.add(this.raceGroup);
     this.clearRaceRings();
     this.buildPeople();
@@ -443,11 +496,96 @@ export class SceneView {
     }
   }
 
-  /** 採集済みのノードを非表示にする */
-  syncGathers(flags: Record<string, number>): void {
+  /** 採集ノードを表示更新する（180秒経過で復活。flags の値が 1 なら旧互換で永続非表示） */
+  syncGathers(flags: Record<string, number>, nowSec = 0, respawnSec = 180): void {
     for (const gm of this.gatherMeshes) {
-      gm.mesh.visible = !flags[`gather_${gm.key}`];
+      const ts = flags[`gather_${gm.key}`] ?? 0;
+      gm.mesh.visible = ts === 0 || (ts >= 2 && nowSec - ts >= respawnSec);
     }
+  }
+
+  /** 解除済みの属性フィールドギミックを非表示にする */
+  syncGimmicks(flags: Record<string, number>): void {
+    for (const gm of this.gimmickMeshes) {
+      gm.group.visible = !flags[`gimmick_${gm.id}`];
+    }
+  }
+
+  /** 町の放牧牧場に表示するモンスターを同期する（最大 8 体） */
+  syncRanch(speciesIds: string[]): void {
+    const center = this.zone?.ranchCenter;
+    for (const rv of this.ranchViews) this.scene.remove(rv.view.group);
+    this.ranchViews = [];
+    if (!center || speciesIds.length === 0) return;
+    speciesIds.slice(0, 8).forEach((sid, i) => {
+      const sp = SPECIES[sid];
+      if (!sp) return;
+      const view = ModelView.forSpecies(sp);
+      const ang = (i / Math.max(1, speciesIds.length)) * Math.PI * 2;
+      const rad = 4 + (i % 2) * 3.5;
+      const x = center.x + Math.cos(ang) * rad;
+      const z = center.z + Math.sin(ang) * rad;
+      view.place(x, this.zone.heightAt(x, z), z, -Math.cos(ang), -Math.sin(ang), 1);
+      this.scene.add(view.group);
+      this.ranchViews.push({ speciesId: sid, view, x, z, phase: i * 1.1 });
+    });
+  }
+
+  /** 大量発生ビーコン（光の柱）を設置／消去する */
+  setOutbreakBeacon(pos: { x: number; z: number; color: number } | null): void {
+    if (this.outbreakBeacon) { this.scene.remove(this.outbreakBeacon); this.outbreakBeacon = null; }
+    if (!pos || !this.zone) return;
+    const g = new THREE.Group();
+    const y = this.zone.heightAt(pos.x, pos.z);
+    g.position.set(pos.x, y, pos.z);
+    const beam = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.9, 2.2, 48, 12, 1, true),
+      new THREE.MeshBasicMaterial({ color: pos.color, transparent: true, opacity: 0.24, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }),
+    );
+    beam.position.y = 24;
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(4.2, 5.2, 28).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: pos.color, transparent: true, opacity: 0.65, side: THREE.DoubleSide, depthWrite: false }),
+    );
+    ring.position.y = 0.25;
+    g.add(beam, ring);
+    this.scene.add(g);
+    this.outbreakBeacon = g;
+  }
+
+  /** 捕獲エイム予測放物線と捕獲率色リングを更新 */
+  setCapturePreview(from: { x: number; y: number; z: number } | null, to: { x: number; y: number; z: number } | null, colorHex = 0x62f2b0): void {
+    if (!this.captureArcLine || !this.captureRingMesh) return;
+    if (!from || !to) {
+      this.captureArcLine.visible = false;
+      this.captureRingMesh.visible = false;
+      return;
+    }
+    const attr = this.captureArcLine.geometry.getAttribute('position') as THREE.BufferAttribute;
+    for (let i = 0; i <= 16; i++) {
+      const k = i / 16;
+      const x = from.x + (to.x - from.x) * k;
+      const z = from.z + (to.z - from.z) * k;
+      const y = from.y + (to.y - from.y) * k + Math.sin(k * Math.PI) * 2.6;
+      attr.setXYZ(i, x, y, z);
+    }
+    attr.needsUpdate = true;
+    (this.captureArcLine.material as THREE.LineBasicMaterial).color.setHex(colorHex);
+    (this.captureRingMesh.material as THREE.MeshBasicMaterial).color.setHex(colorHex);
+    this.captureRingMesh.position.set(to.x, to.y + 0.14, to.z);
+    this.captureArcLine.visible = true;
+    this.captureRingMesh.visible = true;
+  }
+
+  /** カメラに対する左右定位（pan: -1..1）と距離を返す（立体音響 SFX 用） */
+  spatialHint(x: number, z: number): { pan: number; dist: number } {
+    const dx = x - this.camera.position.x;
+    const dz = z - this.camera.position.z;
+    const d = Math.hypot(dx, dz);
+    if (d < 0.01) return { pan: 0, dist: 0 };
+    const { rx, rz } = this.basis();
+    const pan = Math.max(-1, Math.min(1, (dx * rx + dz * rz) / d));
+    return { pan, dist: d };
   }
 
   /** 起動済みの封印ゲート障壁を消去する */
@@ -838,6 +976,46 @@ export class SceneView {
           if (e.just) this.pulseLight(a.x, this.zone.heightAt(a.x, a.z) + 1.1, a.z, 0x70f0ff, 22, 0.42, 16);
           break;
         }
+        case 'guard': {
+          const a = world.actors[e.id];
+          if (a) {
+            this.vfx.onGuard(a.x, this.zone.heightAt(a.x, a.z), a.z, e.just);
+            if (e.just) {
+              this.shake = Math.max(this.shake, 0.22);
+              this.pulseLight(a.x, this.zone.heightAt(a.x, a.z) + 1.0, a.z, 0xffdf6b, 22, 0.3, 14);
+            }
+          }
+          break;
+        }
+        case 'partBreak': {
+          const a = world.actors[e.id];
+          if (a) {
+            const ay = this.zone.heightAt(a.x, a.z);
+            this.vfx.onPartBreak(a.x, ay, a.z);
+            this.shake = Math.max(this.shake, 0.36);
+            this.pulseLight(a.x, ay + 1.4, a.z, 0xff8040, 30, 0.55, 22);
+            this.triggerGrassWave(a.x, a.z, 10, 0.95);
+          }
+          break;
+        }
+        case 'linkBurst': {
+          const ly = this.zone.heightAt(e.x, e.z);
+          this.vfx.onLinkBurst(e.x, ly, e.z, 0xffe46b);
+          this.flashes.push({ x: e.x, z: e.z, r: 7.0, color: this.col.set(0xffe46b).clone(), t: 0, dur: 0.7 });
+          this.pulseLight(e.x, ly + 1.5, e.z, 0xffe46b, 38, 0.75, 26);
+          this.shake = Math.max(this.shake, 0.45);
+          this.fovKick = Math.min(this.fovKick, -6.0);
+          break;
+        }
+        case 'rideCharge': {
+          const t = world.actors[e.to];
+          if (t) {
+            const ty = this.zone.heightAt(t.x, t.z);
+            this.vfx.onBreak(t.x, ty, t.z);
+            this.shake = Math.max(this.shake, 0.28);
+          }
+          break;
+        }
         case 'faint': {
           const a = world.actors[e.id];
           this.spark(a.x, this.zone.heightAt(a.x, a.z) + 0.6, a.z, this.col.set(0xffffff), 1.4, false);
@@ -998,12 +1176,13 @@ export class SceneView {
     // ── モンスター ──
     let blobN = 0;
     const blob = (x: number, y: number, z: number, r: number): void => {
-      if (blobN >= 48) return;
+      if (blobN >= MAX_BLOBS) return;
       const e = 0.6;
       this.nrm.set(zone.heightAt(x - e, z) - zone.heightAt(x + e, z), 2 * e, zone.heightAt(x, z - e) - zone.heightAt(x, z + e)).normalize();
       this.q.setFromUnitVectors(this.up, this.nrm);
       this.blobs.setMatrixAt(blobN++, this.m4.compose(this.v.set(x, y + 0.04, z), this.q, this.s.set(r, 1, r)));
     };
+    const wildBlobs: [number, number, number, number][] = [];
     const cam = this.camera.position;
     const hideLead = world.mode === 'explore' && !!world.rideSpecies ? world.playerActive() : null;
     const tr = world.trainer;
@@ -1011,6 +1190,15 @@ export class SceneView {
     const act = world.playerActive();
     const tgLook = targetId >= 0 ? world.actors[targetId] : null;
     const isSnowBiome = zone.def.biome === 'snow';
+    // 優先度1: 主人公・ライド
+    if (tr) {
+      const ti = world.actors.length;
+      const tpx = prev[ti * 2], tpz = prev[ti * 2 + 1];
+      let tx = tr.x, tz = tr.z;
+      if (Math.abs(tpx - tx) + Math.abs(tpz - tz) < 3) { tx = tpx + (tx - tpx) * alpha; tz = tpz + (tz - tpz) * alpha; }
+      const gY = zone.heightAt(tx, tz);
+      blob(tx, Math.max(gY, tr.onWater ? zone.sea : gY), tz, world.rideSpecies ? Math.max(0.45, 1.15 - Math.min(0.65, tr.alt * 0.04)) : 0.45);
+    }
     for (const a of world.actors) {
       const shown = a.onField && !(hideLead && a === hideLead && a.species.id === world.rideSpecies);
       const existing = this.views.get(a.id);
@@ -1061,8 +1249,22 @@ export class SceneView {
           this.onFootstep?.(heavy, dist);
         }
       }
-      if (a.state !== 'faint') blob(x, y, z, a.radius * 1.15);
+      if (a.state !== 'faint') {
+        // 優先度2: 相棒・アシスト味方
+        if (a.side === 0) blob(x, y, z, a.radius * 1.15);
+        else if (distSq <= 8100) wildBlobs.push([x, y, z, a.radius * 1.15]);
+      }
       if (a.state === 'attack' && a.attack) this.telegraph(a);
+    }
+
+    // ── 設置トラップ＆フィールド陣地の地面デカール描画 ──
+    const HZ_COL: Record<string, number> = { poison: 0xa855f7, rock: 0xd99b52, ice: 0x70e0ff, web: 0xd6d8e0 };
+    for (const h of world.hazards) {
+      this.decal(0, h.x, h.z, 0, 1, h.radius, h.radius, 0.35 + 0.15 * Math.sin(time * 3.5), 0, this.col.set(HZ_COL[h.kind] ?? 0xffffff), 0.55);
+    }
+    const FZ_COL: Record<string, number> = { electric: 0xffe048, grass: 0x52e878, mist: 0xffa8e8, psychic: 0xb068ff };
+    for (const fz of world.fieldZones) {
+      this.decal(0, fz.x, fz.z, 0, 1, fz.radius, fz.radius, 0.25 + 0.08 * Math.sin(time * 2.0), 0, this.col.set(FZ_COL[fz.kind] ?? 0xffffff), 0.35);
     }
 
     // ── 人 & ライドモンスター ──
@@ -1092,7 +1294,6 @@ export class SceneView {
           bank: tr.bank, airborne, rideKind: rp.kind,
           mountPitch: mountT.pitch, mountRoll: mountT.roll, locked: true,
         });
-        blob(x, Math.max(groundY, zone.sea), z, Math.max(0.45, (1.15 - Math.min(0.65, tr.alt * 0.04))));
         // ライド走行・水上・滑空/飛行の 連続パーティクル
         this.rideFxAcc += dt * (tr.moving > 0.1 || airborne ? 26 : 4);
         while (this.rideFxAcc >= 1) {
@@ -1123,9 +1324,9 @@ export class SceneView {
         if (this.rideView) this.rideView.group.visible = false;
         this.trainerView.place(x, y, z, tr.fx, tr.fz, dt);
         this.trainerView.animateHuman(tr.moving, time, dt, { crouching: tr.crouching });
-        blob(x, groundY, z, 0.45);
       }
     }
+    // 優先度3: 近くのNPC
     zone.people.forEach((p, i) => {
       const v = this.peopleViews[i];
       if (!v) return;
@@ -1141,6 +1342,16 @@ export class SceneView {
       v.animateHuman(0, time + i * 1.7, dt);
       blob(p.x, p.y, p.z, 0.45);
     });
+    // 優先度4: 90m以内の野生モンスター
+    for (const [wx, wy, wz, wr] of wildBlobs) blob(wx, wy, wz, wr);
+    // 放牧牧場モンスターのゆるやかなお散歩モーション
+    for (const rv of this.ranchViews) {
+      const ang = time * 0.25 + rv.phase;
+      const rx = rv.x + Math.cos(ang) * 1.4;
+      const rz = rv.z + Math.sin(ang) * 1.4;
+      rv.view.place(rx, zone.heightAt(rx, rz), rz, -Math.sin(ang), Math.cos(ang), dt);
+      blob(rx, zone.heightAt(rx, rz), rz, 0.55);
+    }
     this.blobs.count = blobN;
 
     // ── カプセル ──
@@ -1297,6 +1508,13 @@ export class SceneView {
       this.yaw = this.cinematicCam.yaw;
       this.pitch = this.cinematicCam.pitch;
       lookYOffset = 1.3;
+    } else if (this.photoCam && tr) {
+      fx = this.trainerView.group.position.x; fz = this.trainerView.group.position.z;
+      wantY = zone.heightAt(fx, fz) + tr.alt + this.photoCam.offsetY;
+      wantDist = this.photoCam.dist;
+      this.yaw = this.photoCam.yaw;
+      this.pitch = this.photoCam.pitch;
+      lookYOffset = 0.6;
     } else if (battle) {
       const v = this.views.get(act.id);
       fx = v ? v.group.position.x : act.x; fz = v ? v.group.position.z : act.z;
@@ -1330,7 +1548,7 @@ export class SceneView {
       wantDist = rp ? (tr.flying || tr.gliding ? 11.4 + Math.min(3.5, tr.alt * 0.2) : tr.onWater ? 9.5 : 8.8) : 7.5;
     } else { fx = 0; fz = 0; wantY = 0; wantDist = 14; }
 
-    // 上昇気流リング＆採集ノードのアニメーション
+    // 上昇気流リング＆採集ノード＆属性ギミックのアニメーション
     for (const tg of this.thermalGroups) {
       const hSpan = Math.min(12, tg.boostAlt * 0.65);
       tg.rings.forEach((ring, i) => {
@@ -1347,6 +1565,12 @@ export class SceneView {
       if (!gm.mesh.visible) continue;
       gm.mesh.rotation.y = time * 2.2 + i;
       gm.mesh.position.y = gm.baseY + Math.sin(time * 3.1 + i * 1.3) * 0.18;
+    }
+    for (let i = 0; i < this.gimmickMeshes.length; i++) {
+      const gm = this.gimmickMeshes[i];
+      if (!gm.group.visible) continue;
+      gm.group.children[0].rotation.y = time * 0.5 + i;
+      gm.group.children[1].rotation.z = time * 1.4 + i;
     }
     // 色違いモンスター周囲の黄金キラキラパーティクル
     this.shinyAcc += dt * 9;

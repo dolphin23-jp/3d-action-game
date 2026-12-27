@@ -643,6 +643,69 @@ export function buildTerrain(zone: Zone): TerrainView {
   };
   buildGrass(1);
 
+  // ── 海底洞窟（ドーム天井・鍾乳石・発光サンゴ柱）＆ 天空塔（眼下の雲海） ──
+  const extraMats: THREE.Material[] = [];
+  if (biome === 'sea_cave') {
+    const domeGeo = new THREE.SphereGeometry(size * 0.62, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.52);
+    const domeMat = new THREE.MeshLambertMaterial({ color: 0x10283a, side: THREE.BackSide });
+    const dome = new THREE.Mesh(domeGeo, domeMat);
+    dome.position.set(size * 0.5, zone.sea + 2, size * 0.5);
+    dome.matrixAutoUpdate = false;
+    dome.updateMatrix();
+    group.add(dome);
+    extraMats.push(domeMat);
+
+    const stalGeo = new THREE.ConeGeometry(2.2, 14, 6);
+    const stalMat = new THREE.MeshLambertMaterial({ color: 0x1d4056 });
+    const stalInst = new THREE.InstancedMesh(stalGeo, stalMat, 42);
+    const coralGeo = new THREE.CylinderGeometry(0.45, 0.78, 5.2, 7);
+    const coralMat = new THREE.MeshBasicMaterial({ color: 0x46f0e4 });
+    const coralInst = new THREE.InstancedMesh(coralGeo, coralMat, 18);
+    const dummy = new THREE.Object3D();
+    const seed = zone.def.seed;
+    for (let i = 0; i < 42; i++) {
+      const ang = (i / 42) * Math.PI * 2 + (hash2(i, seed, 201) % 100) * 0.01;
+      const r = 24 + (hash2(i, seed, 202) % Math.max(10, Math.floor(size * 0.34)));
+      const sx = size * 0.5 + Math.cos(ang) * r;
+      const sz = size * 0.5 + Math.sin(ang) * r;
+      dummy.position.set(sx, 36 + (hash2(i, seed, 203) % 12), sz);
+      dummy.rotation.set(Math.PI, (i * 1.1) % 6.28, 0);
+      const sc = 0.7 + (hash2(i, seed, 204) % 90) * 0.01;
+      dummy.scale.set(sc, sc * 1.2, sc);
+      dummy.updateMatrix();
+      stalInst.setMatrixAt(i, dummy.matrix);
+    }
+    stalInst.instanceMatrix.needsUpdate = true;
+    group.add(stalInst);
+    extraMats.push(stalMat);
+
+    for (let i = 0; i < 18; i++) {
+      const ang = (i / 18) * Math.PI * 2 + 0.25;
+      const r = 22 + (hash2(i, seed, 211) % Math.max(12, Math.floor(size * 0.32)));
+      const cx = size * 0.5 + Math.cos(ang) * r;
+      const cz = size * 0.5 + Math.sin(ang) * r;
+      dummy.position.set(cx, zone.heightAt(cx, cz) + 2.2, cz);
+      dummy.rotation.set(0, ang, 0);
+      const sc = 0.8 + (hash2(i, seed, 212) % 60) * 0.01;
+      dummy.scale.set(sc, sc * 1.15, sc);
+      dummy.updateMatrix();
+      coralInst.setMatrixAt(i, dummy.matrix);
+    }
+    coralInst.instanceMatrix.needsUpdate = true;
+    group.add(coralInst);
+    extraMats.push(coralMat);
+  } else if (biome === 'sky_spire') {
+    const cloudGeo = new THREE.PlaneGeometry(size * 2.8, size * 2.8, 12, 12);
+    cloudGeo.rotateX(-Math.PI / 2);
+    const cloudMat = new THREE.MeshBasicMaterial({ color: 0xeef6ff, transparent: true, opacity: 0.78, depthWrite: false });
+    const cloudMesh = new THREE.Mesh(cloudGeo, cloudMat);
+    cloudMesh.position.set(size * 0.5, zone.sea - 5.5, size * 0.5);
+    cloudMesh.matrixAutoUpdate = false;
+    cloudMesh.updateMatrix();
+    group.add(cloudMesh);
+    extraMats.push(cloudMat);
+  }
+
   return {
     group,
     update(cx: number, cz: number, time: number, env: Environment, px: number, pz: number): void {
@@ -679,6 +742,7 @@ export function buildTerrain(zone: Zone): TerrainView {
       });
       heightTex.dispose(); maskTex.dispose(); groundTex.dispose();
       landMat.dispose(); groundMat.dispose(); grassMat.dispose(); waterMat.dispose();
+      for (const em of extraMats) em.dispose();
       group.removeFromParent();
     },
   };

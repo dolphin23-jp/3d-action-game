@@ -462,6 +462,29 @@ export class VfxManager {
     this.playFlipbook('fx_buff_aura', x, y + 0.8, z, 1.4, 2.3, 0.38, 0xb8f0ff, 0.28);
   }
 
+  onLinkBurst(x: number, y: number, z: number, color = 0xffe46b): void {
+    this.playMesh('fx_shockwave_ring', x, y + 0.25, z, 0, { dur: 0.65, s0: 1.0, s1: 6.2, spinY: 8, tint: color });
+    this.playMesh('fx_shockwave_ring', x, y + 1.1, z, 0.8, { dur: 0.55, s0: 0.7, s1: 4.8, spinY: -10, tint: 0x7ef0ff });
+    this.playFlipbook('fx_psychic_rune', x, y + 1.3, z, 2.6, 5.2, 0.6, color, 0.5);
+    this.playFlipbook('fx_impact_heavy', x, y + 1.0, z, 2.0, 4.0, 0.45, 0xffffff, 0.3);
+  }
+
+  onGuard(x: number, y: number, z: number, just: boolean): void {
+    const col = just ? 0xffdf6b : 0x7ec8ff;
+    this.playMesh('fx_heal_ring', x, y + 0.85, z, 0, { dur: just ? 0.42 : 0.28, s0: 0.7, s1: just ? 2.8 : 1.7, spinY: 7, tint: col });
+    this.playFlipbook(just ? 'fx_slash_cross' : 'fx_impact_hit', x, y + 0.9, z, just ? 1.8 : 1.1, just ? 3.2 : 1.7, 0.32, col, 0.15);
+  }
+
+  onPartBreak(x: number, y: number, z: number): void {
+    this.playMesh('fx_shockwave_ring', x, y + 1.0, z, 0, { dur: 0.55, s0: 1.0, s1: 5.0, spinY: 6, tint: 0xff6b4a });
+    this.playFlipbook('fx_impact_heavy', x, y + 1.2, z, 2.4, 4.4, 0.5, 0xffcc55, 0.4);
+  }
+
+  onGimmickOpen(x: number, y: number, z: number, color = 0x8ef5c8): void {
+    this.playMesh('fx_heal_ring', x, y + 0.3, z, 0, { dur: 0.6, s0: 0.8, s1: 3.4, spinY: 5, rise: 0.6, tint: color });
+    this.playFlipbook('fx_fairy_petals', x, y + 1.0, z, 1.8, 3.2, 0.55, color, 0.6);
+  }
+
   /** 飛行中の弾を 3D エフェクトメッシュで 描画する（登録済みモデルが あれば true） */
   syncShots(shots: readonly Shot[], alpha: number, time: number, heightAt: (x: number, z: number) => number): boolean {
     if (this.fxModels.size === 0) return false;
