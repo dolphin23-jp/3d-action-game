@@ -251,3 +251,133 @@ export function claimQuest(s: SaveData, q: QuestDef): boolean {
   if (q.reward.item && q.reward.count) s.items[q.reward.item] = (s.items[q.reward.item] ?? 0) + q.reward.count;
   return true;
 }
+
+const gimmickCount = (s: SaveData): number =>
+  Math.max(s.stats?.gimmicksSolved ?? 0, Object.keys(s.flags).filter((k) => k.startsWith('gimmick_') && s.flags[k]).length);
+
+/** 大規模拡張チャレンジクエスト（16 種。基本 QUESTS 22 種は維持） */
+export const EXTRA_QUESTS: QuestDef[] = [
+  {
+    id: 'qx_rogue_3',
+    title: '遺跡 3F 突破',
+    desc: '星晶ローグライク遺跡で 3F のヌシを倒して到達しよう。',
+    check: (s) => { const c = Math.min(3, s.rogueBestFloor ?? 0); return { cur: c, max: 3, done: c >= 3 }; },
+    reward: { item: 'good_potion', count: 3, money: 2000, label: 'いいキズぐすり 3こ ＋ 2000円' },
+  },
+  {
+    id: 'qx_rogue_9',
+    title: '遺跡 9F 深層制覇',
+    desc: '星晶ローグライク遺跡で 9F に到達しよう。',
+    check: (s) => { const c = Math.min(9, s.rogueBestFloor ?? 0); return { cur: c, max: 9, done: c >= 9 }; },
+    reward: { item: 'elixir', count: 3, money: 8000, label: 'まんたんのくすり 3こ ＋ 8000円' },
+  },
+  {
+    id: 'qx_arena_1',
+    title: 'アリーナ初勝利',
+    desc: 'AI アリーナで 1 回以上 勝利しよう。',
+    check: (s) => { const c = Math.min(1, s.stats?.arenaWins ?? 0); return { cur: c, max: 1, done: c >= 1 }; },
+    reward: { item: 'great_capsule', count: 3, money: 1500, label: 'グレートカプセル 3こ ＋ 1500円' },
+  },
+  {
+    id: 'qx_arena_5',
+    title: 'アリーナの常連',
+    desc: 'AI アリーナで 5 回 勝利しよう。',
+    check: (s) => { const c = Math.min(5, s.stats?.arenaWins ?? 0); return { cur: c, max: 5, done: c >= 5 }; },
+    reward: { item: 'life_orb', count: 1, money: 5000, label: 'いのちのしずく ＋ 5000円' },
+  },
+  {
+    id: 'qx_arena_1200',
+    title: 'レート 1200 達成',
+    desc: 'AI アリーナのレートを 1200 以上に しよう。',
+    check: (s) => { const r = Math.min(1200, s.arenaRating ?? 1000); return { cur: r, max: 1200, done: r >= 1200 }; },
+    reward: { item: 'choice_band', count: 1, money: 7000, label: 'こだわりハチマキ ＋ 7000円' },
+  },
+  {
+    id: 'qx_ranch_1',
+    title: 'はじめての 牧場収穫',
+    desc: '星晶牧場で 放牧中の 仲間から 1 回 素材を 回収しよう。',
+    check: (s) => { const c = Math.min(1, s.stats?.ranchCollects ?? 0); return { cur: c, max: 1, done: c >= 1 }; },
+    reward: { item: 'mat_berry', count: 5, money: 1200, label: 'あまい木の実 5こ ＋ 1200円' },
+  },
+  {
+    id: 'qx_ranch_5',
+    title: '実り豊かな 牧場主',
+    desc: '星晶牧場で 累計 5 回 素材を 回収しよう。',
+    check: (s) => { const c = Math.min(5, s.stats?.ranchCollects ?? 0); return { cur: c, max: 5, done: c >= 5 }; },
+    reward: { item: 'leftovers', count: 1, money: 4000, label: 'たべのこし ＋ 4000円' },
+  },
+  {
+    id: 'qx_gimmick_1',
+    title: '属性仕掛けの 解き手',
+    desc: '各地の 属性ギミックを 1 つ 解こう。',
+    check: (s) => { const c = Math.min(1, gimmickCount(s)); return { cur: c, max: 1, done: c >= 1 }; },
+    reward: { item: 'good_capsule', count: 3, money: 1200, label: 'グッドカプセル 3こ ＋ 1200円' },
+  },
+  {
+    id: 'qx_gimmick_6',
+    title: '遺跡の 謎解き達人',
+    desc: '各地の 属性ギミックを 6 つ 解こう。',
+    check: (s) => { const c = Math.min(6, gimmickCount(s)); return { cur: c, max: 6, done: c >= 6 }; },
+    reward: { item: 'ultra_capsule', count: 4, money: 4000, label: 'ウルトラカプセル 4こ ＋ 4000円' },
+  },
+  {
+    id: 'qx_gimmick_12',
+    title: '全ギミック 制覇',
+    desc: '各地の 属性ギミックを 12 個 解こう。',
+    check: (s) => { const c = Math.min(12, gimmickCount(s)); return { cur: c, max: 12, done: c >= 12 }; },
+    reward: { item: 'focus_sash', count: 1, money: 9000, label: 'きあいのタスキ ＋ 9000円' },
+  },
+  {
+    id: 'qx_photo_1',
+    title: '思い出の 一枚',
+    desc: 'フォトモードで 写真を 1 枚 撮影しよう。',
+    check: (s) => { const c = Math.min(1, Math.max(s.stats?.photosTaken ?? 0, Object.keys(s.photos ?? {}).length)); return { cur: c, max: 1, done: c >= 1 }; },
+    reward: { item: 'great_capsule', count: 2, money: 1000, label: 'グレートカプセル 2こ ＋ 1000円' },
+  },
+  {
+    id: 'qx_cover_1',
+    title: '図鑑カメラマン',
+    desc: '撮影した 写真を 図鑑の カスタム表紙に 設定しよう。',
+    check: (s) => { const c = Math.min(1, Object.keys(s.photos ?? {}).length); return { cur: c, max: 1, done: c >= 1 }; },
+    reward: { item: 'stealth_capsule', count: 3, money: 2200, label: 'しのびカプセル 3こ ＋ 2200円' },
+  },
+  {
+    id: 'qx_outbreak_1',
+    title: '星晶異変の 鎮静者',
+    desc: '星晶異変（大量発生）の 群れとの 戦いに 1 回 勝利しよう。',
+    check: (s) => { const c = Math.min(1, s.stats?.outbreakWins ?? 0); return { cur: c, max: 1, done: c >= 1 }; },
+    reward: { item: 'ultra_capsule', count: 4, money: 4500, label: 'ウルトラカプセル 4こ ＋ 4500円' },
+  },
+  {
+    id: 'qx_part_break',
+    title: '部位破壊の 狩人',
+    desc: 'ヌシ・ボスの 部位破壊を 1 回 以上 達成しよう。',
+    check: (s) => { const c = Math.min(1, s.stats?.partBreaks ?? 0); return { cur: c, max: 1, done: c >= 1 }; },
+    reward: { item: 'power_band', count: 1, money: 3500, label: 'ちからのハチマキ ＋ 3500円' },
+  },
+  {
+    id: 'qx_link_burst',
+    title: '共鳴の 閃光',
+    desc: '星晶リンクバーストを 3 回 発動しよう。',
+    check: (s) => { const c = Math.min(3, s.stats?.linkBursts ?? 0); return { cur: c, max: 3, done: c >= 3 }; },
+    reward: { item: 'wise_glasses', count: 1, money: 3000, label: 'ものしりメガネ ＋ 3000円' },
+  },
+  {
+    id: 'qx_just_guard',
+    title: '鋼の 反射神経',
+    desc: 'ジャストガードを 5 回 成功させよう。',
+    check: (s) => { const c = Math.min(5, s.stats?.justGuards ?? 0); return { cur: c, max: 5, done: c >= 5 }; },
+    reward: { item: 'assault_vest', count: 1, money: 3500, label: 'とつげきチョッキ ＋ 3500円' },
+  },
+];
+
+export function claimableExtraCount(s: SaveData): number {
+  let n = 0;
+  for (const q of EXTRA_QUESTS) if (!isClaimed(s, q) && q.check(s).done) n++;
+  return n;
+}
+
+export function totalClaimableCount(s: SaveData): number {
+  return claimableCount(s) + claimableExtraCount(s);
+}
+

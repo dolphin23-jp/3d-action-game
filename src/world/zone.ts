@@ -182,8 +182,13 @@ export interface Zone {
   switches: Switch[];
   gimmicks: FieldGimmick[];
   ranchCenter?: { x: number; z: number };
+  buildings: BuildingBox[];
+  surfaceAt(x: number, z: number): SurfaceKind;
   warpStone?: { x: number; y: number; z: number };
 }
+
+export type SurfaceKind = 'grass' | 'stone' | 'sand' | 'snow' | 'water' | 'rock';
+export interface BuildingBox { x: number; z: number; hw: number; hd: number; h: number }
 
 /** 値ノイズ（-1〜1）。四則演算だけで 書く */
 function vnoise(x: number, z: number, seed: number): number {
@@ -530,10 +535,31 @@ export function buildZone(def: ZoneDef): Zone {
     warpStone = { x: q.x, y, z: q.z };
   }
 
+  const buildings: BuildingBox[] = (def.buildings ?? []).map((b) => {
+    const rot90 = b.rot === 90 || b.rot === 270;
+    return {
+      x: b.x,
+      z: b.z,
+      hw: (rot90 ? b.d : b.w) * 0.5,
+      hd: (rot90 ? b.w : b.d) * 0.5,
+      h: 7.2 * (b.s ?? 1),
+    };
+  });
+  const surfaceAt = (x: number, z: number): SurfaceKind => {
+    const h = heightAt(x, z);
+    if (h < sea + 0.05) return 'water';
+    const b = def.biome ?? 'meadow';
+    if (b === 'snow' && h > 4) return 'snow';
+    if (def.kind === 'town' && pathDist(x, z) < 3.6) return 'stone';
+    if (h < 1.6 || b === 'harbor') return 'sand';
+    if (slopeAt(x, z) > 0.48 || h > 24 || b === 'volcano' || b === 'canyon' || b === 'ruins' || b === 'sea_cave') return 'rock';
+    return 'grass';
+  };
+
   return {
     def, size, cell, n, heights, sea, heightAt, pathDist, forest, tallGrassAt, slopeAt, ground, props,
     field: { camp, start: settle(def.start.x, def.start.z), home: def.home ? settle(def.home.x, def.home.z) : undefined, wild, npcs },
     placed, people, exits: def.exits ?? [], treasures, springs, jumpPads, thermals, gatherables, switches,
-    gimmicks, ranchCenter: def.ranchCenter, warpStone,
+    gimmicks, ranchCenter: def.ranchCenter, buildings, surfaceAt, warpStone,
   };
 }

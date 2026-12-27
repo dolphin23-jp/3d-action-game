@@ -89,3 +89,44 @@ export function outbreakSummary(save: SaveData): string {
   const left = Math.max(0, Math.round(ob.expiresAt - save.time));
   return `${def?.title ?? ob.kind}（${ob.zone} / 残り ${left}秒・色違い率3倍）`;
 }
+
+const NOCTURNAL_SPAWNS: Record<string, { species: string; level: number; x: number; z: number }[]> = {
+  field: [
+    { species: 'kageegitsune', level: 16, x: 245, z: 240 },
+    { species: 'yomiakari', level: 18, x: 262, z: 228 },
+  ],
+  harbor: [
+    { species: 'kagegatana', level: 26, x: 180, z: 192 },
+    { species: 'bonbori', level: 24, x: 204, z: 184 },
+  ],
+  mist: [
+    { species: 'tekage', level: 36, x: 190, z: 190 },
+    { species: 'yomiakari', level: 38, x: 206, z: 202 },
+  ],
+  ruins: [
+    { species: 'oboromusha', level: 44, x: 244, z: 248 },
+    { species: 'runemask', level: 46, x: 268, z: 256 },
+  ],
+  snow: [
+    { species: 'ginsetsu', level: 34, x: 188, z: 192 },
+  ],
+  volcano: [
+    { species: 'kagegatana', level: 40, x: 186, z: 198 },
+  ],
+};
+
+/** 夜間（nightFrac > 0.55）にだけ現れる希少夜行性モンスター群 */
+export function nocturnalHerdsForZone(zoneId: string, nightFrac: number): WildSpawn[] {
+  if (nightFrac <= 0.55) return [];
+  const defs = NOCTURNAL_SPAWNS[zoneId];
+  if (!defs) return [];
+  return defs.map((d, i) => ({
+    species: d.species,
+    level: d.level,
+    x: d.x,
+    z: d.z,
+    group: 950 + i,
+    behavior: 'territorial',
+  }));
+}
+

@@ -41,7 +41,7 @@ interface Tag { el: HTMLDivElement; nm: HTMLDivElement; hp: HTMLElement; poise: 
 interface Num { el: HTMLDivElement; x: number; y: number; z: number; t: number; dur: number }
 
 export type HudPreset = 'standard' | 'compact' | 'minimal';
-export interface HudOptions { perf: boolean; swapHint: boolean; hudScale: number; preset?: HudPreset }
+export interface HudOptions { perf: boolean; swapHint: boolean; hudScale: number; preset?: HudPreset; minimapRotate?: boolean; colorblind?: boolean }
 /** 画面の 側から 渡す、その ときの 状況 */
 export interface HudCtx {
   /** 話しかけられる 相手・調べられる 物（いなければ null） */
@@ -60,10 +60,12 @@ export interface HudCtx {
   zone?: Zone;
   objective?: string;
   flags?: Record<string, number>;
+  waypoint?: { zone: string; x: number; z: number } | null;
+  outbreak?: { zone: string; x: number; z: number } | null;
 }
 
 export class Hud {
-  opts: HudOptions = { perf: true, swapHint: true, hudScale: 1, preset: 'standard' };
+  opts: HudOptions = { perf: true, swapHint: true, hudScale: 1, preset: 'standard', minimapRotate: false, colorblind: false };
   /** タグを タップして 選んだ 相手（読んだら -1 に もどす） */
   pickedTarget = -1;
   menuOpen = false;
@@ -162,6 +164,9 @@ export class Hud {
   private fxDmg: HTMLDivElement;
   private fxLowHp: HTMLDivElement;
   private fxFocus: HTMLDivElement;
+  private warnArrows: HTMLDivElement[] = [];
+  private edgeFlash: HTMLDivElement;
+  private edgeFlashT = 0;
   private dmgFxT = 0;
   private dmgFxDur = 0.24;
   private focusFxT = 0;
@@ -276,6 +281,12 @@ export class Hud {
       e.style.display = 'none';
       this.nums.push({ el: e, x: 0, y: 0, z: 0, t: 1, dur: 1 });
     }
+    for (let i = 0; i < 4; i++) {
+      const wa = el('warn-arrow', root);
+      wa.style.display = 'none';
+      this.warnArrows.push(wa);
+    }
+    this.edgeFlash = el('edge-flash', root);
     this.banner = el('banner', root);
     this.comboBox = el('combo-box', root);
     this.calloutEl = el('callout-pill', root);
@@ -285,6 +296,14 @@ export class Hud {
     this.menuBody = el('panel', this.menu);
     window.addEventListener('resize', () => this.layout());
     this.layout();
+  }
+
+  /** 画面端の瞬間フラッシュ（被弾・ジャストガード・バースト） */
+  flashEdge(kind: 'hit' | 'guard' | 'burst'): void {
+    this.edgeFlash.className = `edge-flash ${kind} show`;
+    this.edgeFlashT = 0.24;
+    void this.edgeFlash.offsetWidth;
+    this.edgeFlash.classList.remove('show');
   }
 
   private lastCtx: HudCtx | null = null;
@@ -648,9 +667,10 @@ export class Hud {
         let effBadge = '';
         if (battle && tg && tg.onField && !tg.fainted && mv.category !== 'status') {
           const ef = effectiveness(mv.type, tg.types);
-          if (ef === 0) effBadge = '<span style="color:#ff6a6a;font-weight:800"> ✕むこう</span>';
-          else if (ef > 1) effBadge = '<span style="color:#6cf8ff;font-weight:800"> ◎抜群</span>';
-          else if (ef < 1) effBadge = '<span style="color:#9aa4b4"> △半減</span>';
+          const cb = !!this.opts.colorblind;
+          if (ef === 0) effBadge = `<span style="color:#ff6a6a;font-weight:800"> ${cb ? '✕無効' : '✕むこう'}</span>`;
+          else if (ef > 1) effBadge = `<span style="color:#6cf8ff;font-weight:800"> ${cb ? '◆抜群' : '◎抜群'}</span>`;
+          else if (ef < 1) effBadge = `<span style="color:#9aa4b4"> ${cb ? '▲半減' : '△半減'}</span>`;
         }
         this.setLabel(b, `<span class="${mv.name.length >= 6 ? 'long' : ''}">${mv.name}</span><span class="sub">${TYPE_NAMES[mv.type]}${effBadge}</span>`);
         this.setIcon(b, iconUrl(`type_${mv.type}`));
@@ -757,7 +777,38 @@ export class Hud {
       const todLbl = scene.env.tod < 0.12 ? '朝' : scene.env.tod < 0.56 ? '昼' : scene.env.tod < 0.72 ? '夕' : '夜';
       const wHtml = `<img src="${iconUrl(tIcon)}" alt=""><span>${todLbl}</span><img src="${iconUrl(wi.icon)}" alt=""><span class="wboost">${wi.boost}</span>`;
       if (this.weatherLast !== wHtml) { this.weatherLast = wHtml; this.weatherPill.innerHTML = wHtml; }
-      this.drawMinimap(ctx.zone, world, ctx.flags ?? {}, dt, ctx.nowSec ?? 0);
+      this.drawMinimap(ctx.zone, world, ctx.flags ?? {}, dt, ctx.nowSec ?? 0, scene.yaw, ctx.waypoint ?? null, ctx.outbreak ?? null);
+    }
+
+    // ── 画面外の敵攻撃予兆矢印（最大 4 体） ──
+    if (this.edgeFlashT > 0) this.edgeFlashT = Math.max(0, this.edgeFlashT - dt);
+    let waIdx = 0;
+    if (battle && act) {
+      const vw = window.innerWidth, vh = window.innerHeight;
+      const cx = vw * 0.5, cy = vh * 0.5;
+      const b = scene.basis();
+      for (const a of world.actors) {
+        if (waIdx >= this.warnArrows.length) break;
+        if (a.side === 0 || !a.onField || a.state !== 'attack' || !a.attack || a.t > a.attack.move.startup) continue;
+        if (!world.isEngaged(a)) continue;
+        const onScreen = scene.project(a.x, scene.headY(a) * 0.6, a.z, this.pt)
+          && this.pt.x >= 16 && this.pt.x <= vw - 16 && this.pt.y >= 16 && this.pt.y <= vh - 16;
+        if (onScreen) continue;
+        const dx = a.x - act.x, dz = a.z - act.z;
+        const sx = dx * b.rx + dz * b.rz;
+        const sy = -(dx * b.fx + dz * b.fz);
+        const ang = Math.atan2(sy, sx);
+        const rx = Math.max(80, cx - 36), ry = Math.max(80, cy - 36);
+        const px = cx + Math.cos(ang) * rx;
+        const py = cy + Math.sin(ang) * ry;
+        const wa = this.warnArrows[waIdx++];
+        wa.style.display = 'block';
+        wa.classList.toggle('unblockable', !!a.attack.move.unblockable);
+        wa.style.transform = `translate3d(${(px - 11).toFixed(1)}px, ${(py - 11).toFixed(1)}px, 0) rotate(${(ang + Math.PI * 0.5).toFixed(3)}rad)`;
+      }
+    }
+    for (let i = waIdx; i < this.warnArrows.length; i++) {
+      if (this.warnArrows[i].style.display !== 'none') this.warnArrows[i].style.display = 'none';
     }
 
     // ── 相手の 表示（技予兆名も表示） ──
@@ -845,11 +896,28 @@ export class Hud {
     this.mmBakedZone = zone.def.id;
   }
 
-  private drawMinimap(zone: Zone, world: World, flags: Record<string, number>, dt: number, nowSec = 0): void {
+  private drawMinimap(
+    zone: Zone,
+    world: World,
+    flags: Record<string, number>,
+    dt: number,
+    nowSec = 0,
+    camYaw = 0,
+    waypoint: { zone: string; x: number; z: number } | null = null,
+    outbreak: { zone: string; x: number; z: number } | null = null,
+  ): void {
     if (this.mmBakedZone !== zone.def.id) this.bakeMinimap(zone);
     if ((this.mmTick -= dt) > 0) return;
     this.mmTick = 0.08;
     const W = 104, ctx = this.mmCtx, inv = W / zone.size;
+    ctx.clearRect(0, 0, W, W);
+    const rotate = !!this.opts.minimapRotate;
+    ctx.save();
+    if (rotate) {
+      ctx.translate(W * 0.5, W * 0.5);
+      ctx.rotate(camYaw);
+      ctx.translate(-W * 0.5, -W * 0.5);
+    }
     ctx.drawImage(this.mmBg, 0, 0);
 
     // 出入口（水色）
@@ -871,6 +939,51 @@ export class Hud {
     // 未解除クリスタルスイッチ（紫）
     ctx.fillStyle = '#d480ff';
     for (const sw of zone.switches) if (!flags[`sw_${sw.key}`]) ctx.fillRect(sw.x * inv - 2.5, sw.z * inv - 2.5, 5, 5);
+    // 未解決の属性ギミック（オレンジ菱形）
+    ctx.fillStyle = '#ff9d3b';
+    for (const gm of zone.gimmicks ?? []) {
+      if (flags[`gimmick_${gm.id}`]) continue;
+      const gx = gm.x * inv, gz = gm.z * inv;
+      ctx.beginPath();
+      ctx.moveTo(gx, gz - 3.5);
+      ctx.lineTo(gx + 3.5, gz);
+      ctx.lineTo(gx, gz + 3.5);
+      ctx.lineTo(gx - 3.5, gz);
+      ctx.closePath();
+      ctx.fill();
+    }
+    // 星晶牧場（緑金の丸）
+    if (zone.ranchCenter) {
+      ctx.fillStyle = '#b4ff6a';
+      ctx.strokeStyle = '#204018';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(zone.ranchCenter.x * inv, zone.ranchCenter.z * inv, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+    // 星晶異変オーラ（脈動する紫金の輪）
+    if (outbreak && outbreak.zone === zone.def.id) {
+      const pulse = 4.2 + Math.sin(nowSec * 5) * 1.4;
+      ctx.strokeStyle = '#ffe066';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(outbreak.x * inv, outbreak.z * inv, pulse, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    // ウェイポイントピン（脈動するシアン丸）
+    if (waypoint && waypoint.zone === zone.def.id) {
+      const pulse = 3.6 + Math.sin(nowSec * 6) * 1.2;
+      ctx.strokeStyle = '#58f0ff';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(waypoint.x * inv, waypoint.z * inv, pulse, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = '#58f0ff';
+      ctx.beginPath();
+      ctx.arc(waypoint.x * inv, waypoint.z * inv, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
     // たき火・いやしの泉（緑）
     ctx.fillStyle = '#58ff9a';
     if (zone.field.camp) { ctx.beginPath(); ctx.arc(zone.field.camp.x * inv, zone.field.camp.z * inv, 3, 0, Math.PI * 2); ctx.fill(); }
@@ -910,5 +1023,6 @@ export class Hud {
       ctx.stroke();
       ctx.restore();
     }
+    ctx.restore();
   }
 }

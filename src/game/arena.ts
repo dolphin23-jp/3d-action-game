@@ -85,11 +85,56 @@ export function runInstantArenaMatch(
   };
 }
 
+function toBase64(str: string): string {
+  if (typeof btoa === 'function') return btoa(unescape(encodeURIComponent(str)));
+  return Buffer.from(str, 'utf8').toString('base64');
+}
+
+function fromBase64(b64: string): string {
+  if (typeof atob === 'function') return decodeURIComponent(escape(atob(b64)));
+  return Buffer.from(b64, 'base64').toString('utf8');
+}
+
+/** パーティ編成を共有コード（Base64 JSON）にエンコード */
+export function encodePartyCode(party: PartyMember[]): string {
+  const slim = party.slice(0, 3).map((m) => ({
+    s: m.species,
+    l: Math.max(1, Math.min(100, Math.round(m.level))),
+    n: m.nature,
+    i: m.heldItem,
+  }));
+  return `3DAG1:${toBase64(JSON.stringify(slim))}`;
+}
+
+/** 共有コードを検証・デコードして PartyMember[] に復元（不正なら null） */
+export function decodePartyCode(code: string): PartyMember[] | null {
+  try {
+    const trimmed = code.trim();
+    if (!trimmed.startsWith('3DAG1:')) return null;
+    const raw = JSON.parse(fromBase64(trimmed.slice(6))) as { s?: unknown; l?: unknown; n?: unknown; i?: unknown }[];
+    if (!Array.isArray(raw) || raw.length === 0 || raw.length > 3) return null;
+    const out: PartyMember[] = [];
+    for (const r of raw) {
+      if (!r || typeof r.s !== 'string' || !/^[a-z0-9_]{2,32}$/.test(r.s)) return null;
+      const lv = typeof r.l === 'number' && Number.isFinite(r.l) ? Math.max(1, Math.min(100, Math.round(r.l))) : 30;
+      const m: PartyMember = { species: r.s, level: lv };
+      if (typeof r.n === 'string') m.nature = r.n as PartyMember['nature'];
+      if (typeof r.i === 'string') m.heldItem = r.i;
+      out.push(m);
+    }
+    return out;
+  } catch {
+    return null;
+  }
+}
+
 /** AI アリーナ＆リプレイモーダル */
 export function openArenaHub(ctx: {
   save: SaveData;
   onInstant: (teamIdx: number) => ReplayRecord;
   onSpectate: (teamIdx: number, speed: 1 | 2) => void;
+  onPlay?: (teamIdx: number) => void;
+  onChallengeCode?: (party: PartyMember[]) => void;
   onReplay: (rec: ReplayRecord) => void;
 }): void {
   if (typeof document === 'undefined') return;
@@ -106,8 +151,9 @@ export function openArenaHub(ctx: {
     <div class="gm-list-row">
       <div><strong>${t.name}</strong> <small>${t.title} / AI Lv${t.aiLevel}</small></div>
       <div class="gm-btn-grp">
-        <button class="gm-btn small" data-sim="${i}">即時対戦</button>
-        <button class="gm-btn small primary" data-spec="${i}">観戦</button>
+        ${ctx.onPlay ? `<button class="gm-btn small primary" data-play="${i}">対戦</button>` : ''}
+        <button class="gm-btn small" data-sim="${i}">即時</button>
+        <button class="gm-btn small" data-spec="${i}">観戦</button>
       </div>
     </div>`).join('');
 
@@ -119,10 +165,15 @@ export function openArenaHub(ctx: {
       </div>`).join('')
     : '<p class="gm-muted">まだリプレイがありません。</p>';
 
+  const myCode = encodePartyCode(ctx.save.party);
   wrap.innerHTML = `<div class="gm-modal">
     <h3>AI アリーナ＆リプレイ</h3>
     <div class="gm-row"><span>レート: <b>${rating}</b></span><span>連勝: <b>${streak}</b></span></div>
     <div class="gm-scroll">${teamsHtml}</div>
+    <div class="gm-row" style="gap:6px;flex-wrap:wrap">
+      <button class="gm-btn small" data-act="copycode">編成コードをコピー</button>
+      ${ctx.onChallengeCode ? '<button class="gm-btn small" data-act="importcode">コードで対戦</button>' : ''}
+    </div>
     <h4>直近リプレイ（最大 ${MAX_REPLAYS} 戦）</h4>
     <div class="gm-scroll short">${replayHtml}</div>
     <div class="gm-actions"><button class="gm-btn" data-act="close">閉じる</button></div>
@@ -132,7 +183,27 @@ export function openArenaHub(ctx: {
   wrap.addEventListener('click', (e) => {
     const el = (e.target as HTMLElement).closest('button');
     if (!el) return;
-    if (el.getAttribute('data-act') === 'close') { wrap.remove(); return; }
+    const act = el.getAttribute('data-act');
+    if (act === 'close') { wrap.remove(); return; }
+    if (act === 'copycode') {
+      try { void navigator.clipboard?.writeText(myCode); } catch { /* noop */ }
+      const box = document.createElement('div');
+      box.className = 'gm-toast';
+      box.textContent = `編成コード: ${myCode.slice(0, 28)}…`;
+      wrap.querySelector('.gm-modal')?.prepend(box);
+      return;
+    }
+    if (act === 'importcode' && ctx.onChallengeCode) {
+      const code = window.prompt('対戦相手の編成コード（3DAG1:...）を貼り付けてください');
+      if (!code) return;
+      const party = decodePartyCode(code);
+      if (!party) { window.alert('編成コードの形式が正しくありません。'); return; }
+      wrap.remove();
+      ctx.onChallengeCode(party);
+      return;
+    }
+    const pl = el.getAttribute('data-play');
+    if (pl !== null && ctx.onPlay) { wrap.remove(); ctx.onPlay(Number(pl)); return; }
     const si = el.getAttribute('data-sim');
     if (si !== null) {
       const rec = ctx.onInstant(Number(si));

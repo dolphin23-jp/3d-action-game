@@ -101,6 +101,7 @@ export class World {
   private fieldSeq = 0;
   private lastLink = 0;
   private lastAssist = 0;
+  private battleEnterAbilityDone = false;
 
   private seq = 0;
   private shotSeq = 0;
@@ -224,6 +225,8 @@ export class World {
       boss,
       bossPart: bp ? { name: bp.name, hp: Math.max(1, Math.floor(maxHp * bp.hpFrac)), maxHp: Math.max(1, Math.floor(maxHp * bp.hpFrac)), broken: false, sealedSlot: partSlot } : undefined,
       shiny, nature, heldItem, bond: clamp(m.bond ?? 0, 0, 100),
+      evoLock: !!m.evoLock,
+      favorite: !!m.favorite,
       maxHp, hp: maxHp, maxPoise, poise: maxPoise, poiseDelay: 0, breakResist: 0,
       x: 0, z: 0, fx: 0, fz: 1, moving: 0,
       onField: false, fainted: false, state: 'bench', t: 0, attack: null, combo: 0,
@@ -368,12 +371,22 @@ export class World {
       if (this.field && this.mode === 'explore') this.followInput(a);
       else { inp.mx = input.mx; inp.mz = input.mz; inp.buttons = input.buttons; inp.target = input.target; }
     } else if (s.mode === 'herd' && !a.engaged) {
-      aiWander(this, a, inp);
+      if (this.nightFrac > 0.55 && a.behavior === 'docile' && a.side !== 0) {
+        a.nightSleeping = true;
+        inp.mx = 0; inp.mz = 0; inp.buttons = 0;
+      } else {
+        a.nightSleeping = false;
+        aiWander(this, a, inp);
+      }
     } else {
+      a.nightSleeping = false;
       aiThink(this, a, inp);
     }
     a.pressed = inp.buttons & ~a.prevButtons;
     a.prevButtons = inp.buttons;
+    if (this.mode === 'battle' && s.ctrl !== 'player' && s.mode === 'tag' && (inp.buttons & BTN.LINK)) {
+      this.triggerLinkBurst(s.id);
+    }
   }
 
   /** 探索中、先頭の 1 体が 主人公に ついていく */
@@ -1104,23 +1117,26 @@ export class World {
       return;
     }
 
-    // ガード／ジャストガード判定
+    // ガード／ジャストガード判定（ガード不可技・怒りボス大技はジャストガードか回避のみ有効）
+    const isUnblockable = !!m.unblockable || (att.boss && !!att.enraged && m.power >= 90);
     if ((def.guardFrames ?? 0) > 0 && m.category !== 'status') {
       const just = (def.justGuardWindow ?? 0) > 0;
-      const ds = this.sides[def.side];
-      this.events.push({ t: 'guard', id: def.id, just });
-      if (just) {
-        def.counterT = TUNE.justDodgeCounterFrames;
-        ds.linkGauge = Math.min(100, (ds.linkGauge ?? 0) + 18);
-        if (att.state !== 'break') {
-          const reflect = Math.floor(att.maxPoise * (def.side === 0 && this.hasRelic('relic_guard') ? 0.5 : 0.35));
-          att.poise = Math.max(0, att.poise - reflect);
-          if (att.poise <= 0) {
-            att.state = 'break'; att.t = 0; att.attack = null; att.combo = 0;
-            this.events.push({ t: 'break', id: att.id });
+      if (!isUnblockable || just) {
+        const ds = this.sides[def.side];
+        this.events.push({ t: 'guard', id: def.id, just });
+        if (just) {
+          def.counterT = TUNE.justDodgeCounterFrames;
+          ds.linkGauge = Math.min(100, (ds.linkGauge ?? 0) + 18);
+          if (att.state !== 'break') {
+            const reflect = Math.floor(att.maxPoise * (def.side === 0 && this.hasRelic('relic_guard') ? 0.5 : 0.35));
+            att.poise = Math.max(0, att.poise - reflect);
+            if (att.poise <= 0) {
+              att.state = 'break'; att.t = 0; att.attack = null; att.combo = 0;
+              this.events.push({ t: 'break', id: att.id });
+            }
           }
+          return;
         }
-        return;
       }
     }
 
@@ -1178,7 +1194,9 @@ export class World {
     let A = (phys ? att.stats.atk : att.stats.spa) * stageMul(phys ? att.boosts.atk : att.boosts.spa);
     let D = (phys ? def.stats.def : def.stats.spd) * stageMul(phys ? def.boosts.def : def.boosts.spd);
 
-    let dmg = Math.floor(Math.floor((Math.floor((2 * att.level) / 5 + 2) * m.power * A) / Math.max(1, D)) / 50) + 2;
+    const lvDiff = att.level - def.level;
+    const effLv = Math.abs(lvDiff) > 22 ? def.level + (lvDiff > 0 ? 22 + (lvDiff - 22) * 0.45 : -22 + (lvDiff + 22) * 0.45) : att.level;
+    let dmg = Math.floor(Math.floor((Math.floor((2 * Math.max(1, effLv)) / 5 + 2) * m.power * A) / Math.max(1, D)) / 50) + 2;
     let mul = (85 + rngInt(this.rng, 0, 15)) / 100;
     if (crit) mul *= TUNE.critMul * (att.ability === 'sniper_eye' ? 1.25 : 1);
     if (att.types.includes(m.type)) mul *= att.ability === 'adaptability' ? 1.75 : TUNE.stab;
@@ -1240,7 +1258,7 @@ export class World {
     }
 
     // 防御側とくせい・天候・ガード軽減
-    if ((def.guardFrames ?? 0) > 0) mul *= 0.25;
+    if ((def.guardFrames ?? 0) > 0 && !isUnblockable) mul *= 0.25;
     if (cw === 'snow' && def.types.includes('ice')) mul *= 0.84;
     if (cw === 'sandstorm' && def.types.includes('rock') && !phys) mul *= 0.84;
     if (def.ability === 'thick_fat' && (m.type === 'fire' || m.type === 'ice')) mul *= 0.65;
@@ -1484,7 +1502,7 @@ export class World {
     for (const id of this.sides[0].party) {
       const a = this.actors[id];
       const evo = a.species.evo;
-      if (!evo || a.fainted || a.level < evo.level) continue;
+      if (!evo || a.fainted || a.evoLock || a.level < evo.level) continue;
       const to = SPECIES[evo.to];
       if (!to) continue;
       const from = a.species.id;
@@ -1496,6 +1514,28 @@ export class World {
   }
 
   // ── 捕獲（DESIGN §4.21） ──
+
+  /** 捕獲成功率のリアルタイム推定（捕獲放物線・リングの色分け用。計算は決定論） */
+  estimateCaptureChance(targetId: number): { chance: number; stealth: boolean; canThrow: boolean; reason?: string } {
+    const tr = this.trainer;
+    const t = targetId >= 0 ? this.actors[targetId] : null;
+    if (!tr || !t || !this.alive(t) || t.side === 0) return { chance: 0, stealth: false, canThrow: false, reason: 'none' };
+    if (this.ballCount <= 0) return { chance: 0, stealth: false, canThrow: false, reason: 'balls' };
+    if (this.sides[t.side].mode !== 'herd') return { chance: 0, stealth: false, canThrow: false, reason: 'trainer' };
+    const d = dist(t.x, t.z, tr.x, tr.z);
+    if (d > TUNE.ballRange) return { chance: 0, stealth: false, canThrow: false, reason: 'far' };
+    if (t.boss && t.state !== 'break') return { chance: 0, stealth: false, canThrow: false, reason: 'boss' };
+    const behind = (t.x - tr.x) * t.fx + (t.z - tr.z) * t.fz > 0.3 * d;
+    const nightSleep = this.nightFrac > 0.55 && t.behavior === 'docile' && !t.engaged;
+    const stealth = !t.engaged && !!(tr.crouching || tr.inGrass || nightSleep);
+    let effBonus = (behind || stealth)
+      ? this.ballBonus * (this.stealthBall ? 2.15 : 1.35)
+      : this.ballBonus;
+    if (nightSleep && (tr.crouching || tr.inGrass || behind)) effBonus *= 1.35;
+    const a = catchValue(t.species.catchRate, t.hp, t.maxHp, effBonus, t.status, t.state === 'break', behind || stealth);
+    const sc = shakeChance(a);
+    return { chance: sc * sc * sc, stealth: behind || stealth, canThrow: true };
+  }
 
   private stepBalls(input: InputFrame): void {
     const tr = this.trainer;
@@ -1518,7 +1558,7 @@ export class World {
           ? b.bonus * (this.stealthBall ? 2.15 : 1.35)
           : b.bonus;
         if (nightSleep && (tr?.crouching || tr?.inGrass || behind)) effBonus *= 1.35;
-        const a = catchValue(t.species.catchRate, t.hp, t.maxHp, effBonus, t.status !== null, t.state === 'break', behind || stealth);
+        const a = catchValue(t.species.catchRate, t.hp, t.maxHp, effBonus, t.status, t.state === 'break', behind || stealth);
         b.chance = shakeChance(a);
         b.phase = 'shake'; b.t = 0; b.shakes = 0; b.x = t.x; b.z = t.z;
         t.onField = false; t.attack = null; t.combo = 0; t.moving = 0;
@@ -1616,6 +1656,8 @@ export class World {
         ...(a.extraMoves?.length ? { extraMoves: [...a.extraMoves] } : {}),
         ...(a.heldItem ? { heldItem: a.heldItem } : {}),
         ...(a.bond > 0 ? { bond: a.bond } : {}),
+        ...(a.evoLock ? { evoLock: true } : {}),
+        ...(a.favorite ? { favorite: true } : {}),
       };
     });
   }
@@ -2230,6 +2272,7 @@ export class World {
       this.dismissAlly(ps);
       this.hazards.length = 0;
       this.fieldZones.length = 0;
+      this.battleEnterAbilityDone = false;
       ps.comboHits = 0; ps.comboTimer = 0;
       act.attack = null; act.combo = 0;
       if (act.state === 'attack' || act.state === 'dodge') { act.state = 'idle'; act.t = 0; }
@@ -2244,12 +2287,23 @@ export class World {
   }
 
   private engageGroup(e: Actor): void {
+    const firstEngaged = !this.battleEnterAbilityDone;
+    let leadFoeTriggered = false;
     for (const o of this.actors) {
       if (o.side !== e.side || !this.alive(o) || o.engaged) continue;
       if (o === e || (o.group === e.group && e.group >= 0 && dist(o.x, o.z, e.x, e.z) < 30)) {
-        o.engaged = true; o.returning = false;
+        o.engaged = true; o.returning = false; o.nightSleeping = false;
         this.events.push({ t: 'engage', id: o.id });
+        if (!leadFoeTriggered && (o === e || o.boss)) {
+          leadFoeTriggered = true;
+          this.triggerEnterAbility(o);
+        }
       }
+    }
+    if (firstEngaged) {
+      this.battleEnterAbilityDone = true;
+      const pLead = this.playerActive();
+      if (pLead && this.alive(pLead)) this.triggerEnterAbility(pLead);
     }
   }
 
@@ -2264,6 +2318,12 @@ export class World {
     a.fx = (tr.x - n.x) / d; a.fz = (tr.z - n.z) / d;
     this.npcBattle = n.id;
     this.events.push({ t: 'npcBattle', npc: n.id });
+    if (!this.battleEnterAbilityDone) {
+      this.battleEnterAbilityDone = true;
+      const pLead = this.playerActive();
+      if (pLead && this.alive(pLead)) this.triggerEnterAbility(pLead);
+    }
+    this.triggerEnterAbility(a);
   }
 
   private reviveWild(e: Actor): void {

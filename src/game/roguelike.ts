@@ -98,6 +98,53 @@ export function pickRelicChoices(owned: string[], seed: number): string[] {
   return out;
 }
 
+export type RogueNodeKind = 'battle' | 'elite' | 'camp' | 'merchant';
+
+export interface RogueFloorChoice {
+  kind: RogueNodeKind;
+  title: string;
+  desc: string;
+  rewardHint: string;
+}
+
+export interface RogueSynergy {
+  id: string;
+  name: string;
+  desc: string;
+  need: string[];
+}
+
+export const ROGUE_SYNERGIES: RogueSynergy[] = [
+  { id: 'syn_destroyer', name: '剛砕の共鳴', desc: '攻撃と体勢削りがさらに +15%', need: ['relic_atk', 'relic_poise'] },
+  { id: 'syn_fortress', name: '不落の星城', desc: '被ダメ軽減 +10% & 再生強化', need: ['relic_def', 'relic_regen'] },
+  { id: 'syn_phantom', name: '星影の舞', desc: '急所率 +8% & 回避回復 +15%', need: ['relic_crit', 'relic_dodge'] },
+];
+
+export function activeSynergies(owned: string[]): RogueSynergy[] {
+  const s = new Set(owned);
+  return ROGUE_SYNERGIES.filter((syn) => syn.need.every((id) => s.has(id)));
+}
+
+export function generateFloorChoices(floor: number, seed: number): RogueFloorChoice[] {
+  if (floor % 3 === 0) {
+    return [{ kind: 'elite', title: `深層 ${floor}F ヌシの試練`, desc: '強力なヌシとの決戦。勝利で大量賞金＆レリック！', rewardHint: 'ヌシ討伐報酬' }];
+  }
+  const r = hash2(floor, seed, 887) % 3;
+  const second: RogueFloorChoice = r === 0
+    ? { kind: 'camp', title: '星灯のキャンプ', desc: '手持ち全員の HP を全回復し、少し賞金を得る。', rewardHint: '全員全回復' }
+    : r === 1
+      ? { kind: 'merchant', title: '旅の星晶商人', desc: '賞金を払わず即座にレリックを 1 つ補充できる。', rewardHint: 'レリック即獲得' }
+      : { kind: 'elite', title: '強敵・精鋭の部屋', desc: '通常より強い相手に挑む。勝利で賞金 1.6 倍！', rewardHint: '賞金 1.6 倍' };
+  const third: RogueFloorChoice = r === 1
+    ? { kind: 'camp', title: '星灯のキャンプ', desc: '手持ち全員の HP を全回復し、少し賞金を得る。', rewardHint: '全員全回復' }
+    : { kind: 'merchant', title: '旅の星晶商人', desc: 'ランダムなレリックを 1 つ追加獲得する。', rewardHint: 'レリック即獲得' };
+  return [
+    { kind: 'battle', title: `遺跡 ${floor}F 通常戦`, desc: '標準の階層戦。勝利で 3 択レリック。', rewardHint: 'レリック 3 択' },
+    second,
+    third,
+  ];
+}
+
 export function relicById(id: string): RogueRelic | undefined {
   return ROGUE_RELICS.find((r) => r.id === id);
 }
@@ -106,7 +153,7 @@ export function relicById(id: string): RogueRelic | undefined {
 export function openRogueHub(ctx: {
   bestFloor: number;
   run: RogueRunState;
-  onStartFloor: (floor: RogueFloorDef) => void;
+  onStartFloor: (floor: RogueFloorDef, kind?: RogueNodeKind) => void;
   onPickRelic: (relicId: string) => void;
   onReset: () => void;
 }): void {
@@ -123,6 +170,11 @@ export function openRogueHub(ctx: {
         return r ? `<span class="gm-chip">${r.name}</span>` : '';
       }).join('')
     : '<span class="gm-muted">なし（階層クリアで獲得）</span>';
+  const syns = activeSynergies(ctx.run.relics);
+  const synHtml = syns.length
+    ? `<div class="gm-chips">${syns.map((sy) => `<span class="gm-chip">★${sy.name}</span>`).join('')}</div>`
+    : '';
+  const choices = generateFloorChoices(ctx.run.floor, ctx.run.seed);
 
   let bodyHtml = '';
   if (ctx.run.pendingChoices.length > 0) {
@@ -132,10 +184,17 @@ export function openRogueHub(ctx: {
         return `<button class="gm-card" data-relic="${r.id}"><strong>${r.name}</strong><small>${r.rarity.toUpperCase()}</small><p>${r.desc}</p></button>`;
       }).join('') + `</div>`;
   } else {
+    const branchHtml = choices.map((c) => `
+      <button class="gm-card" data-node="${c.kind}">
+        <strong>${c.title}</strong>
+        <small>${c.rewardHint}</small>
+        <p>${c.desc}</p>
+      </button>`).join('');
     bodyHtml = `
-      <div class="gm-row"><span>最高到達: <b>${ctx.bestFloor}F</b></span><span>現在階層: <b>${cur.floor}F</b></span></div>
-      <div class="gm-row"><span>次の挑戦: <b>${cur.label}</b>（${cur.weather} / 賞金 ${cur.rewardGold}G）</span></div>
+      <div class="gm-row"><span>最高到達: <b>${ctx.bestFloor}F</b></span><span>現在階層: <b>${cur.floor}F（${cur.weather}）</b></span></div>
       <div class="gm-chips">${ownedHtml}</div>
+      ${synHtml}
+      <div class="gm-card-grid">${branchHtml}</div>
       <div class="gm-actions">
         <button class="gm-btn primary" data-act="go">${cur.isBoss ? 'ヌシ戦に挑む' : `${cur.floor}F へ出撃`}</button>
         <button class="gm-btn" data-act="reset">最初からやり直す</button>
@@ -150,8 +209,17 @@ export function openRogueHub(ctx: {
     if (!el) return;
     const rid = el.getAttribute('data-relic');
     if (rid) { wrap.remove(); ctx.onPickRelic(rid); return; }
+    const nk = el.getAttribute('data-node') as RogueNodeKind | null;
+    if (nk) {
+      wrap.remove();
+      const def = nk === 'elite' && !cur.isBoss
+        ? { ...cur, label: `精鋭 ${cur.floor}F`, aiLevel: Math.min(3, cur.aiLevel + 1), rewardGold: Math.round(cur.rewardGold * 1.6), enemyParty: cur.enemyParty.map((m) => ({ ...m, level: m.level + 3 })) }
+        : cur;
+      ctx.onStartFloor(def, nk);
+      return;
+    }
     const act = el.getAttribute('data-act');
-    if (act === 'go') { wrap.remove(); ctx.onStartFloor(cur); }
+    if (act === 'go') { wrap.remove(); ctx.onStartFloor(cur, cur.isBoss ? 'elite' : 'battle'); }
     else if (act === 'reset') { wrap.remove(); ctx.onReset(); }
     else if (act === 'close') wrap.remove();
   });

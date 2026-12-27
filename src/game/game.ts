@@ -5,6 +5,7 @@
  */
 import { Bgm } from '../audio/bgm';
 import { Sfx } from '../audio/sfx';
+import { hapticPulse } from '../engine/haptics';
 import { Input } from '../engine/input';
 import { ModelView } from '../render/actors';
 import { loadFxModel, loadManifest, loadModel, loadPropGeometry, type ModelEntry } from '../render/models';
@@ -23,14 +24,15 @@ import { openCampBonding } from './camp';
 import { CHAPTERS, playBossIntroCutscene, playEvolutionCutscene, playLeaderIntroCutscene, showBadgeBanner, showChapterBanner } from './cutscene';
 import { BALLS, HEALS, ITEMS } from './items';
 import { disposeDex3d, openBox, openEnding, openMainMenu, openShop, openStarter } from './menus';
-import { maybeSpawnOutbreak, outbreakByKind, outbreakHerdsForZone } from './outbreak';
+import { maybeSpawnOutbreak, nocturnalHerdsForZone, outbreakByKind, outbreakHerdsForZone } from './outbreak';
 import { openPhotoAlbum, openPhotoMode } from './photo';
 import { claimableCount } from './quests';
 import { RACE_COURSES, hideRaceHud, startRaceCourse, stepActiveRace, type ActiveRace } from './race';
 import { openRanchMenu } from './ranch';
-import { createRogueRun, openRogueHub, pickRelicChoices, type RogueFloorDef, type RogueRunState } from './roguelike';
-import { clearSave, loadSave, newSave, setActiveSlot, storeSave, type ReplayRecord, type SaveData } from './save';
+import { createRogueRun, openRogueHub, pickRelicChoices, type RogueFloorDef, type RogueNodeKind, type RogueRunState } from './roguelike';
+import { clearSave, loadSave, newSave, setActiveSlot, storeSave, type ReplayRecord, type SaveData, type WaypointSave } from './save';
 import { STORY_EVENTS, playStoryEvent } from './story';
+import { triggerTutorial, type TutorialTipDef } from './tutorial';
 
 const STEP = 1 / 60;
 const OPT_KEY = '3dag.pilot.opts';
@@ -75,8 +77,13 @@ const COLOSSEUM_ROUNDS: { name: string; aiLevel: number; party: PartyMember[] }[
 interface Saved {
   quality: 'auto' | 'high' | 'mid' | 'low'; grass: number; shadows: boolean; camAssist: boolean;
   battleCam: 'close' | 'standard';
+  exploreZoom?: 'near' | 'normal' | 'far';
   camSens: number; invertY: boolean; hudScale: number;
   hudPreset?: HudPreset;
+  minimapRotate?: boolean;
+  colorblind?: boolean;
+  stickMode?: 'floating' | 'fixed';
+  haptics?: boolean;
   perf: boolean; swapHint: boolean; sound: boolean; music: boolean;
   bgmVol: number; sfxVol: number;
 }
@@ -98,6 +105,7 @@ export class Game {
   seed: number;
   bgmVol = 0.7;
   sfxVol = 1;
+  hapticsOn = true;
 
   private acc = 0;
   private last = 0;
@@ -160,6 +168,15 @@ export class Game {
     this.seed = Number(q.get('seed') ?? 12345) || 12345;
     const stored = loadSave();
     this.save = stored ?? newSave('ponha', STARTER_LEVEL, 'town', ZONES.town.start.x, ZONES.town.start.z);
+    if (this.save.rogueRun) {
+      this.rogueRun = {
+        active: this.save.rogueRun.active,
+        floor: this.save.rogueRun.floor,
+        seed: this.save.rogueRun.seed,
+        relics: [...this.save.rogueRun.relics],
+        pendingChoices: [...this.save.rogueRun.pendingChoices],
+      };
+    }
     // 自動の 確認用：?party=test|ride&zone=field で、きまった 手持ちと 場所から 始める（セーブは 書かない）
     if (q.has('party') || q.has('zone')) {
       this.ephemeral = true;
@@ -171,8 +188,8 @@ export class Game {
       this.save.items.capsule = 20;
     }
     this.scene = new SceneView(canvas);
-    this.scene.onFootstep = (heavy, dist) => {
-      if (dist < 22) this.sfx.step(heavy * Math.max(0.25, 1 - dist / 22));
+    this.scene.onFootstep = (heavy, dist, surface) => {
+      if (dist < 22) this.sfx.step(heavy * Math.max(0.25, 1 - dist / 22), undefined, surface);
     };
     this.input.attach(ui);
     this.hud = new Hud(ui, this.input);
@@ -321,10 +338,15 @@ export class Game {
     o.shadows = s.shadows ?? true;
     o.camAssist = s.camAssist ?? true;
     o.battleCam = s.battleCam === 'standard' ? 'standard' : 'close';
+    o.exploreZoom = s.exploreZoom === 'near' || s.exploreZoom === 'far' ? s.exploreZoom : 'normal';
     o.camSens = typeof s.camSens === 'number' && s.camSens >= 0.4 && s.camSens <= 2 ? s.camSens : 1;
     o.invertY = s.invertY ?? false;
     this.hud.opts.hudScale = typeof s.hudScale === 'number' && s.hudScale >= 0.7 && s.hudScale <= 1.4 ? s.hudScale : 1;
     this.hud.opts.preset = s.hudPreset === 'compact' || s.hudPreset === 'minimal' ? s.hudPreset : 'standard';
+    this.hud.opts.minimapRotate = !!s.minimapRotate;
+    this.hud.opts.colorblind = !!s.colorblind;
+    this.input.stickMode = s.stickMode === 'fixed' ? 'fixed' : 'floating';
+    this.hapticsOn = s.haptics ?? true;
     this.hud.opts.perf = s.perf ?? false;
     this.hud.opts.swapHint = s.swapHint ?? true;
     this.bgmVol = typeof s.bgmVol === 'number' ? Math.max(0, Math.min(1, s.bgmVol)) : (s.music === false ? 0 : 0.7);
@@ -342,13 +364,52 @@ export class Game {
     const s: Saved = {
       quality: o.quality, grass: o.grass, shadows: o.shadows, camAssist: o.camAssist,
       battleCam: o.battleCam,
+      exploreZoom: o.exploreZoom ?? 'normal',
       camSens: o.camSens, invertY: o.invertY, hudScale: this.hud.opts.hudScale,
       hudPreset: this.hud.opts.preset ?? 'standard',
+      minimapRotate: !!this.hud.opts.minimapRotate,
+      colorblind: !!this.hud.opts.colorblind,
+      stickMode: this.input.stickMode,
+      haptics: this.hapticsOn,
       perf: this.hud.opts.perf, swapHint: this.hud.opts.swapHint,
       sound: this.sfxVol > 0, music: this.bgmVol > 0,
       bgmVol: this.bgmVol, sfxVol: this.sfxVol,
     };
     try { localStorage.setItem(OPT_KEY, JSON.stringify(s)); } catch { /* 保存できなくても 遊べる */ }
+  }
+
+  /** ワールドマップのウェイポイントピンを設定・解除する */
+  setWaypoint(wp: WaypointSave | null): void {
+    this.save.waypoint = wp;
+    if (wp && wp.zone === this.zone?.def.id) {
+      this.scene.setWaypointBeacon({ x: wp.x, z: wp.z });
+    } else {
+      this.scene.setWaypointBeacon(null);
+    }
+    this.persist();
+  }
+
+  private bumpStat(key: keyof NonNullable<SaveData['stats']>, delta = 1): void {
+    this.save.stats ??= {};
+    this.save.stats[key] = (this.save.stats[key] ?? 0) + delta;
+  }
+
+  private notifyTutorial(id: TutorialTipDef['id']): void {
+    const tip = triggerTutorial(this.save, id);
+    if (!tip) return;
+    this.sfx.questReady();
+    this.hud.say(`💡 ${tip.title}（+${tip.rewardMoney}円）${tip.body}`, 3.8, true);
+    this.persist();
+  }
+
+  private syncRogueSave(): void {
+    this.save.rogueRun = {
+      active: this.rogueRun.active,
+      floor: this.rogueRun.floor,
+      seed: this.rogueRun.seed,
+      relics: [...this.rogueRun.relics],
+      pendingChoices: [...this.rogueRun.pendingChoices],
+    };
   }
 
   /** 計算の いまの 状態を、セーブの 形に 写す */
@@ -432,18 +493,25 @@ export class Game {
     const zone = this.zoneOf(id), s = this.save, zid = zone.def.id;
     s.flags[`visited_${zid}`] = 1;
     const outbreakHere = outbreakHerdsForZone(s, zid);
+    const nocturnalHere = nocturnalHerdsForZone(zid, this.scene.env.night);
     const hasOutbreak = outbreakHere.length > 0;
     const field: FieldConfig = {
       ...zone.field,
       start: at ? { x: at.x, z: at.z } : zone.field.start,
-      // 捕まえた ヌシは、もう 現れない（倒した だけなら、また 現れる）＋ 異変時は 大量発生の 群れを 注入
+      // 捕まえた ヌシは、もう 現れない（倒した だけなら、また 現れる）＋ 異変時は 大量発生の 群れを 注入 ＋ 夜間は希少夜行性
       wild: [
         ...zone.field.wild.filter((w) => !(w.boss && s.flags[`caught_${zid}_${w.species}`])),
         ...outbreakHere,
+        ...nocturnalHere,
       ],
       npcs: zone.field.npcs.map((n) => ({ ...n, defeated: !!s.flags[`npc_${zid}_${n.key}`] })),
     };
     this.zone = zone;
+    if (s.waypoint && s.waypoint.zone === zid) {
+      this.scene.setWaypointBeacon({ x: s.waypoint.x, z: s.waypoint.z });
+    } else {
+      this.scene.setWaypointBeacon(null);
+    }
     this.world = new World({
       seed: this.seed + this.visits++ * 7919,
       ground: zone.ground,
@@ -752,7 +820,30 @@ export class Game {
     openRogueHub({
       bestFloor: this.save.rogueBestFloor ?? 0,
       run: this.rogueRun,
-      onStartFloor: (floor) => {
+      onStartFloor: (floor, kind?: RogueNodeKind) => {
+        if (kind === 'camp') {
+          this.world.healParty();
+          this.save.money += 350;
+          if (floor.floor > (this.save.rogueBestFloor ?? 0)) this.save.rogueBestFloor = floor.floor;
+          this.rogueRun.floor = floor.floor + 1;
+          this.syncRogueSave();
+          this.sfx.rest();
+          this.hud.say('🏕 星灯のキャンプ：全員全回復 ＋ 350円！', 2.4, true);
+          this.persist();
+          this.openRogue();
+          return;
+        }
+        if (kind === 'merchant') {
+          if (floor.floor > (this.save.rogueBestFloor ?? 0)) this.save.rogueBestFloor = floor.floor;
+          this.rogueRun.floor = floor.floor + 1;
+          this.rogueRun.pendingChoices = pickRelicChoices(this.rogueRun.relics, this.rogueRun.seed + floor.floor * 53);
+          this.syncRogueSave();
+          this.sfx.select();
+          this.hud.say('🪙 旅の星晶商人：レリックを 1 つ選ぼう！', 2.2, true);
+          this.persist();
+          this.openRogue();
+          return;
+        }
         this.activeRogueFloor = floor;
         this.world.relics = new Set(this.rogueRun.relics);
         this.world.weather = floor.weather;
@@ -767,6 +858,8 @@ export class Game {
         if (!this.rogueRun.relics.includes(relicId)) this.rogueRun.relics.push(relicId);
         this.rogueRun.pendingChoices = [];
         this.world.relics = new Set(this.rogueRun.relics);
+        this.syncRogueSave();
+        this.persist();
         this.sfx.select();
         this.hud.say('レリックを 獲得した！', 1.5, true);
         this.openRogue();
@@ -775,6 +868,8 @@ export class Game {
         this.rogueRun = createRogueRun((this.seed + Math.floor(this.save.time * 13)) | 0);
         this.activeRogueFloor = null;
         this.world.relics.clear();
+        this.syncRogueSave();
+        this.persist();
         this.sfx.select();
         this.openRogue();
       },
@@ -783,13 +878,13 @@ export class Game {
 
   /** AI アリーナ＆リプレイハブを開く */
   openArena(): void {
-    const startLiveBattle = (label: string, foeParty: PartyMember[], aiLevel: number, teamIdx: number, speed: 1 | 2): void => {
+    const startLiveBattle = (label: string, foeParty: PartyMember[], aiLevel: number, teamIdx: number, speed: 1 | 2, spectate = true): void => {
       this.world.healParty();
       for (const m of foeParty) void this.ensure(m.species);
-      this.spectateMode = true;
+      this.spectateMode = spectate;
       this.spectateSpeed = speed;
       this.activeArenaTeamIdx = teamIdx;
-      this.hud.say(`AI 観戦：${label}（${speed}×）`, 2.2, true);
+      this.hud.say(spectate ? `AI 観戦：${label}（${speed}×）` : `アリーナ対戦：${label}`, 2.2, true);
       this.activeArenaNpcId = this.world.challengeCustom(label, foeParty, aiLevel);
       this.sfx.engage();
       this.bgmT = 0;
@@ -805,6 +900,7 @@ export class Game {
         if (rec.winner === 0) {
           this.save.arenaRating = cur + 24;
           this.save.arenaStreak = streak + 1;
+          this.bumpStat('arenaWins');
           this.sfx.win();
         } else {
           this.save.arenaRating = Math.max(800, cur - 14);
@@ -814,30 +910,48 @@ export class Game {
         this.persist();
         return rec;
       },
+      onPlay: (teamIdx) => {
+        const team = ARENA_TEAMS[teamIdx];
+        if (!team) return;
+        if (team.weather) this.world.weather = team.weather;
+        startLiveBattle(team.name, team.party, team.aiLevel, teamIdx, 1, false);
+      },
+      onChallengeCode: (party) => {
+        startLiveBattle('共有コード編成', party, 2, -1, 1, false);
+      },
       onSpectate: (teamIdx, speed) => {
         const team = ARENA_TEAMS[teamIdx];
         if (!team) return;
         if (team.weather) this.world.weather = team.weather;
-        startLiveBattle(team.name, team.party, team.aiLevel, teamIdx, speed);
+        startLiveBattle(team.name, team.party, team.aiLevel, teamIdx, speed, true);
       },
       onReplay: (rec) => {
-        startLiveBattle(rec.label, rec.foe, rec.aiLevels[1], -1, 1);
+        startLiveBattle(rec.label, rec.foe, rec.aiLevels[1], -1, 1, true);
       },
     });
   }
 
   /** 星晶牧場を開く */
   openRanch(): void {
+    let prevCollect = this.save.ranchLastCollect ?? 0;
     openRanchMenu({
       save: this.save,
       onChange: () => {
+        const curCollect = this.save.ranchLastCollect ?? 0;
+        if (curCollect > prevCollect && (this.save.ranch?.length ?? 0) > 0) {
+          prevCollect = curCollect;
+        }
         if (this.zone.ranchCenter) this.scene.syncRanch(this.save.ranch ?? []);
         for (const sid of this.save.ranch ?? []) void this.ensure(sid);
         this.persist();
       },
       onNotify: (msg) => {
+        if (msg.includes('収穫') || msg.includes('回収') || msg.includes('受け取')) {
+          this.bumpStat('ranchCollects');
+        }
         this.sfx.rest();
         this.hud.say(msg, 2.2, true);
+        this.persist();
       },
     });
   }
@@ -869,6 +983,8 @@ export class Game {
       },
       onShutter: () => { this.sfx.shutter(); },
       onSaved: () => {
+        this.bumpStat('photosTaken');
+        this.persist();
         this.hud.say('📸 アルバムに 写真を 保存しました！', 1.8, true);
       },
       onClose: () => {
@@ -1068,6 +1184,7 @@ export class Game {
       if (fl.floor > (s.rogueBestFloor ?? 0)) s.rogueBestFloor = fl.floor;
       this.rogueRun.floor = fl.floor + 1;
       this.rogueRun.pendingChoices = pickRelicChoices(this.rogueRun.relics, this.rogueRun.seed + fl.floor * 31);
+      this.syncRogueSave();
       this.sfx.win();
       if (fl.isBoss) this.sfx.badgeFanfare();
       this.hud.say(`🏆 ${fl.label} 踏破！ 賞金 ${prize}円・レリック3択を獲得！`, 2.8, true);
@@ -1078,17 +1195,19 @@ export class Game {
     // AI アリーナ観戦・リプレイ終了
     if (npc === this.activeArenaNpcId) {
       const tIdx = this.activeArenaTeamIdx;
+      const wasSpectate = this.spectateMode;
       this.activeArenaNpcId = -1;
       this.activeArenaTeamIdx = -1;
       this.spectateMode = false;
+      this.bumpStat('arenaWins');
       this.sfx.win();
       if (tIdx >= 0 && ARENA_TEAMS[tIdx]) {
         const team = ARENA_TEAMS[tIdx];
-        s.arenaRating = (s.arenaRating ?? 1000) + 18;
+        s.arenaRating = (s.arenaRating ?? 1000) + (wasSpectate ? 18 : 26);
         s.arenaStreak = (s.arenaStreak ?? 0) + 1;
         recordBattleReplay(s, {
           id: `rp_live_${Math.floor(s.time)}_${team.id}`,
-          label: `観戦 vs ${team.name}`,
+          label: `${wasSpectate ? '観戦' : '対戦'} vs ${team.name}`,
           date: new Date().toISOString().slice(0, 10),
           seed: this.seed,
           weather: team.weather,
@@ -1100,7 +1219,7 @@ export class Game {
           hash: this.world.hash(),
         });
       }
-      this.hud.say('AI アリーナ観戦 勝利！', 2.2, true);
+      this.hud.say(wasSpectate ? 'AI アリーナ観戦 勝利！' : 'AI アリーナ対戦 勝利！', 2.2, true);
       this.persist();
       return;
     }
@@ -1244,7 +1363,19 @@ export class Game {
       if (a && w.alive(a) && w.hostile(act, a)) { this.targetId = a.id; return; }
     }
     const i = c.findIndex((a) => a.id === this.targetId);
-    if (cycle && c.length > 0) { this.targetId = c[(i + 1) % c.length].id; return; }
+    if (cycle && c.length > 0) {
+      const b = this.scene.basis();
+      const sorted = [...c].sort((p, q) => {
+        const dp = Math.hypot(p.x - act.x, p.z - act.z) || 1;
+        const dq = Math.hypot(q.x - act.x, q.z - act.z) || 1;
+        const dotP = ((p.x - act.x) * b.fx + (p.z - act.z) * b.fz) / dp;
+        const dotQ = ((q.x - act.x) * b.fx + (q.z - act.z) * b.fz) / dq;
+        return dotQ - dotP;
+      });
+      const si = sorted.findIndex((a) => a.id === this.targetId);
+      this.targetId = sorted[(si + 1) % sorted.length].id;
+      return;
+    }
     if (i < 0) this.targetId = c.length > 0 ? c[0].id : -1;
   }
 
@@ -1303,31 +1434,60 @@ export class Game {
             break;
           }
           case 'hit':
-            if (w.actors[e.to].side === 0) this.sfx.hurt();
-            else {
+            if (w.actors[e.to].side === 0) {
+              this.sfx.hurt();
+              hapticPulse('heavy', this.hapticsOn);
+              this.hud.flashEdge('hit');
+            } else {
               const sp = this.scene.spatialHint(e.x, e.z);
               this.sfx.hit(e.eff, e.crit, e.type, sp);
               const fromA = w.actors[e.from];
               const mv = fromA?.attack?.move;
-              if (e.crit) this.hitstopT = Math.max(this.hitstopT, 0.062);
-              else if (e.eff > 1) this.hitstopT = Math.max(this.hitstopT, 0.038);
-              else if (mv && (mv.power >= 65 || mv.combo === 3)) this.hitstopT = Math.max(this.hitstopT, 0.024);
+              if (e.crit) { this.hitstopT = Math.max(this.hitstopT, 0.062); hapticPulse('medium', this.hapticsOn); }
+              else if (e.eff > 1) { this.hitstopT = Math.max(this.hitstopT, 0.038); hapticPulse('medium', this.hapticsOn); }
+              else {
+                if (mv && (mv.power >= 65 || mv.combo === 3)) this.hitstopT = Math.max(this.hitstopT, 0.024);
+                hapticPulse('light', this.hapticsOn);
+              }
+              if (e.combo) this.notifyTutorial('elem_combo');
             }
             break;
-          case 'dodge': if (w.actors[e.id].side === 0) this.sfx.dodge(e.just); break;
+          case 'dodge':
+            if (w.actors[e.id].side === 0) {
+              this.sfx.dodge(e.just);
+              if (e.just) {
+                hapticPulse('medium', this.hapticsOn);
+                this.notifyTutorial('just_dodge');
+              }
+            }
+            break;
           case 'guard':
             this.sfx.guard(e.just);
-            if (e.just) this.hitstopT = Math.max(this.hitstopT, 0.055);
+            if (e.just) {
+              this.hitstopT = Math.max(this.hitstopT, 0.055);
+              hapticPulse('medium', this.hapticsOn);
+              this.hud.flashEdge('guard');
+              this.bumpStat('justGuards');
+              this.notifyTutorial('just_guard');
+            }
             break;
           case 'partBreak':
             this.sfx.partBreak();
             this.hitstopT = Math.max(this.hitstopT, 0.075);
+            hapticPulse('heavy', this.hapticsOn);
+            this.hud.flashEdge('burst');
+            this.bumpStat('partBreaks');
+            this.save.items.mat_crystal = (this.save.items.mat_crystal ?? 0) + 2;
+            this.hud.say('💎 部位破壊報酬：星晶の欠片 ×2！', 2.2, true);
             break;
           case 'linkBurst':
             this.sfx.linkBurst();
             this.hitstopT = Math.max(this.hitstopT, 0.095);
             this.slowMoT = Math.max(this.slowMoT, 0.3);
             this.slowMoScale = 0.25;
+            hapticPulse('heavy', this.hapticsOn);
+            this.hud.flashEdge('burst');
+            this.bumpStat('linkBursts');
             break;
           case 'rideCharge':
             this.sfx.hit(1.1, true, 'normal');
@@ -1341,12 +1501,22 @@ export class Game {
             }
             break;
           }
-          case 'swap': if (e.side === 0) { if (e.just) this.sfx.justSwap(); else if (e.misread) this.sfx.misread(); else this.sfx.swap(); } break;
+          case 'swap':
+            if (e.side === 0) {
+              if (e.just) {
+                this.sfx.justSwap();
+                hapticPulse('medium', this.hapticsOn);
+                this.notifyTutorial('just_swap');
+              } else if (e.misread) this.sfx.misread();
+              else this.sfx.swap();
+            }
+            break;
           case 'break':
             this.sfx.breakPoise();
             this.hitstopT = Math.max(this.hitstopT, 0.085);
             this.slowMoT = Math.max(this.slowMoT, 0.26);
             this.slowMoScale = 0.28;
+            hapticPulse('heavy', this.hapticsOn);
             break;
           case 'enrage': {
             const ea = w.actors[e.id];
@@ -1355,6 +1525,7 @@ export class Game {
             this.hitstopT = Math.max(this.hitstopT, 0.09);
             this.slowMoT = Math.max(this.slowMoT, 0.28);
             this.slowMoScale = 0.3;
+            hapticPulse('heavy', this.hapticsOn);
             break;
           }
           case 'rideJump':
@@ -1366,6 +1537,10 @@ export class Game {
             this.sfx.faint();
             const fa = w.actors[e.id];
             if (fa && fa.side !== 0 && w.sides[fa.side].mode === 'herd') {
+              const ob = this.save.outbreak;
+              if (ob && ob.zone === this.zone.def.id && ob.expiresAt > this.save.time && ob.species.includes(fa.species.id)) {
+                this.bumpStat('outbreakWins');
+              }
               const dropChance = fa.boss ? 1 : 0.35;
               const roll = ((fa.id * 37 + w.frame * 17 + this.seed) >>> 0) % 100;
               if (roll < dropChance * 100) {
@@ -1393,6 +1568,7 @@ export class Game {
           }
           case 'engage': {
             this.sfx.engage();
+            this.notifyTutorial('first_battle');
             const ea = w.actors[e.id];
             if (ea) this.sfx.cry(ea.species.size, ea.types[0], ea.boss, ea.species.id, this.scene.spatialHint(ea.x, ea.z));
             this.see(ea.species.id, 1);
@@ -1434,6 +1610,7 @@ export class Game {
           case 'rest': this.sfx.rest(); this.persist(); break;
           case 'levelup':
             this.sfx.levelUp();
+            hapticPulse('success', this.hapticsOn);
             this.scene.playPlayerVictory(e.id);
             break;
           case 'evolve': {
@@ -1454,6 +1631,7 @@ export class Game {
           case 'ballRefuse': this.sfx.deny(); break;
           case 'caught': {
             this.sfx.caught();
+            hapticPulse('success', this.hapticsOn);
             this.slowMoT = Math.max(this.slowMoT, 0.24);
             this.slowMoScale = 0.3;
             this.see(e.species, 2);
@@ -1661,6 +1839,7 @@ export class Game {
       }
       const s = this.save;
       s.flags[`gimmick_${gm.id}`] = 1;
+      this.bumpStat('gimmicksSolved');
       if (gm.rewardItem && gm.rewardQty > 0) s.items[gm.rewardItem] = (s.items[gm.rewardItem] ?? 0) + gm.rewardQty;
       if (gm.rewardGold) s.money += gm.rewardGold;
       this.syncBalls();
@@ -1760,6 +1939,15 @@ export class Game {
     inp.tacticPressed = false;
     const photoKey = inp.photoPressed;
     inp.photoPressed = false;
+    if (inp.camResetPressed) {
+      inp.camResetPressed = false;
+      this.scene.resetCamera(this.world);
+      this.sfx.select();
+    }
+    if (inp.zoomDelta !== 0) {
+      this.scene.adjustZoom(inp.zoomDelta);
+      inp.zoomDelta = 0;
+    }
     if (inp.pausePressed) {
       inp.pausePressed = false;
       if (this.hud.menuOpen) this.hud.toggleMenu(false);
@@ -1850,7 +2038,55 @@ export class Game {
         }
       }
       if ((this.bgmT -= dt) <= 0) { this.bgmT = 0.6; this.pickBgm(); }
+      this.bgm.setDucked(this.hud.menuOpen || this.busy > 0);
+      if (this.world.mode === 'battle') {
+        const lead = this.world.playerActive();
+        const lowHp = lead && lead.maxHp > 0 ? 1 - lead.hp / lead.maxHp : 0;
+        const bossHot = this.world.actors.some((a) => a.side !== 0 && a.onField && a.boss && (a.enraged || a.hp / a.maxHp < 0.4));
+        this.bgm.setIntensity(bossHot ? 1 : Math.max(0.25, lowHp));
+      } else {
+        this.bgm.setIntensity(0);
+      }
+      // ウェイポイント自動到達クリア（<6m）
+      const wp = this.save.waypoint;
+      const trNow = this.world.trainer;
+      if (wp && wp.zone === this.zone.def.id && trNow) {
+        if (Math.hypot(trNow.x - wp.x, trNow.z - wp.z) < 6) {
+          this.setWaypoint(null);
+          this.sfx.questReady();
+          this.hud.say('📍 目的地に到着！', 1.8, true);
+        }
+      }
+      // 捕獲軌道プレビュー（捕獲率に応じた色）
+      let prevWild: Actor | null = null;
+      if (this.world.mode === 'battle' && this.targetId >= 0) {
+        const t = this.world.actors[this.targetId];
+        if (t && t.side !== 0 && t.onField && !t.fainted && this.world.sides[t.side]?.mode === 'herd') prevWild = t;
+      } else if (this.world.mode === 'explore' && trNow) {
+        let bestD = 18;
+        const bs = this.scene.basis();
+        for (const a of this.world.actors) {
+          if (a.side === 0 || !a.onField || a.fainted || this.world.sides[a.side]?.mode !== 'herd') continue;
+          const dx = a.x - trNow.x, dz = a.z - trNow.z, d = Math.hypot(dx, dz);
+          if (d < bestD && (dx * bs.fx + dz * bs.fz) / Math.max(0.01, d) > 0.65) {
+            bestD = d; prevWild = a;
+          }
+        }
+      }
+      if (prevWild && trNow) {
+        const est = this.world.estimateCaptureChance(prevWild.id);
+        const prob = est.chance;
+        const hex = prob >= 0.65 ? 0x58ff9a : prob >= 0.35 ? 0xffd24a : 0xff5a6a;
+        const fy = this.zone.heightAt(trNow.x, trNow.z) + 1.1;
+        const ty = this.zone.heightAt(prevWild.x, prevWild.z) + 0.8;
+        this.scene.setCapturePreview({ x: trNow.x, y: fy, z: trNow.z }, { x: prevWild.x, y: ty, z: prevWild.z }, hex);
+      } else {
+        this.scene.setCapturePreview(null, null);
+      }
       if ((this.saveT += dt) > 30 && this.world.mode === 'explore') { this.saveT = 0; this.persist(); }
+    } else {
+      this.bgm.setDucked(this.hud.menuOpen || this.busy > 0);
+      this.scene.setCapturePreview(null, null);
     }
     if (this.zoneNameT > 0 && (this.zoneNameT -= dt) <= 0) this.zoneName.classList.remove('show');
     const live = running && this.busy === 0 && this.hitstopT <= 0;
@@ -1862,6 +2098,9 @@ export class Game {
     this.ctx.objective = this.objective();
     this.ctx.flags = this.save.flags;
     this.ctx.nowSec = this.save.time;
+    this.ctx.waypoint = this.save.waypoint ?? null;
+    const obActive = this.save.outbreak && this.save.outbreak.expiresAt > this.save.time ? outbreakByKind(this.save.outbreak.kind) : undefined;
+    this.ctx.outbreak = obActive ? { zone: obActive.zone, x: obActive.x, z: obActive.z } : null;
     this.hud.update(this.world, this.scene, this.targetId, dt, () => {
       const s = this.scene.stats();
       return `${this.fps.toFixed(0)} fps  ${s.ms.toFixed(1)} ms  最大 ${this.worst.toFixed(0)} ms\n描画 ${s.calls} 回  ${(s.tris / 1000).toFixed(0)}k 三角形\n解像度 ×${s.scale.toFixed(2)}  計算 ${this.simMs.toFixed(2)} ms  落とした ${this.dropped}`;
