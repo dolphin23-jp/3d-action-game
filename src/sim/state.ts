@@ -166,6 +166,12 @@ export interface Actor {
   isAlly?: boolean;
   /** アシスト味方の残り滞在フレーム（-1 なら手動切替まで維持） */
   assistTimer?: number;
+  /** 進化ロック（true ならレベル条件を満たしても進化しない） */
+  evoLock?: boolean;
+  /** お気に入り保護フラグ */
+  favorite?: boolean;
+  /** 夜の温厚野生モンスターの睡眠状態 */
+  nightSleeping?: boolean;
 
   maxHp: number;
   hp: number;
@@ -421,6 +427,10 @@ export interface PartyMember {
   heldItem?: string;
   /** なかよし度（0〜100） */
   bond?: number;
+  /** 進化ロック（true なら進化しない） */
+  evoLock?: boolean;
+  /** お気に入り保護フラグ */
+  favorite?: boolean;
 }
 
 export interface WildSpawn {

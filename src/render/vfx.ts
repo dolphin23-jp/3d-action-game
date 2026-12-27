@@ -485,6 +485,10 @@ export class VfxManager {
     this.playFlipbook('fx_fairy_petals', x, y + 1.0, z, 1.8, 3.2, 0.55, color, 0.6);
   }
 
+  onWaterRipple(x: number, y: number, z: number, scale = 1.0): void {
+    this.playMesh('fx_shockwave_ring', x, y + 0.06, z, 0, { dur: 0.55, s0: 0.35 * scale, s1: 1.9 * scale, spinY: 1.5, tint: 0x9ceeff });
+  }
+
   /** 飛行中の弾を 3D エフェクトメッシュで 描画する（登録済みモデルが あれば true） */
   syncShots(shots: readonly Shot[], alpha: number, time: number, heightAt: (x: number, z: number) => number): boolean {
     if (this.fxModels.size === 0) return false;

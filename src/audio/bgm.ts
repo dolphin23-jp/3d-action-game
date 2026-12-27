@@ -14,8 +14,10 @@ export class Bgm {
   private ctx: AudioContext | null = null;
   private cache = new Map<string, Promise<Track | null>>();
   private resumeOffsets = new Map<string, number>();
-  private cur: { id: string; src: AudioBufferSourceNode; gain: GainNode; startedAt: number; offset: number; track: Track } | null = null;
+  private cur: { id: string; src: AudioBufferSourceNode; filter: BiquadFilterNode; gain: GainNode; startedAt: number; offset: number; track: Track } | null = null;
   private want = '';
+  private ducked = false;
+  private intensity = 0;
 
   attach(ctx: AudioContext | null): void {
     this.ctx = ctx;
@@ -79,16 +81,41 @@ export class Bgm {
     void this.load(id).then((tr) => {
       if (!tr || this.want !== id || !this.enabled || this.cur) return;
       const src = ctx.createBufferSource(), gain = ctx.createGain();
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = this.ducked ? 900 : 18000;
+      filter.Q.value = 0.7;
       src.buffer = tr.buffer; src.loop = true; src.loopStart = tr.loopStart; src.loopEnd = tr.loopEnd;
+      src.playbackRate.value = BATTLE_PREFIX.test(id) ? 1 + this.intensity * 0.045 : 1;
       const t = ctx.currentTime;
       const saved = !BATTLE_PREFIX.test(id) ? (this.resumeOffsets.get(id) ?? 0) : 0;
       const offset = Math.max(0, Math.min(Math.max(0, tr.loopEnd - 0.1), saved));
       gain.gain.setValueAtTime(0, t);
-      gain.gain.linearRampToValueAtTime(this.volume, t + 0.6);
-      src.connect(gain).connect(ctx.destination);
+      gain.gain.linearRampToValueAtTime(this.ducked ? this.volume * 0.48 : this.volume, t + 0.6);
+      src.connect(filter).connect(gain).connect(ctx.destination);
       src.start(t, offset);
-      this.cur = { id, src, gain, startedAt: t, offset, track: tr };
+      this.cur = { id, src, filter, gain, startedAt: t, offset, track: tr };
     });
+  }
+
+  /** メニュー・会話・ファンファーレ中の滑らかなローパスダッキング */
+  setDucked(on: boolean): void {
+    if (this.ducked === on) return;
+    this.ducked = on;
+    if (!this.cur || !this.ctx || !this.enabled) return;
+    const t = this.ctx.currentTime;
+    this.cur.filter.frequency.setTargetAtTime(on ? 900 : 18000, t, 0.12);
+    this.cur.gain.gain.setTargetAtTime(on ? this.volume * 0.48 : this.volume, t, 0.12);
+  }
+
+  /** 戦闘の緊張度（0〜1）に応じた再生テンポ変化（1.0 → 1.045） */
+  setIntensity(level: number): void {
+    const next = Math.max(0, Math.min(1, level));
+    if (Math.abs(next - this.intensity) < 0.02) return;
+    this.intensity = next;
+    if (!this.cur || !this.ctx) return;
+    const rate = BATTLE_PREFIX.test(this.cur.id) ? 1 + next * 0.045 : 1;
+    this.cur.src.playbackRate.setTargetAtTime(rate, this.ctx.currentTime, 0.25);
   }
 
   setVolume(v: number): void {
@@ -97,7 +124,7 @@ export class Bgm {
       const t = this.ctx.currentTime;
       this.cur.gain.gain.cancelScheduledValues(t);
       this.cur.gain.gain.setValueAtTime(this.cur.gain.gain.value, t);
-      this.cur.gain.gain.linearRampToValueAtTime(this.volume, t + 0.12);
+      this.cur.gain.gain.linearRampToValueAtTime(this.ducked ? this.volume * 0.48 : this.volume, t + 0.12);
     }
   }
 

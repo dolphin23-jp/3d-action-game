@@ -16,7 +16,7 @@ import { BALLS, ITEMS, MATERIALS, RECIPES, SHOP } from './items';
 import { bondRank, openCampBonding } from './camp';
 import { outbreakSummary } from './outbreak';
 import { loadPhotoBlob } from './photo';
-import { QUESTS, claimQuest, claimableCount, isClaimed } from './quests';
+import { EXTRA_QUESTS, QUESTS, claimQuest, isClaimed, totalClaimableCount } from './quests';
 import { RACE_COURSES } from './race';
 import { SLOT_COUNT, exportSaveJson, getActiveSlot, importSaveJson, listSaves, setActiveSlot, storeSave } from './save';
 import { DEX_MILESTONES, STORY_EVENTS, claimDexMilestone, playStoryEvent } from './story';
@@ -115,7 +115,7 @@ export function openMainMenu(g: Game, tab: Tab = 'party', sub = -1, dexId?: stri
   g.hud.setMenu((p) => {
     head(g, p, 'メニュー');
     const tabs = h('div', 'tabs', p);
-    const claimable = claimableCount(g.save);
+    const claimable = totalClaimableCount(g.save);
     const names: [Tab, string][] = [['party', 'てもち'], ['bag', 'バッグ'], ['craft', 'クラフト'], ['map', 'ちず'], ['quests', 'クエスト'], ['dex', 'ずかん'], ['hub', 'あそび'], ['opts', 'せってい']];
     for (const [t, n] of names) {
       const b = button(tabs, n, () => { g.sfx.select(); openMainMenu(g, t); }, t === tab);
@@ -182,6 +182,17 @@ function partyTab(g: Game, p: HTMLElement, editing: number): void {
         g.hud.toggleMenu(false);
       }, ridingThis, !explore || a.fainted);
     }
+    button(acts, a.favorite ? '★' : '☆', () => {
+      a.favorite = !a.favorite;
+      g.sfx.select(); g.partyChanged();
+      openMainMenu(g, 'party', editing);
+    }, !!a.favorite);
+    button(acts, a.evoLock ? '進化ロック中' : '進化ロック', () => {
+      a.evoLock = !a.evoLock;
+      g.sfx.select(); g.partyChanged();
+      g.hud.say(a.evoLock ? `${a.species.name}の 進化を ロックした` : `${a.species.name}の 進化ロックを 解除した`, 1.6, true);
+      openMainMenu(g, 'party', editing);
+    }, !!a.evoLock);
     button(acts, '♥ふれあう', () => { g.sfx.pet(); openCampBonding(g, i); }, false, !explore);
     button(acts, 'わざ', () => { g.sfx.select(); openMainMenu(g, 'party', editing === i ? -1 : i); }, editing === i);
     button(acts, '先頭へ', () => {
@@ -210,9 +221,58 @@ function partyTab(g: Game, p: HTMLElement, editing: number): void {
         h('small', '', b, moveText(id));
         h('div', 'move-desc', b, moveDescription(m));
       }
+      // 技の思い出し（レベル技のうち現在覚えていないものも自由に思い出す）
+      const forgotten = a.species.learn.filter(([lv, mid]) => lv <= a.level && !cur.includes(mid)).map(([, mid]) => mid);
+      const uniqForgotten = [...new Set(forgotten)];
+      if (uniqForgotten.length > 0 && explore) {
+        h('div', 'note', p, '技の思い出し（無料）：過去に覚えた技をすぐ復元できます。');
+        const rchips = h('div', 'chips', p);
+        for (const id of uniqForgotten) {
+          const m = MOVES[id];
+          if (!m) continue;
+          const b = button(rchips, `思い出す: ${m.name}`, () => {
+            if (w.teachMove(i, id, cur.length >= 4 ? 3 : undefined)) {
+              g.sfx.levelUp(); g.partyChanged();
+              g.hud.say(`${a.species.name}は「${m.name}」を思い出した！`, 2.0, true);
+            }
+            openMainMenu(g, 'party', i);
+          });
+          b.style.borderLeftColor = TYPE_COLORS[m.type];
+        }
+      }
     }
   });
   h('div', 'note', p, `手持ち ${party.length}/${TUNE.partyMax}。戦いに 出るのは、先頭から 元気な 3 匹。預かり所は 各地の 研究所・観測所。`);
+  // パーティープリセット（3 枠）
+  const presets = g.save.partyPresets ?? [null, null, null];
+  g.save.partyPresets = presets;
+  h('div', 'note', p, 'パーティープリセット（現在の並びを手持ち・預かり所から即復元）：');
+  const prow = h('div', 'row', p);
+  for (let pi = 0; pi < 3; pi++) {
+    const pr = presets[pi];
+    button(prow, pr ? `保存${pi + 1}: ${pr.name}` : `枠${pi + 1}に保存`, () => {
+      presets[pi] = { name: `${party.slice(0, 3).map((m) => m.species.name.slice(0, 2)).join('/')}`, species: party.map((m) => m.species.id) };
+      g.persist(); g.sfx.ready();
+      g.hud.say(`プリセット ${pi + 1} に 編成を保存した！`, 1.8, true);
+      openMainMenu(g, 'party');
+    }, !!pr);
+    if (pr && explore) {
+      button(prow, `呼出${pi + 1}`, () => {
+        const order: number[] = [];
+        for (const sid of pr.species) {
+          const idx = party.findIndex((m, k) => m.species.id === sid && !order.includes(k));
+          if (idx >= 0) order.push(idx);
+        }
+        party.forEach((_, k) => { if (!order.includes(k)) order.push(k); });
+        if (order.length === party.length) {
+          w.reorderParty(order);
+          g.partyChanged(); g.sfx.swap();
+          g.hud.say(`プリセット ${pi + 1} の並びに切替！`, 1.6, true);
+          openMainMenu(g, 'party');
+        }
+      });
+    }
+  }
 }
 
 function bagTab(g: Game, p: HTMLElement, using: number): void {
@@ -335,6 +395,7 @@ function craftTab(g: Game, p: HTMLElement): void {
     const info = h('div', 'info', card);
     info.innerHTML = `<b>${out.name}${r.count > 1 ? ` ×${r.count}` : ''}</b>　<small>所持 ${s.items[r.out] ?? 0}</small><br>${r.note}<br>${reqs}`;
     const acts = h('div', 'acts', card);
+    const can5 = !alreadyKey && !out.keyItem && Object.entries(r.cost).every(([m, n]) => (s.items[m] ?? 0) >= n * 5);
     button(acts, alreadyKey ? '所持済' : 'つくる', () => {
       if (!can) { g.sfx.deny(); return; }
       for (const [m, n] of Object.entries(r.cost)) s.items[m] = Math.max(0, (s.items[m] ?? 0) - n);
@@ -347,6 +408,19 @@ function craftTab(g: Game, p: HTMLElement): void {
       g.hud.say(`クラフト成功！ ${out.name}${r.count > 1 ? ` ×${r.count}` : ''}を 作った！`, 2.4, true);
       openMainMenu(g, 'craft');
     }, can, !can);
+    if (!alreadyKey && !out.keyItem) {
+      button(acts, '×5', () => {
+        if (!can5) { g.sfx.deny(); return; }
+        for (const [m, n] of Object.entries(r.cost)) s.items[m] = Math.max(0, (s.items[m] ?? 0) - n * 5);
+        s.items[r.out] = (s.items[r.out] ?? 0) + r.count * 5;
+        s.flags.craft_count = (s.flags.craft_count ?? 0) + 5;
+        g.sfx.caught();
+        g.syncBalls();
+        g.persist();
+        g.hud.say(`まとめてクラフト！ ${out.name} ×${r.count * 5}を 作った！`, 2.4, true);
+        openMainMenu(g, 'craft');
+      }, can5, !can5);
+    }
   }
 }
 
@@ -354,6 +428,24 @@ function mapTab(g: Game, p: HTMLElement): void {
   const s = g.save;
   const explore = g.world.mode === 'explore';
   h('div', 'note', p, `つぎの 目標：${g.objective()}`);
+  const wpRow = h('div', 'row', p);
+  const wp = s.waypoint;
+  h('span', '', wpRow, wp ? `📍 ピン設定中：${ZONES[wp.zone]?.name ?? wp.zone} (${Math.round(wp.x)}, ${Math.round(wp.z)})` : '📍 ピン未設定');
+  button(wpRow, '現在地にピン', () => {
+    const tr = g.world.trainer;
+    if (tr) {
+      g.setWaypoint({ zone: g.zone.def.id, x: Math.round(tr.x), z: Math.round(tr.z), label: ZONES[g.zone.def.id]?.name });
+      g.sfx.ready();
+      openMainMenu(g, 'map');
+    }
+  });
+  if (wp) {
+    button(wpRow, 'ピン解除', () => {
+      g.setWaypoint(null);
+      g.sfx.select();
+      openMainMenu(g, 'map');
+    });
+  }
 
   const strip = h('div', 'badge-strip', p);
   for (const b of g.badgeList()) {
@@ -486,6 +578,35 @@ function questsTab(g: Game, p: HTMLElement): void {
           g.syncBalls();
           g.persist();
           g.hud.say(`クエスト報酬：${q.reward.label}`, 2.4, true);
+          openMainMenu(g, 'quests');
+        }
+      }, true);
+    } else {
+      button(acts, '進行中', () => {}, false, true);
+    }
+  }
+  const exDone = EXTRA_QUESTS.filter((q) => isClaimed(s, q)).length;
+  h('div', 'note', p, `★ やりこみチャレンジ（${exDone}/${EXTRA_QUESTS.length}）— ローグライク・アリーナ・牧場・ギミック・戦闘技！`);
+  for (const q of EXTRA_QUESTS) {
+    const prog = q.check(s);
+    const claimed = isClaimed(s, q);
+    const card = h('div', `card${claimed ? ' down' : ''}`, p);
+    const info = h('div', 'info', card);
+    info.innerHTML = `<b>${q.title}</b>　(${prog.cur}/${prog.max})<br>${q.desc}<br><small style="color:#ffe478">報酬：${q.reward.label}</small>`;
+    const bar = h('div', 'bar', info);
+    const fill = h('i', '', bar);
+    fill.style.width = `${Math.min(100, (prog.cur / Math.max(1, prog.max)) * 100)}%`;
+    fill.style.background = prog.done ? '#58e880' : '#ffb84d';
+    const acts = h('div', 'acts', card);
+    if (claimed) {
+      button(acts, '受取済', () => {}, false, true);
+    } else if (prog.done) {
+      button(acts, '報酬をもらう', () => {
+        if (claimQuest(s, q)) {
+          g.sfx.caught();
+          g.syncBalls();
+          g.persist();
+          g.hud.say(`チャレンジ報酬：${q.reward.label}`, 2.4, true);
           openMainMenu(g, 'quests');
         }
       }, true);
@@ -778,7 +899,12 @@ function optsTab(g: Game, p: HTMLElement): void {
   row('カメラ上下', [['標準', false], ['反転', true]], () => o.invertY, (v) => { o.invertY = v; });
   row('カメラの 補助', [['あり', true], ['なし', false]], () => o.camAssist, (v) => { o.camAssist = v; });
   row('戦闘カメラ', [['迫力（近め）', 'close'], ['標準', 'standard']] as [string, typeof o.battleCam][], () => o.battleCam, (v) => { o.battleCam = v; });
+  row('探索カメラ距離', [['近', 'near'], ['標準', 'normal'], ['遠', 'far']] as [string, NonNullable<typeof o.exploreZoom>][], () => o.exploreZoom ?? 'normal', (v) => { o.exploreZoom = v; });
   row('HUD レイアウト', [['標準', 'standard'], ['コンパクト', 'compact'], ['最小', 'minimal']] as [string, HudPreset][], () => g.hud.opts.preset ?? 'standard', (v) => { g.hud.opts.preset = v; });
+  row('ミニマップ回転', [['北固定', false], ['カメラ追従', true]], () => !!g.hud.opts.minimapRotate, (v) => { g.hud.opts.minimapRotate = v; });
+  row('色覚サポート', [['なし', false], ['記号表示', true]], () => !!g.hud.opts.colorblind, (v) => { g.hud.opts.colorblind = v; });
+  row('操作スティック', [['追従', 'floating'], ['固定', 'fixed']] as [string, 'floating' | 'fixed'][], () => g.input.stickMode, (v) => { g.input.stickMode = v; });
+  row('振動フィードバック', [['あり', true], ['なし', false]], () => g.hapticsOn, (v) => { g.hapticsOn = v; });
   row('ボタンサイズ', [['小さめ', 0.85], ['標準', 1], ['大きめ', 1.18]], () => g.hud.opts.hudScale, (v) => { g.hud.opts.hudScale = v; g.hud.layout(); });
   row('交代の ヒント', [['あり', true], ['なし', false]], () => g.hud.opts.swapHint, (v) => { g.hud.opts.swapHint = v; });
   row('性能の 表示', [['あり', true], ['なし', false]], () => g.hud.opts.perf, (v) => { g.hud.opts.perf = v; });
@@ -875,7 +1001,9 @@ export function openShop(g: Game): void {
 
 // ── 預かり所 ──
 
-let boxSortMode: 'order' | 'level' | 'ride' | 'shiny' = 'order';
+let boxSortMode: 'order' | 'level' | 'ride' | 'shiny' | 'fav' = 'order';
+let boxSearchQuery = '';
+let boxTypeFilter = '';
 
 export function openBox(g: Game): void {
   const s = g.save, w = g.world;
@@ -885,42 +1013,71 @@ export function openBox(g: Game): void {
     h('div', 'note', p, `てもち ${party.length}/${TUNE.partyMax}`);
     party.forEach((a, i) => {
       const { acts } = actorCard(p, a, a.moves.map((m) => m.name).join('・'));
-      button(acts, 'あずける', () => {
+      button(acts, a.favorite ? '★保護' : 'あずける', () => {
+        if (a.favorite) { g.sfx.deny(); g.hud.say('★お気に入りは保護中です', 1.4, true); return; }
         const out = w.removeFromParty(i);
         if (!out) { g.sfx.deny(); return; }
         s.box.push(out);
         g.partyChanged(); g.sfx.swap();
         openBox(g);
-      }, false, party.filter((b) => b !== a && !b.fainted).length === 0);
+      }, !!a.favorite, !!a.favorite || party.filter((b) => b !== a && !b.fainted).length === 0);
     });
     h('div', 'note', p, `預けている モンスター ${s.box.length}`);
+    const srow = h('div', 'search-row', p);
+    const inp = document.createElement('input');
+    inp.type = 'search';
+    inp.placeholder = '名前で検索…';
+    inp.value = boxSearchQuery;
+    srow.appendChild(inp);
+    const sel = document.createElement('select');
+    sel.innerHTML = `<option value="">全タイプ</option>` + Object.entries(TYPE_NAMES).map(([k, v]) => `<option value="${k}"${boxTypeFilter === k ? ' selected' : ''}>${v}</option>`).join('');
+    srow.appendChild(sel);
     const sbar = h('div', 'tabs', p);
     const modes: [typeof boxSortMode, string][] = [
       ['order', '入手順'],
       ['level', 'Lv高い順'],
       ['ride', 'ライド可'],
       ['shiny', '★色違い'],
+      ['fav', 'お気に入り'],
     ];
     for (const [mk, ml] of modes) {
       button(sbar, ml, () => { g.sfx.select(); boxSortMode = mk; openBox(g); }, boxSortMode === mk);
     }
-    const entries = s.box.map((m: PartyMember, idx: number) => ({ m, idx })).filter(({ m }) => {
-      if (boxSortMode === 'ride') return !!SPECIES[m.species]?.ride;
-      if (boxSortMode === 'shiny') return !!m.shiny;
-      return true;
-    });
-    if (boxSortMode === 'level') entries.sort((a, b) => b.m.level - a.m.level);
-    for (const { m, idx } of entries) {
-      const { acts } = memberCard(p, m.species, m.level, m.hpFrac ?? 1);
-      button(acts, 'つれていく', () => {
-        if (!w.addToParty(m)) { g.sfx.deny(); return; }
-        s.box.splice(idx, 1);
-        g.boxMember(m);
-        g.partyChanged(); g.sfx.swap();
-        openBox(g);
-      }, false, party.length >= TUNE.partyMax);
-    }
-    if (entries.length === 0) h('div', 'note', p, '条件に合う モンスターは いません。');
+    const listWrap = h('div', '', p);
+    const renderList = (): void => {
+      listWrap.innerHTML = '';
+      const q = boxSearchQuery.trim().toLowerCase();
+      const entries = s.box.map((m: PartyMember, idx: number) => ({ m, idx })).filter(({ m }) => {
+        const sp = SPECIES[m.species];
+        if (!sp) return false;
+        if (boxSortMode === 'ride' && !sp.ride) return false;
+        if (boxSortMode === 'shiny' && !m.shiny) return false;
+        if (boxSortMode === 'fav' && !m.favorite) return false;
+        if (boxTypeFilter && !sp.types.includes(boxTypeFilter as typeof sp.types[number])) return false;
+        if (q && !sp.name.toLowerCase().includes(q) && !sp.id.toLowerCase().includes(q)) return false;
+        return true;
+      });
+      if (boxSortMode === 'level') entries.sort((a, b) => b.m.level - a.m.level);
+      for (const { m, idx } of entries) {
+        const { acts } = memberCard(listWrap, m.species, m.level, m.hpFrac ?? 1, m.favorite ? '<span style="color:#ffd848">★お気に入り</span>' : '');
+        button(acts, m.favorite ? '★' : '☆', () => {
+          m.favorite = !m.favorite;
+          g.persist(); g.sfx.select();
+          renderList();
+        }, !!m.favorite);
+        button(acts, 'つれていく', () => {
+          if (!w.addToParty(m)) { g.sfx.deny(); return; }
+          s.box.splice(idx, 1);
+          g.boxMember(m);
+          g.partyChanged(); g.sfx.swap();
+          openBox(g);
+        }, false, party.length >= TUNE.partyMax);
+      }
+      if (entries.length === 0) h('div', 'note', listWrap, '条件に合う モンスターは いません。');
+    };
+    inp.addEventListener('input', () => { boxSearchQuery = inp.value; renderList(); });
+    sel.addEventListener('change', () => { boxTypeFilter = sel.value; renderList(); });
+    renderList();
     const r = h('div', 'row', p);
     button(r, 'とじる', () => g.hud.toggleMenu(false), true);
   });

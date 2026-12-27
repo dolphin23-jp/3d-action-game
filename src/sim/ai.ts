@@ -121,6 +121,12 @@ export function aiThink(w: World, a: Actor, out: InputFrame): void {
     return;
   }
 
+  // ── 星晶リンク（Lv2+ / アシストの味方がゲージ満タン時に発動） ──
+  if ((lvl >= 2 || a.isAlly) && !a.isAlly && side.mode === 'tag' && (side.linkGauge ?? 0) >= 100 && d < 20 && a.state === 'idle') {
+    out.buttons |= BTN.LINK;
+    return;
+  }
+
   // ── 交代（押されている とき） ──
   if (!a.isAlly && side.mode === 'tag' && side.swapCd <= 0 && w.frame % 45 === a.id % 45) {
     const targets = w.swapTargets(side);
@@ -149,6 +155,8 @@ export function aiThink(w: World, a: Actor, out: InputFrame): void {
     if (busy >= 2) m.wait = 25;
     else {
       let best = -1, bs = 0, approach = -1, as = 0;
+      const cw = w.currentWeather();
+      const myField = w.fieldZones.find((f) => dist(a.x, a.z, f.x, f.z) <= f.radius);
       for (let i = 0; i < a.moves.length; i++) {
         const mv = a.moves[i];
         if (a.cd[i] > 0) continue;
@@ -177,7 +185,7 @@ export function aiThink(w: World, a: Actor, out: InputFrame): void {
           for (const ef of mv.effects ?? []) {
             if (ef.kind === 'heal' && a.hp / a.maxHp < (tactic === 'defensive' ? 0.65 : 0.45)) sc = 200;
             if (ef.kind === 'boost' && a.boosts[ef.stat] <= 0 && d > 5) sc = tactic === 'defensive' ? 80 : 45;
-            if (ef.kind === 'weather' && w.currentWeather() !== ef.weather) sc = 60;
+            if (ef.kind === 'weather' && cw !== ef.weather) sc = 60;
           }
           if (sc > bs) { bs = sc; best = i; }
           continue;
@@ -187,7 +195,25 @@ export function aiThink(w: World, a: Actor, out: InputFrame): void {
         if (mv.type === 'water' && tg.ability === 'water_absorb') eff = 0;
         if (mv.type === 'electric' && tg.ability === 'volt_absorb') eff = 0;
         if (mv.type === 'fire' && tg.ability === 'flash_fire') eff = 0;
-        sc = mv.power * eff * (a.types.includes(mv.type) ? 1.5 : 1) * (0.8 + 0.4 * rngNext(m.rng));
+        let bonus = 1;
+        // 属性・状態異常コンボ評価（Lv2+ または味方）
+        if (lvl >= 2 || a.isAlly) {
+          if (tg.status === 'brn' && mv.type === 'water') bonus *= 1.45;
+          else if (tg.status === 'brn' && (mv.type === 'grass' || mv.type === 'flying')) bonus *= 1.25;
+          else if (tg.status === 'par' && (mv.type === 'fire' || mv.type === 'water')) bonus *= 1.35;
+          else if (tg.status === 'psn' && mv.type === 'fire') bonus *= 1.4;
+          else if (tg.status === 'frz' && mv.type === 'fire') bonus *= 1.5;
+          else if (tg.status === 'slp' && mv.power >= 65) bonus *= 1.45;
+          // 天候・フィールド陣地シナジー
+          if (cw === 'rain' && (mv.type === 'water' || mv.type === 'electric')) bonus *= 1.22;
+          else if (cw === 'sunny' && mv.type === 'fire') bonus *= 1.22;
+          else if (cw === 'snow' && (mv.type === 'ice' || mv.type === 'fighting' || mv.type === 'rock' || mv.type === 'steel')) bonus *= 1.2;
+          else if (cw === 'sandstorm' && (mv.type === 'rock' || mv.type === 'ground')) bonus *= 1.2;
+          if (myField && myField.kind === mv.type) bonus *= 1.25;
+          // ブレイク中は高威力技を優先
+          if (tg.state === 'break' && mv.power >= 60) bonus *= 1.35;
+        }
+        sc = mv.power * eff * (a.types.includes(mv.type) ? 1.5 : 1) * bonus * (0.8 + 0.4 * rngNext(m.rng));
         const [lo, hi] = aiRange(mv, a, tg.radius);
         if (d >= lo && d <= hi) { if (sc > bs) { bs = sc; best = i; } }
         else if (sc > as) { as = sc; approach = i; }
@@ -231,7 +257,7 @@ export function aiThink(w: World, a: Actor, out: InputFrame): void {
   }
 }
 
-/** 障害物や進入不可地形に引っかからないよう、決定論的に接線方向へ回りこむ */
+/** 障害物や進入不可地形・敵の設置トラップに引っかからないよう、決定論的に接線方向へ回りこむ */
 function steerAroundObstacles(w: World, a: Actor, out: InputFrame, prefSign: number): void {
   const ml = len(out.mx, out.mz);
   if (ml < 0.05) return;
@@ -241,7 +267,12 @@ function steerAroundObstacles(w: World, a: Actor, out: InputFrame, prefSign: num
   const p = { x: px, z: pz };
   w.ground.pushOut(p, a.radius);
   const pushedSq = (p.x - px) * (p.x - px) + (p.z - pz) * (p.z - pz);
-  const blocked = pushedSq > 0.04;
+  let hazardBlocked = false;
+  for (const h of w.hazards) {
+    if (h.side === a.side) continue;
+    if (dist(px, pz, h.x, h.z) < h.radius + a.radius * 0.7) { hazardBlocked = true; break; }
+  }
+  const blocked = pushedSq > 0.04 || hazardBlocked;
   if (!blocked) return;
 
   // 左右の接線候補を調べ、より通れる向きを優先
@@ -249,8 +280,15 @@ function steerAroundObstacles(w: World, a: Actor, out: InputFrame, prefSign: num
   const rx = dz, rz = -dx;
   const s1 = prefSign >= 0 ? [lx, lz] : [rx, rz];
   const s2 = prefSign >= 0 ? [rx, rz] : [lx, lz];
-  const ok1 = w.ground.walkable(a.x + s1[0] * probeDist, a.z + s1[1] * probeDist);
-  const ok2 = w.ground.walkable(a.x + s2[0] * probeDist, a.z + s2[1] * probeDist);
+  const safe = (tx: number, tz: number): boolean => {
+    if (!w.ground.walkable(tx, tz)) return false;
+    for (const h of w.hazards) {
+      if (h.side !== a.side && dist(tx, tz, h.x, h.z) < h.radius + a.radius * 0.6) return false;
+    }
+    return true;
+  };
+  const ok1 = safe(a.x + s1[0] * probeDist, a.z + s1[1] * probeDist);
+  const ok2 = safe(a.x + s2[0] * probeDist, a.z + s2[1] * probeDist);
   const pick = ok1 ? s1 : ok2 ? s2 : s1;
   out.mx = (dx * 0.25 + pick[0] * 0.95) * ml;
   out.mz = (dz * 0.25 + pick[1] * 0.95) * ml;

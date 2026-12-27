@@ -23,7 +23,16 @@ export default defineConfig({
   build: {
     target: 'es2022',
     chunkSizeWarningLimit: 900,
-    rollupOptions: { input: { main: 'index.html', gallery: 'gallery.html' } },
+    rollupOptions: {
+      input: { main: 'index.html', gallery: 'gallery.html' },
+      output: {
+        manualChunks(id) {
+          if (id.includes('node_modules/three')) return 'vendor-three';
+          if (id.includes('/src/sim/')) return 'sim-core';
+          return undefined;
+        },
+      },
+    },
   },
   plugins: [
     versionJsonPlugin(),

@@ -193,15 +193,27 @@ export class Sfx {
   }
 
   /** 重量感のある接地足音（>= 0.16s のクールダウン付き） */
-  step(heavy: number, spatial?: SpatialHint): void {
+  step(heavy: number, spatial?: SpatialHint, surface?: 'grass' | 'stone' | 'sand' | 'snow' | 'water' | 'rock'): void {
     const c = this.ctx;
     if (!c || !this.enabled || c.state !== 'running') return;
     const now = c.currentTime;
     if (this.lastStepT >= 0 && now - this.lastStepT < 0.16) return;
     this.lastStepT = now;
     const h = Math.max(0.2, Math.min(1, heavy));
-    this.tone('sine', 88 - h * 18, 34, 0.11 + h * 0.05, 0.12 * h, 0, spatial);
-    this.burst(0.08 + h * 0.04, 0.08 * h, 180, 0, spatial);
+    if (surface === 'water') {
+      this.tone('sine', 180, 90, 0.12, 0.08 * h, 0, spatial);
+      this.burst(0.11, 0.09 * h, 980, 0, spatial);
+    } else if (surface === 'snow') {
+      this.burst(0.12, 0.085 * h, 1800, 0, spatial);
+    } else if (surface === 'sand') {
+      this.burst(0.11, 0.075 * h, 680, 0, spatial);
+    } else if (surface === 'stone' || surface === 'rock') {
+      this.tone('triangle', 145 - h * 25, 58, 0.06, 0.11 * h, 0, spatial);
+      this.burst(0.05, 0.06 * h, 1400, 0, spatial);
+    } else {
+      this.tone('sine', 88 - h * 18, 34, 0.11 + h * 0.05, 0.11 * h, 0, spatial);
+      this.burst(0.08 + h * 0.04, 0.07 * h, 420, 0, spatial);
+    }
   }
 
   /** 溜め・大技の属性チャージ音 */

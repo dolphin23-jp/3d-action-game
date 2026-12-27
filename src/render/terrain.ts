@@ -361,7 +361,7 @@ export function buildTerrain(zone: Zone): TerrainView {
     const isTree = (p: Prop): boolean => p.kind === 'tree', isPine = (p: Prop): boolean => p.kind === 'pine';
     const roundFar = biome === 'meadow' ? g.prop_tree_round_lod : undefined;
     const pineFar = biome === 'meadow' ? g.prop_tree_pine_lod : undefined;
-    const largeFar = biome === 'meadow' ? g.prop_rock_large_lod : undefined;
+    const largeFar = (biome === 'meadow' || biome === 'canyon' || biome === 'volcano' || biome === 'ruins') ? g.prop_rock_large_lod : undefined;
     const roundAt = (p: Prop): number => (isTree(p) ? p.s * 1.1 : 0), pineAt = (p: Prop): number => (isPine(p) ? p.s : 0);
     const out: PropVariant[] = [
       round
@@ -385,9 +385,10 @@ export function buildTerrain(zone: Zone): TerrainView {
   const m4 = new THREE.Matrix4(), quat = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), p3 = new THREE.Vector3(), s3 = new THREE.Vector3();
   const propGroup = new THREE.Group();
   group.add(propGroup);
-  /** 近くの 形と 遠くの 形の 組（かたまりごと）。update で、カメラからの 距離で 切りかえる */
-  let lods: { ci: number; cj: number; near: THREE.InstancedMesh[]; far: THREE.Mesh }[] = [];
-  const PROP_NEAR = 72;
+  /** 近くの 形と 遠くの 形の 組（かたまりごと）。update で、カメラからの 距離（ヒステリシス付き）で 切りかえる */
+  let lods: { ci: number; cj: number; near: THREE.InstancedMesh[]; far: THREE.Mesh; wasNear: boolean }[] = [];
+  const PROP_NEAR = 69;
+  const PROP_FAR = 76;
   const nrmMat = new THREE.Matrix3(), v3 = new THREE.Vector3();
   const buildProps = (g: PropGeos): void => {
     for (const c of [...propGroup.children]) {
@@ -454,7 +455,7 @@ export function buildTerrain(zone: Zone): TerrainView {
       far.matrixAutoUpdate = false;
       far.receiveShadow = true;
       propGroup.add(far);
-      lods.push({ ci: k % pn, cj: Math.floor(k / pn), near: c.near, far });
+      lods.push({ ci: k % pn, cj: Math.floor(k / pn), near: c.near, far, wasNear: false });
     });
   };
   buildProps({});
@@ -713,9 +714,14 @@ export function buildTerrain(zone: Zone): TerrainView {
         // かたまりの 四角までの 距離
         const dx = Math.max(l.ci * PROP_CHUNK - cx, 0, cx - (l.ci + 1) * PROP_CHUNK);
         const dz = Math.max(l.cj * PROP_CHUNK - cz, 0, cz - (l.cj + 1) * PROP_CHUNK);
-        const near = dx * dx + dz * dz < PROP_NEAR * PROP_NEAR;
-        for (const m of l.near) m.visible = near;
-        l.far.visible = !near;
+        const dSq = dx * dx + dz * dz;
+        const th = l.wasNear ? PROP_FAR : PROP_NEAR;
+        const near = dSq < th * th;
+        if (near !== l.wasNear) {
+          l.wasNear = near;
+          for (const m of l.near) m.visible = near;
+          l.far.visible = !near;
+        }
       }
       grassU.uCam.value.set(cx, cz);
       grassU.uPush.value.set(px, pz);
